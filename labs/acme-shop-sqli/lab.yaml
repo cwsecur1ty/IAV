@@ -1,0 +1,51 @@
+schema: iav.lab.v1
+id: acme-shop-sqli
+name: "Acme Shop: login bypass"
+version: 1.0.0
+summary: Fictional storefront whose staff login form builds its SQL query by string concatenation.
+briefing: |
+  Acme Shop (a fictional retailer) runs a small staff portal at `/login`. Get into the admin panel.
+
+  Everything here is invented: the shop, its staff and its products. Target **only this instance**.
+objectives:
+  - { id: admin, text: Reach the admin panel without valid credentials, flag: admin-panel }
+category: web
+difficulty: easy
+estMinutes: 15
+tags: [sqli, auth, flask]
+classification: { owasp: ["A05:2025", "A03:2021"] }
+source: { type: builtin, licence: MIT }
+services:
+  - { name: web, port: 8080, protocol: http, expose: proxy, description: Storefront and staff portal }
+resources: { cpus: 0.5, memory: 256m, pids: 128 }
+network: { egress: false }
+attackBox: { mode: optional }
+ttl: { default: 2h, max: 8h }
+variants:
+  - { id: vulnerable, label: Vulnerable, default: true }
+  - { id: patched, label: Patched control, control: true, env: { IAV_VARIANT: patched } }
+flags:
+  - id: admin-panel
+    points: 100
+    location: Shown on /admin when logged in as admin
+    inject: { service: web, env: IAV_FLAG_ADMIN_PANEL }
+hints:
+  - { text: "What might the login query look like?", cost: 10 }
+  - { text: "What happens if the username contains a single quote?", cost: 25 }
+expected:
+  - id: sqli-login
+    title: SQL injection in the staff login form
+    cwe: [CWE-89]
+    service: web
+    location: { method: POST, path: /login, param: [username, password], paramIn: body }
+    severity: high
+    detectableBy: [remote-check]
+    proof: flag:admin-panel
+mustNotReport:
+  - { service: web, path: /search, cwe: [CWE-89], note: "Parameterised decoy: same table, bound parameters" }
+  - { service: web, path: /login, cwe: [CWE-352], note: "Login form carries a valid CSRF token" }
+allow:
+  - { service: web, cwe: [CWE-200], note: "Server header discloses Werkzeug/Python version (informational)" }
+benchmark: { ready: true, suites: [web-core] }
+solver: solve/solve.py
+writeup: writeup.md

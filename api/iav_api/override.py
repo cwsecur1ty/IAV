@@ -1,0 +1,133 @@
+"""The generated per-instance override (lab-format §3.2). Built as data and serialised with PyYAML — never
+string templates (security-model T-1.6). Its output is merged with the lab's compose.yaml by `docker compose
+config`, and the merged, normalised document is what the linter checks and what `up` runs.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import yaml
+
+from .config import Settings
+from .labs import Lab
+
+SIDECAR = "iav-sidecar"
+SIDECAR_UID = "99:99"
+LOGGING = {"driver": "local", "options": {"max-size": "5m", "max-file": "2"}}
+SIDECAR_LIMITS = {"cpus": 0.25, "mem_limit": "64m", "memswap_limit": "64m", "pids_limit": 64}
+
+
+@dataclass(frozen=True)
+class Forward:
+    listen_port: int   # sidecar listener on its edge address
+    service: str
+    port: int          # service port inside the lab network
+    host_port: int     # 127.0.0.1:<host_port>, published by iav-edge
+    protocol: str
+    expose: str
+
+
+def labels(instance_id: str, lab: Lab, variant: str, owner: str) -> dict[str, str]:
+    return {
+        "iav.instance": instance_id,
+        "iav.lab": lab.id,
+        "iav.lab.version": lab.version,
+        "iav.variant": variant,
+        "iav.owner": owner,
+    }
+
+
+def variant_env(lab: Lab, variant: str, instance_id: str) -> dict[str, str]:
+    env = {"IAV_INSTANCE": instance_id, "IAV_VARIANT": variant}
+    spec = lab.variant(variant) or {}
+    env.update({str(k): str(v) for k, v in (spec.get("env") or {}).items()})
+    return env
+
+
+def service_limits(lab: Lab, service: str) -> dict[str, Any]:
+    res = dict(lab.manifest.get("resources") or {})
+    declared = lab.service(service) or {}
+    res.update(declared.get("resources") or {})
+    mem = str(res.get("memory", "256m"))
+    return {"cpus": float(res.get("cpus", 0.5)), "mem_limit": mem, "memswap_limit": mem,
+            "pids_limit": int(res.get("pids", 128))}
+
+
+def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], variant: str, owner: str,
+                   subnets: dict[str, str], digests: dict[str, str], sidecar_ip: str | None,
+                   sidecar_ref: str | None, forwards: list[Forward], settings: Settings) -> dict[str, Any]:
+    lbl = labels(instance_id, lab, variant, owner)
+    env = variant_env(lab, variant, instance_id)
+    services: dict[str, Any] = {}
+    lab_services: dict[str, Any] = lab_config.get("services") or {}
+
+    for name in lab_services:
+        declared = lab.service(name) or {}
+        security = declared.get("security") or {}
+        read_only = security.get("readOnly", True) is not False
+        svc: dict[str, Any] = {
+            "image": digests[name],
+            "pull_policy": "never",
+            "labels": dict(lbl),
+            "environment": dict(env),
+            "cap_drop": ["ALL"],
+            "security_opt": ["no-new-privileges:true"],
+            "read_only": read_only,
+            "restart": "no",
+            "logging": LOGGING,
+            **service_limits(lab, name),
+        }
+        if read_only:
+            svc["tmpfs"] = ["/tmp:size=16m"]
+        services[name] = svc
+
+    networks: dict[str, Any] = {}
+    for net in lab_config.get("networks") or {}:
+        networks[net] = {
+            "internal": True,
+            "driver": "bridge",
+            "ipam": {"config": [{"subnet": subnets[net]}]},
+            "labels": {"iav.instance": instance_id},
+        }
+
+    if forwards:
+        if not sidecar_ip or not sidecar_ref:
+            raise ValueError("forwards need a sidecar address and image")
+        sidecar_nets: dict[str, Any] = {}
+        for fwd in forwards:
+            for net in (lab_services.get(fwd.service, {}).get("networks") or {"default": None}):
+                sidecar_nets[net] = None
+        sidecar_nets["iav-edge"] = {"ipv4_address": sidecar_ip}
+        services[SIDECAR] = {
+            "image": sidecar_ref,
+            "pull_policy": "never",
+            "user": SIDECAR_UID,
+            "labels": {**lbl, "iav.role": "sidecar"},
+            "environment": {
+                "IAV_EDGE_IP": sidecar_ip,
+                "IAV_TRAEFIK_IP": settings.traefik_edge_ip,
+                "IAV_FORWARD": " ".join(f"{f.listen_port}={f.service}:{f.port}" for f in forwards),
+            },
+            "networks": sidecar_nets,
+            "cap_drop": ["ALL"],
+            "security_opt": ["no-new-privileges:true"],
+            "read_only": True,
+            "tmpfs": ["/run/iav-sidecar:size=1m,uid=99,gid=99,mode=0700"],
+            "restart": "no",
+            "logging": LOGGING,
+            "healthcheck": {
+                "test": ["CMD", "nc", "-z", sidecar_ip, str(forwards[0].listen_port)],
+                "interval": "2s", "timeout": "2s", "retries": 30,
+            },
+            **SIDECAR_LIMITS,
+        }
+        networks["iav-edge"] = {"external": True, "name": settings.edge_network}
+
+    return {"services": services, "networks": networks}
+
+
+def dump(doc: dict[str, Any]) -> str:
+    return "# generated by iav-api — never committed, deleted after `up`\n" + yaml.safe_dump(
+        doc, sort_keys=False, default_flow_style=False)

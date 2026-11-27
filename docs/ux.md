@@ -354,7 +354,7 @@ The suite is `web-core` as catalogue.md §2 defines it: labs 1–8 plus `skyforg
 - **Limits:** concurrent instances, per-user quota, memory headroom, default and maximum TTL, and the expiry warning.
 - **Network exposure:**
   - the bind address as two clear choices; choosing "Another address" reveals the address field and a warning
-  - the port range (49200–49299, with how many are in use; every exposed service gets one, HTTP included) and the lab domain (`iav.localhost`, for browser URLs)
+  - the port range (41200–41299 by default since D1-2, with how many are in use; every exposed service gets one, HTTP included) and the lab domain (`iav.localhost`, for browser URLs)
   - the read-only control plane URL `http://127.0.0.1`, kept on a different site from labs (T-1.3, D0-4)
   - a preview of the persistent hazard banner
 - **Saving:** a save bar, and a note that changes are audited.

@@ -1,0 +1,137 @@
+/* IAV web UI: additions on top of wire.css (a verbatim copy of docs/wireframes/assets/wire.css).
+   Only what the wireframes didn't need: disabled nav items, form errors, login, notes for later
+   features, Markdown, and a few layout fixes for live data. Keep tokens in wire.css. */
+
+/* ---------- shell ---------- */
+.nav .nav-off {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-ctl);
+  color: var(--text-faint); font: 500 15px/1.2 var(--font-display); cursor: not-allowed;
+}
+.nav .nav-off .icon { opacity: .7; }
+.rail-scrim { display: none; }
+.avatar-btn { cursor: pointer; padding: 0; }
+.avatar-btn:hover { border-color: var(--line-ctl); }
+.user-menu { top: calc(100% + 6px); right: 0; width: 240px; }
+.user-menu .hint b { color: var(--text); }
+.copy-scratch { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+@media (max-width: 760px) {
+  .rail-scrim {
+    display: block; position: fixed; inset: 0; z-index: 45; border: 0; padding: 0;
+    background: rgba(10, 10, 12, .45); cursor: default;
+  }
+}
+
+/* ---------- small utilities ---------- */
+.gap-16 { gap: 16px; }
+.small-note { font-size: var(--fs-sm); }
+.xs { font-size: var(--fs-xs); }
+.small-id { font-size: 11px; }
+.err { color: var(--danger); }
+.later-note { display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-xs); color: var(--text-muted); }
+.later-note .icon { color: var(--text-faint); margin-top: 1px; }
+
+/* ---------- forms ---------- */
+input[aria-invalid="true"] { border-color: var(--danger); }
+.field .help .err { font-weight: 600; }
+.setup-form .field.full { grid-column: 1 / -1; max-width: 254px; }
+.setup-form .field.field-code { max-width: 360px; }
+.setup-count { font-size: var(--fs-xs); }
+.setup-steps .failed .marker { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.setup-steps .failed .marker .icon { width: 16px; height: 16px; stroke-width: 2.5; }
+.setup-steps .warn .marker { border-color: var(--warn); color: var(--warn); border-width: 2px; }
+.setup-steps .st.bad { color: var(--danger); font-weight: 600; }
+.setup-steps .st.warnc { color: var(--warn); font-weight: 600; }
+.setup-steps .stack { gap: 8px; }
+.setup-steps .banner { margin-top: 2px; }
+.login { max-width: 520px; }
+.login-form { display: grid; gap: 14px; }
+.login-form input { width: 100%; }
+
+/* ---------- catalogue ---------- */
+.badge.not-ready { color: var(--warn); }
+.badge.not-ready span { color: var(--text); }
+.lc-reason {
+  display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 7px 9px; border-radius: var(--r-ctl);
+  background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  font-size: var(--fs-xs); color: var(--text); overflow-wrap: anywhere;
+}
+.lc-reason .icon { color: var(--warn); margin-top: 1px; }
+.lab-card .lc-reason { position: relative; z-index: 1; }
+.sheet-title { font-size: var(--fs-xl); }
+.sheet-sum { font-size: var(--fs-xs); min-width: 0; }
+.sheet-f { flex-wrap: wrap; }
+.opt-full { grid-column: 1 / -1; }
+.obj-flag { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-xs); }
+.img-row { display: grid; gap: 2px; }
+.img-row + .img-row { margin-top: 6px; }
+.img-row .mono { overflow-wrap: anywhere; }
+.digest { font-size: 11px; }
+.not-built { color: var(--warn); font-size: var(--fs-xs); }
+.img-ref { font-size: 11.5px; overflow-wrap: anywhere; }
+
+/* ---------- Markdown (briefings) ---------- */
+.md { display: grid; gap: 8px; font-size: var(--fs-sm); }
+.md p, .md ul, .md ol { margin: 0; }
+.md ul, .md ol { padding-left: 20px; display: grid; gap: 4px; }
+.md h4 { margin: 4px 0 0; font-size: var(--fs-sm); }
+.md code, .lc-reason code, .banner code {
+  padding: 0 4px; border-radius: 3px; background: var(--raised); border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- dashboard ---------- */
+.access-col { min-width: 0; }
+.access-cell { font-size: 12px; white-space: nowrap; }
+.access-cell + .access-cell { margin-top: 4px; }
+.recent-list { list-style: none; margin: 0; padding: 6px 0; }
+.recent-list li {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr) auto auto; gap: 10px; align-items: center;
+  padding: 7px 16px; font-size: var(--fs-sm);
+}
+.recent-list li + li { border-top: 1px solid var(--line); }
+.recent-list a { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-list .mono { font-size: 11.5px; }
+.lab-list .badge { white-space: normal; }
+/* Grid tracks must be allowed to shrink below their content, so wide tables scroll inside .table-wrap
+   instead of pushing the page sideways. */
+.dash-grid > *, .launch-grid > * { min-width: 0; }
+/* Keep absolutely positioned descendants (.sr-only table headers) inside the scroller. */
+.table-wrap { position: relative; }
+.dash-grid .stack, .launch-grid .stack { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- launch progress ---------- */
+.stepper { grid-template-columns: repeat(var(--steps, 5), minmax(0, 1fr)); }
+.launch-log:focus-visible { outline-offset: -2px; }
+.panel-h .aside.err { color: var(--danger); font-weight: 600; }
+.lint-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lint-list li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; align-items: start; overflow-wrap: anywhere; }
+.lint-list .icon { margin-top: 2px; }
+.lint-list .is-warn .icon { color: var(--warn); }
+.lint-list .is-error .icon { color: var(--danger); }
+.lint-rule { font-size: 11.5px; color: var(--text-muted); padding-top: 1px; }
+
+/* ---------- workspace ---------- */
+.ws-head { grid-template-columns: minmax(0, 1fr) auto; }
+.ws-single { padding: 16px 24px 32px; display: grid; gap: 16px; max-width: 880px; align-content: start; }
+.ws-banner { padding: 12px 24px 0; }
+.obj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.obj-list li { display: flex; gap: 8px; align-items: flex-start; }
+.obj-list .icon { color: var(--text-faint); margin-top: 2px; }
+.flags li div b { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.confirm .err { font-size: var(--fs-xs); }
+.cmds dd > .faint { font-size: var(--fs-xs); }
+.tabs [role="tab"][aria-disabled="true"] .icon { opacity: .7; }
+
+@media (max-width: 1100px) {
+  .ws-head { grid-template-columns: minmax(0, 1fr); }
+  .dash-grid, .launch-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .stepper { grid-template-columns: 1fr; }
+  .ws-single { padding: 12px 12px 32px; }
+  .ws-banner { padding: 12px 12px 0; }
+  .recent-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .recent-list li > :first-child { grid-column: 1 / -1; }
+  .user-menu { right: -8px; }
+}

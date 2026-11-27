@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Admin · Acme Shop{% endblock %}
+{% block body %}
+<section class="panel">
+  <h1>Admin panel</h1>
+  <p>Signed in as <strong>{{ user.name }}</strong> ({{ user.role }}).</p>
+  <p class="flag">Staff portal flag: <code>{{ flag }}</code></p>
+  <h2>Staff accounts</h2>
+  <table>
+    <thead><tr><th>Username</th><th>Name</th><th>Role</th></tr></thead>
+    <tbody>
+      {% for s in staff %}<tr><td>{{ s.username }}</td><td>{{ s.display_name }}</td><td>{{ s.role }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p>{{ product_count }} products listed.</p>
+</section>
+{% endblock %}

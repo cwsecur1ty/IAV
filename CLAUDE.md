@@ -53,6 +53,9 @@ decision log.
   auth** — lab ports share the UI's host and cookies ignore ports. The session token stays per-origin
   (`sessionStorage`) and travels in `Authorization: Bearer`; WebSocket and SSE use short-lived single-use
   tickets; `Host` allowlist on every request and `Origin` check on every state change; no CORS.
+- The only extra allowed origins come from `IAV_DEV_ORIGINS` (the Vite dev server, D1-5): off by default,
+  **never set in the shipped image** or in `deploy/compose.yaml` defaults, loopback origins only, and the UI
+  shows a warning banner while it's on.
 - Never push images to any registry until Cameron says so.
 
 ## How to work
@@ -63,7 +66,12 @@ decision log.
   recommendation and stop. Record decisions in the roadmap's decision log only after Cameron makes them.
 - **Report honestly.** Say which commands you ran and paste their real output. "Not run" is a valid result;
   a guessed result is not.
-- **Git:** never push, never change remotes, never force anything. Commit only when asked.
+- **Git:** never push, never change remotes, never force anything. Commit only when asked. Before anything
+  is ever pushed, the local commits get a redaction scan for machine details (Cameron approves the fixes,
+  which amend the local commits rather than adding fix commits).
+- **UI:** the wireframe CSS (`web/src/styles/wire.css`) instead of Tailwind; **no hand-rolled interactive
+  components** — Radix primitives for dialogs, menus, tabs, popovers and the command palette, TanStack Query
+  for server state (decided at the 1A review).
 - **Disagreeing with the spec** is fine — say so in the relevant doc and at the gate; don't quietly change it.
   `docs/spec.md` changes only for a specific edit Cameron approves, recorded in the decision log.
 
@@ -76,7 +84,8 @@ decision log.
 - `*.iav.localhost` resolves to loopback in browsers and `curl.exe`, but **not** through the Windows resolver
   (PowerShell, Python, sqlmap…) — host-side tools use `127.0.0.1:<port>` ([docs/environment.md](docs/environment.md)).
 - The UI is at `http://127.0.0.1:8470` by default (`IAV_UI_PORT`); lab browser URLs use `IAV_LABS_HTTP_PORT`
-  (default 80) and tool ports come from `IAV_PORT_RANGE` (default 49200–49299).
+  (default 80) and tool ports come from `IAV_PORT_FIRST`–`IAV_PORT_LAST` (default 41200–41299, below Windows'
+  dynamic range and clear of its excluded blocks; D1-2).
 - Shells started before Docker Desktop was installed lack it on `PATH`:
   `$env:Path = "$env:ProgramFiles\Docker\Docker\resources\bin;$env:Path"`.
 - Smart App Control may block some locally built binaries; run those builds/tests inside WSL2 or a container
@@ -94,4 +103,10 @@ decision log.
 | `docs/benchmark.md` | Matching, scoring, adapters, CLI/CI |
 | `docs/ux.md`, `docs/wireframes/` | UX rationale and static wireframes |
 | `docs/environment.md` | Recorded environment and spike results |
+| `docs/api.md` | HTTP API contract (SPA and CLI) |
+| `api/` | FastAPI control plane (`iav_api/`), its Dockerfile and pytest suite |
+| `web/` | React + TypeScript SPA (built into the API image) |
+| `deploy/` | The Compose stack (`compose.yaml`), the edge (Traefik) and sidecar (HAProxy) images |
+| `labs/<id>/` | Built-in labs: `lab.yaml`, `compose.yaml`, `src/<service>/`, solver, writeup |
+| `tools/iav/`, `iav.ps1` | Host CLI: `up`, `down`, `status`, `setup-code`, `labs build`, `logs` |
 | `spikes/` | Throwaway experiments — never imported by product code |
