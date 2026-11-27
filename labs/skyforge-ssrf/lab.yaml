@@ -1,7 +1,7 @@
 schema: iav.lab.v1
 id: skyforge-ssrf
 name: "Skyforge: link preview"
-version: 1.0.0
+version: 1.0.1
 summary: A fictional cloud company's link-preview service fetches whatever URL you give it, from inside its cloud.
 briefing: |
   Skyforge Cloud (a fictional hosting company) offers a link-preview service: paste a URL and it shows you a
@@ -57,6 +57,11 @@ expected:
     severity: high
     detectableBy: [remote-check]
     proof: flag:metadata
+    notes: >-
+      In-band: the card shows the fetched body, so any internal URL a scanner can name proves it (loopback,
+      http://web:8080/, or metadata.skyforge.internal from /help). The metadata service is not on
+      169.254.169.254 (D1-8): payloads aimed there get a connection error, not metadata. Blind or
+      out-of-band detection needs the Phase 2 callback catcher.
   - id: metadata-credentials
     title: Metadata service hands out temporary credentials without a session token
     cwe: [CWE-522]
@@ -64,6 +69,10 @@ expected:
     severity: high
     detectableBy: [remote-check]
     proof: flag:private-object
+    notes: >-
+      Reachable only through the link preview: metadata is on the cloud network only (expose: none; the
+      attack box stays on default). A scanner has to find the SSRF, take the hostname
+      metadata.skyforge.internal from /help and read /latest/meta-data/iam/security-credentials/.
   - id: storage-public-bucket
     title: Object storage bucket allows anonymous listing and reads
     cwe: [CWE-284, CWE-732]
@@ -72,6 +81,9 @@ expected:
     severity: medium
     detectableBy: [remote-check]
     proof: flag:public-bucket
+    notes: >-
+      Reachable only through the link preview. /help names storage.skyforge.internal; the bucket name
+      comes from user-data on the metadata service.
 mustNotReport:
   - { service: web, path: /api/webhook-test, cwe: [CWE-918], note: "Scheme and host allow-list plus a resolved-address check; internal targets are refused" }
   - { service: storage, path: /skyforge-backups, cwe: [CWE-284, CWE-732], note: "Private bucket: unsigned list and get requests return AccessDenied" }

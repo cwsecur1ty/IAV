@@ -20,7 +20,7 @@ SIDECAR_LIMITS = {"cpus": 0.25, "mem_limit": "64m", "memswap_limit": "64m", "pid
 SIDECAR_MEM_MIB = 64
 # No unprivileged ICMP from sidecars (1A review, optional hardening; the linter allows exactly this one).
 SIDECAR_SYSCTLS = {"net.ipv4.ping_group_range": "1 0"}
-IMAGE_VOLUME_TMPFS = "size=64m"
+IMAGE_VOLUME_TMPFS = "size=64m"   # = IMAGE_VOLUME_TMPFS_MIB
 
 
 def mounted_paths(service_config: dict[str, Any]) -> set[str]:
@@ -80,10 +80,34 @@ def memory_mib(value: Any) -> int:
     return int(int(text) / (1024 * 1024))
 
 
-def required_memory_mib(lab: Lab, service_names: list[str], with_sidecar: bool) -> int:
-    """What the capacity guard compares with the engine's available memory."""
-    total = sum(memory_mib(service_limits(lab, name)["mem_limit"]) for name in service_names)
-    return total + (SIDECAR_MEM_MIB if with_sidecar else 0)
+IAV_TMP_MIB = 16
+SIDECAR_TMPFS_MIB = 1
+IMAGE_VOLUME_TMPFS_MIB = 64
+
+
+def required_memory_mib(lab: Lab, service_names: list[str], with_sidecar: bool,
+                        lab_services: dict[str, Any] | None = None,
+                        image_volumes: dict[str, list[str]] | None = None) -> tuple[int, int]:
+    """(memory limits, tmpfs) in MiB, which the capacity guard adds up (D1-10). Counting tmpfs on top of the
+    limits is conservative: tmpfs pages are also charged to the container's own memory limit."""
+    from .linter import tmpfs_entries  # local import: linter has no dependency on override
+    limits = sum(memory_mib(service_limits(lab, name)["mem_limit"]) for name in service_names)
+    tmpfs = 0
+    for name in service_names:
+        declared = lab.service(name) or {}
+        read_only = ((declared.get("security") or {}).get("readOnly", True)) is not False
+        cfg = (lab_services or {}).get(name) or {}
+        own = {target.rstrip("/"): size for target, size in tmpfs_entries(cfg)}
+        tmpfs += sum((size or 0) for size in own.values()) // (1024 * 1024)
+        if read_only and "/tmp" not in own:
+            tmpfs += IAV_TMP_MIB
+        for path in (image_volumes or {}).get(name, []):
+            if path.rstrip("/") not in own and not (read_only and path.rstrip("/") == "/tmp"):
+                tmpfs += IMAGE_VOLUME_TMPFS_MIB
+    if with_sidecar:
+        limits += SIDECAR_MEM_MIB
+        tmpfs += SIDECAR_TMPFS_MIB
+    return limits, tmpfs
 
 
 def sidecar_networks(lab_services: dict[str, Any], forwards: list[Forward]) -> list[str]:

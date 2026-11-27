@@ -1,0 +1,3 @@
+# Integration tests (tests/integration) — run on the host or CI runner against a live stack.
+pytest
+playwright

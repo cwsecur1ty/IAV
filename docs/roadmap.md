@@ -10,7 +10,7 @@ workspace polish).
 | Phase | State | Gate | Evidence |
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
-| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); **slice 1C in progress** | CI green, solvers pass, screenshots, a connection from another host is refused | — |
+| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push pending** — Cameron sets the `IAV_PRIVATE_TERMS` secret and read-only Actions, then gives the go | CI green, solvers pass, screenshots, a connection from another host is refused | — |
 | 2. Benchmark mode | Not started | Cameron reviews the first accuracy reports for Kanine and Sero | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
@@ -108,28 +108,41 @@ Cameron's review.
       hostnames, process names, the `/owa` probe logs, credential files): a proposal for Cameron. Fixes amend
       those commits rather than adding fix commits. Nothing is pushed.
 
-**Slice 1C — CI.**
+**Slice 1C — CI.** (Not run on GitHub yet: nothing is pushed. Every job's commands ran locally — see
+[phase-1c-review.md](phase-1c-review.md). On the first GitHub run, failures are reported as findings, not
+retried as flakes.)
 
-- [ ] GitHub Actions on `ubuntu-latest`: ruff, `tsc`, pytest (unit + the schema check that replaces
-      environment.md §4's scratch script, with `jsonschema` and `PyYAML` as pinned dev dependencies).
-- [ ] CI builds the lab images and the control-plane images (no registry push until Cameron says) and asserts
+- [x] GitHub Actions on `ubuntu-latest` (`.github/workflows/ci.yml`, actionlint-clean): ruff, `tsc`, pytest
+      (unit + the schema check that replaces environment.md §4's scratch script, with `jsonschema` and `PyYAML`
+      as pinned dependencies).
+- [x] CI builds the lab images and the control-plane images (no registry push until Cameron says) and asserts
       the API image has **no buildx** plugin.
-- [ ] `iav lab test` (solver, vulnerable + patched control) for all three labs, in the `iav-solver` image on
+- [x] `iav lab test` (solver, vulnerable + patched control) for all three labs, in the `iav-solver` image on
       the instance network — never from the host.
-- [ ] Isolation tests a–c + v (labs and sidecars: no egress by IP, DNS or Docker Desktop's HTTP proxy; no host
+- [x] Isolation tests a–c + v (labs and sidecars: no egress by IP, DNS or Docker Desktop's HTTP proxy; no host
       route; no Traefik listener reachable from the edge network) and the **sidecar test** (D0-3): a sidecar
       can't connect to another sidecar's listener, can't add an address or open a raw socket, so it can't
       pose as Traefik.
-- [ ] Socket-proxy deny tests that send **raw HTTP and assert 403** (BUILD, SESSION, GRPC, SYSTEM, PLUGINS,
+- [x] Socket-proxy deny tests that send **raw HTTP and assert 403** (BUILD, SESSION, GRPC, SYSTEM, PLUGINS,
       SWARM, SECRETS…), never CLI exit codes (spike d-5, m-5).
 - [ ] A connection to the UI and to a lab's TCP port **from another host is refused** (tested from a second
-      device; result recorded with the WSL networking mode — NAT on this machine).
-- [ ] Labs and sidecars **can't reach Traefik's read-only API** (`iav-app` address, port 8081) or any other
+      device; result recorded with the WSL networking mode — NAT on this machine). *Same-host half automated
+      (`test_exposure.py`); the second-device check is Cameron's (procedure in the 1C review).*
+- [x] Labs and sidecars **can't reach Traefik's read-only API** (`iav-app` address, port 8081) or any other
       Traefik address (decided at the 1A review).
-- [ ] A page served from a lab port (`127.0.0.1:<port>`, same site as the UI) **can't obtain or use the
+- [x] A page served from a lab port (`127.0.0.1:<port>`, same site as the UI) **can't obtain or use the
       session or call the API**: no cookie to ride on, no access to the UI's `sessionStorage`, and its API
       calls fail the `Host`/`Origin` checks (D1-4).
-- [ ] Phase 1 gate screenshots: login, Dashboard, a launch and the Access tab.
+- [x] Phase 1 gate screenshots: login, Dashboard, a launch and the Access tab (CI artifacts;
+      `docs/screenshots/phase-1c/`).
+- [x] gitleaks in CI on the full history and as a pre-commit hook (1B review).
+- [x] Follow-ups from the 1B review: cachecade on Valkey (D1-9) with the scanner identification check recorded;
+      skyforge's ground truth checked for `169.254.169.254` assumptions (D1-8); tmpfs size caps counted in the
+      capacity guard (D1-10).
+- [x] Before the first push (1C review): every screenshot under `docs/` reviewed for machine details (gitleaks
+      doesn't read images); the workflow hardened — `pull_request` is the only trigger (never
+      `pull_request_target`), read-only token, actions pinned to full commit SHAs, Dependabot for GitHub
+      Actions (`.github/dependabot.yml`); actionlint and zizmor clean.
 
 ### 2. Benchmark mode
 
@@ -142,9 +155,16 @@ Cameron's review.
       README; re-check at pin time), reachable by labs and by containerised and external scanners, with no
       egress. Without it blind SSRF, blind XXE and Log4Shell-style checks can't fire and would score as false
       negatives caused by the lab (D1-8).
+- [ ] **Image CVE baseline** (1C review): CI runs Trivy or Grype (both Apache-2.0; re-check at pin time) on every
+      lab image at its pinned digest and records the results as **incidental** ground truth. Base images carry
+      real package CVEs that authenticated checks (Sero) will report, and hand-written ground truth can't keep up.
 - [ ] Suites; adapters for finding.v1, SARIF 2.1.0, Nuclei JSONL and ZAP JSON, each with golden tests.
 - [ ] Matcher and scoring exactly as `docs/benchmark.md` §4–5, with unit tests for every classification
-      (TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated, allowed, out-of-scope, FN).
+      (TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated, allowed/incidental, out-of-scope, FN).
+      Three outcomes per finding — matched, false positive, tolerated/incidental (D1-15); keys matched on
+      normalised CVE/CWE first, the per-scanner rule-ID mapping only as a fallback (D1-16).
+- [ ] Run metadata records each scanner's rule/template release next to its image digest — for Nuclei, the
+      nuclei-templates release (D1-17).
 - [ ] Containerised and external modes; Run detail screen; comparison with the previous run; triage that
       proposes a lab version bump; JSON and Markdown export.
 - [ ] `iav bench run|submit|compare|report` with the documented exit codes; a sample GitHub Actions workflow.
@@ -230,9 +250,36 @@ Cameron's review.
 | D1-12 | CSP-safe Radix scroll lock | Confirmed |
 | D1-13 | Commit 1B | One local commit; no push |
 
+## Phase 1 decisions (1C review, 2026-11-27)
+
+| ID | Question | Decision |
+|---|---|---|
+| D1-14 | Valkey 9.1.3 carries CVE-2026-130822 (fixed in 9.1.4, released 2026-11-18) | Move cachecade to **Valkey 9.1.4 on or after 2026-12-02**. Until then the CVE is **incidental** ground truth (an `allow` entry), so a scanner reporting it isn't counted as a false positive |
+| D1-15 | Scoring the Valkey banner trap | Agreed. Phase 2 gives every finding **three outcomes: matched, false positive, tolerated/incidental**. Banner-only findings at `possible` on a known compatibility banner are tolerated; the same claim at `probable` or `confirmed` is a false positive |
+| D1-16 | Matching keys | **Normalised CVE/CWE first; a per-scanner rule-ID → expected-finding mapping only as a fallback** (rule-ID-only matching ties ground truth to every scanner's rule names and versions). Checked first: Nuclei CVE templates use the CVE as template ID (4,877 / 4,879 in v10.5.3) and most carry `classification.cve-id`/`cwe-id`; the four Redis Lua CVE templates have no `classification`, so the adapter also reads a CVE-shaped template ID |
+| D1-17 | Nuclei templates volume | Agreed: kept local until Phase 2 decides how containerised scanners get templates; **each run's metadata records the nuclei-templates release** |
+| D1-18 | First push | Agreed (branch `phase-1`, PR into `main`, merge only when all three jobs are green), after: a review of every screenshot under `docs/` for machine details; workflow hardening (`permissions: contents: read`, actions pinned to full SHAs, `pull_request` only, Dependabot for Actions); and the first Linux-runner failures reported as findings, not retried as flakes. Cameron adds the `IAV_PRIVATE_TERMS` secret and read-only Actions first, then gives the go |
+| D1-19 | Commit 1C | One local commit; no push |
+
 ## Decision log
 
 Newest first. Each entry is dated and says who decided.
+
+- 2026-11-27 (Cameron, 1C review): outside IAV, every git command uses `git --no-optional-locks`, so it never
+  writes `.git/index` (CLAUDE.md).
+- 2026-11-27 (Cameron, 1C review): first push (D1-18) agreed with additions — review every screenshot under
+  `docs/` for the username, user paths, LAN addresses or hostnames and propose fixes (gitleaks doesn't scan
+  images); harden the workflow (top-level `permissions: contents: read`, actions pinned to full commit SHAs,
+  `pull_request` only — never `pull_request_target` — and Dependabot for GitHub Actions); expect the Linux
+  runner to differ from Docker Desktop and report its first failures as findings rather than retrying them as
+  flakes. Then commit 1C (D1-19), rerun the full-history gitleaks scan and stop; Cameron adds the
+  `IAV_PRIVATE_TERMS` secret and sets Actions to read-only, then gives the go for the `phase-1` branch and PR.
+- 2026-11-27 (Cameron, 1C review): D1-14 move to Valkey 9.1.4 on or after 2026-12-02 and record the CVE as
+  incidental until then. D1-15 agreed, with three outcomes per finding in Phase 2 (matched, false positive,
+  tolerated/incidental). Phase 2 adds Trivy or Grype on every lab image at its pinned digest in CI, recorded as
+  incidental ground truth. D1-16 check before deciding: match on normalised CWE/CVE first, a per-scanner
+  rule-ID mapping only as a fallback (checked: see the D1-16 row). D1-17 agreed, with the nuclei-templates
+  release in each run's metadata. D1-19 commit 1C.
 
 - 2026-11-27 (Cameron, 1B review): plan and build 1C (CI with solvers, the isolation and deny tests, the
   schema pytest) and stop at its review, with a recommendation for the first push to GitHub (what goes up,

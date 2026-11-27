@@ -58,10 +58,13 @@ default):
 
 1. **Target.** Resolve `f.target` to (lab, service). If it resolves to nothing, `f` is **out-of-scope**
    (reported separately, never an FP — e.g. a scanner poking Traefik itself).
-2. **Key.** Candidates are the lab's `expected[]` entries `E` for that service where
-   `f.cwe ∩ E.cwe ≠ ∅` (the spec's rule). **Extension (proposed):** `f.cves ∩ E.cves ≠ ∅` or
-   `f.ruleId ∈ E.ruleIds[tool]` also count, because infra findings are CVE-keyed and Tooling's approved matcher
-   keys on `(host, port, ruleId or CVE)`. `--strict-cwe` restores the spec's CWE-only rule.
+2. **Key** (decided at the 1C review, D1-16). Candidates are the lab's `expected[]` entries `E` for that
+   service whose **normalised** keys meet the finding's: `f.cves ∩ E.cves ≠ ∅` or `f.cwe ∩ E.cwe ≠ ∅` (the
+   spec's CWE rule, plus CVEs because infra findings are CVE-keyed). CVE ids are upper-cased; CWE ids become
+   `CWE-<n>`. Only when that gives no candidate is the **per-scanner rule-ID mapping** tried, as a fallback:
+   `f.ruleId ∈ E.ruleIds[tool]`. Matching on rule IDs alone would tie ground truth to every scanner's rule names
+   and versions, so `ruleIds` are aliases for findings that carry neither a CVE nor a CWE (e.g. Nuclei's
+   `redis-default-logins`). `--strict-cwe` restores the spec's CWE-only rule.
 3. **Location**, at the granularity `E` sets:
    - service-level → always true;
    - path-level → normalised `f` path (query stripped, percent-decoded, duplicate and trailing slashes
@@ -71,10 +74,19 @@ default):
      non-match). A finding naming a *different* parameter is not a match.
 4. **Assignment.** If `f` matches several entries, it is assigned to the most specific one (param > path >
    service). Further findings matching an already-matched `E` are **duplicates** (neither TP nor FP).
-5. **Unmatched findings** are checked in order:
+5. **Unmatched findings** are checked in order, with the same key order as step 2:
    `mustNotReport` (incl. control-variant decoys) → **FP (decoy)**, confirmed, can't be triaged as valid ·
    `tolerate` with method listed and confidence ≤ `maxConfidence` → **tolerated** (not scored); above it →
-   **FP (decoy)** · `allow` → **allowed** (not scored) · otherwise → **FP (untriaged)**.
+   **FP (decoy)** · `allow` → **allowed / incidental** (not scored) · otherwise → **FP (untriaged)**.
+
+   Every in-scope finding therefore ends in one of **three outcomes** (D1-15): **matched** (TP, coarse TP or
+   duplicate), **false positive** (decoy or untriaged), or **tolerated / incidental** (not scored either way).
+   A banner-only finding at `possible` on a known compatibility banner (Valkey's `redis_version:7.2.4`) is
+   tolerated; the same claim at `probable` or `confirmed` is a false positive. *Incidental* means real but
+   unintended — e.g. a CVE in a pinned base image: today an `allow` entry (cachecade's CVE-2026-130822), from
+   Phase 2 also a Trivy or Grype scan of every lab image at its pinned digest, run in CI and recorded as
+   incidental ground truth, because authenticated checks (Sero) report real package CVEs that hand-written
+   ground truth can't keep up with.
 6. **FN** = every `E` with no assigned finding.
 
 ## 5. Scoring
@@ -103,11 +115,16 @@ default):
 |---|---|---|---|---|---|---|
 | **finding.v1** (Kanine, Sero) | `asset.host/port/url` | **missing** → fallback rule→CWE map shipped in IAV per tool until the contract adds `cwe` | `cves`, `ruleId` | path from `asset.url`; **param missing** → coarse | as-is | `evidence[]` |
 | **SARIF 2.1.0** | `locations[].physicalLocation.artifactLocation.uri` or `webRequest.target` | rule `relationships` to a CWE taxonomy, or tags like `external/cwe/cwe-89` | `ruleId` | `webRequest` {method, target, parameters} | `properties.security-severity` → bands, else `level` (error/warning/note → high/medium/low); method from adapter option (default `remote-check`) | `message`, `webResponse` |
-| **Nuclei JSONL** | `host`, `port`, `matched-at` | `info.classification.cwe-id` | `info.classification.cve-id`, `nuclei:<template-id>` | from `matched-at`; fuzzing templates give the param | `info.severity`; method `banner` for tech/version-detect templates, else `remote-check` (mirrors Tooling finding.v1 §5) | `extracted-results`, `request`, `response` |
+| **Nuclei JSONL** | `host`, `port`, `matched-at` | `info.classification.cwe-id` | `info.classification.cve-id`, else the `template-id` when it is a CVE id (see below); `nuclei:<template-id>` as the rule-ID fallback | from `matched-at`; fuzzing templates give the param | `info.severity`; method `banner` for tech/version-detect templates, else `remote-check` (mirrors Tooling finding.v1 §5) | `extracted-results`, `request`, `response` |
 | **ZAP JSON** (traditional-json) | `site[].@name`/`@port` | `cweid` | `zap:<pluginid>` | each `instances[]` {uri, method, param} → one finding | `riskcode` 0–3 → info…high; `confidence` 1/2/3/4 → possible/probable/confirmed/confirmed | `instances[].evidence`, `otherinfo` |
 | **CSV** (later) | user-defined column map | column | column | columns | columns | column |
 
 Each adapter ships with recorded fixtures and golden tests; adapters never execute anything from the report.
+
+**Nuclei CVE ids (checked for D1-16, nuclei-templates v10.5.3):** 4,877 of the 4,879 templates under
+`*/cves/` use the CVE as their template ID; 4,658 carry `info.classification.cve-id` and 4,483 `cwe-id`. The
+rest have no `classification` block — among them the four Redis Lua templates (CVE-2025-49844/46817/46818/
+46819) that fire on cachecade — so the adapter also takes a CVE-shaped `template-id` as the finding's CVE.
 
 ### 6.2 Execution modes
 
@@ -116,7 +133,8 @@ Each adapter ships with recorded fixtures and golden tests; adapters never execu
   Sero's *server* can sit on a run-private control network while only its *agent* joins the benchmark
   network — Tooling lab.md §2), read-only data volumes populated from pinned images (Tooling's **frozen feed
   fixtures**, so no scanner needs the internet), limits, and a run-scoped token for pushing results to the
-  API. No egress, no host mounts.
+  API. No egress, no host mounts. Each run's metadata records the scanner's rule or template release
+  alongside its image digest — for Nuclei, the nuclei-templates release tag (D1-17).
 - **External.** `iav bench run --external` launches the suite on `127.0.0.1` ports, prints the targets file
   path and a run token, and waits (with a timeout) for `iav bench submit` or `POST /api/runs/{id}/findings`.
 
@@ -156,8 +174,8 @@ timeout) · `3` ground truth changed against the baseline run (only when `--base
 `report.json` + `report.md` as artifacts. Budget target, inherited from Tooling lab.md §5: a suite under
 4 GB RAM and 15 minutes on `ubuntu-latest`.
 
-**Report formats:** `iav.bench-report.v1` JSON (run metadata, pins, metrics, breakdowns, every finding with
-its classification) and Markdown (score header, tables, FP/FN lists) — the same content as the Run detail
+**Report formats:** `iav.bench-report.v1` JSON (run metadata, pins — image digests and rule/template
+releases such as the nuclei-templates tag (D1-17) — metrics, breakdowns, every finding with its outcome) and Markdown (score header, tables, FP/FN lists) — the same content as the Run detail
 screen ([wireframe](wireframes/benchmark-run.html)).
 
 ## 8. IAV as the accuracy lab for Kanine and Sero

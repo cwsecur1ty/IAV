@@ -118,6 +118,16 @@ def read_mem_available_mib(path: str = "/proc/meminfo") -> int | None:
     return None
 
 
+def lab_raw_services(lab: Lab) -> dict[str, Any]:
+    """The lab's own compose.yaml services (raw), for capacity estimates before `config` runs."""
+    try:
+        import yaml
+        with open(lab.compose_path, encoding="utf-8") as fh:
+            return (yaml.safe_load(fh) or {}).get("services") or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def lab_network_names(lab: Lab) -> list[str]:
     """Networks a lab will create, from its raw compose.yaml (for the capacity guard, before `config`)."""
     try:
@@ -297,7 +307,8 @@ class InstanceManager:
         """Refuse a launch up front, with a message naming the limit (roadmap 1B: capacity guard)."""
         cap = self.capacity()
         if cap["activeInstances"] >= cap["maxInstances"]:
-            raise LaunchRefused(f"IAV is at its limit of {cap['maxInstances']} running instance{'' if cap['maxInstances'] == 1 else 's'} "
+            plural = "" if cap["maxInstances"] == 1 else "s"
+            raise LaunchRefused(f"IAV is at its limit of {cap['maxInstances']} running instance{plural} "
                                 "(IAV_MAX_INSTANCES). Stop an instance first.")
         exposed = [s for s in lab.manifest.get("services", []) if s.get("expose") in ("proxy", "tcp")]
         networks = lab_network_names(lab)
@@ -310,12 +321,21 @@ class InstanceManager:
         if cap["freePorts"] < len(exposed):
             raise LaunchRefused(f"Not enough free ports in {self.s.port_first}-{self.s.port_last} for this lab's "
                                 f"{len(exposed)} exposed service(s). Stop an instance first.")
-        need = required_memory_mib(lab, [n for n, _ in lab.images], bool(exposed))
+        raw_services = lab_raw_services(lab)
+        image_volumes: dict[str, list[str]] = {}
+        for svc_name, ref in lab.images:
+            try:
+                image_volumes[svc_name] = self.docker.image_volumes(ref)
+            except DockerError:
+                image_volumes[svc_name] = []
+        limits, tmpfs = required_memory_mib(lab, [n for n, _ in lab.images], bool(exposed), raw_services,
+                                            image_volumes)
+        need = limits + tmpfs
         avail = cap["memAvailableMiB"]
         if avail is not None and avail < need + self.s.mem_headroom_mib:
-            raise LaunchRefused(f"Not enough free memory: this lab needs {need} MiB plus {self.s.mem_headroom_mib} "
-                                f"MiB headroom (IAV_MEM_HEADROOM_MIB), and {avail} MiB is available. Stop an "
-                                "instance or give Docker more memory.")
+            raise LaunchRefused(f"Not enough free memory: this lab needs {limits} MiB of container limits plus {tmpfs} "
+                                f"MiB of tmpfs, plus {self.s.mem_headroom_mib} MiB headroom (IAV_MEM_HEADROOM_MIB), "
+                                f"and {avail} MiB is available. Stop an instance or give Docker more memory.")
 
     # --- launch ----------------------------------------------------------------------------------------
     def _new_id(self) -> str:
@@ -418,7 +438,8 @@ class InstanceManager:
                 if len(others) >= self.s.max_instances:
                     raise CapacityError(f"IAV is at its limit of {self.s.max_instances} running instances "
                                         "(IAV_MAX_INSTANCES)")
-                taken_subnets = self.docker.network_subnets() + [s for a in others for s in a.get("subnets", {}).values()]
+                taken_subnets = self.docker.network_subnets() + [
+                    s for a in others for s in a.get("subnets", {}).values()]
                 chosen = allocate_subnets(self.s.subnet_pool, self.s.subnet_prefix, taken_subnets, len(lab_networks))
                 subnets = dict(zip(lab_networks, chosen, strict=True))
                 sidecar_ip = None

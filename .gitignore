@@ -7,5 +7,7 @@ __pycache__/
 # Node
 node_modules/
 web/dist/
+# CI and local test outputs (junit, lab-test JSON, screenshots)
+artifacts/
 # Local settings (never committed)
 iav.local.*

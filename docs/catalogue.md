@@ -134,6 +134,25 @@ files in an executable path. Uploads live on a tmpfs, so a reset wipes web shell
 - Flags: `cache-secret` (50), `admin-session` (150).
 - Find: CWE-306 · service `cache` · remote-check; CWE-345 · `/admin` (session forgery).
 - Must not: CWE-306 on `metrics` (requirepass set, same banner); a fixed Redis CVE by banner.
+- **As built (1.1.0, D1-9): Valkey 9.1.3** (BSD-3-Clause), not Redis. Valkey answers `INFO` with a constant
+  `redis_version:7.2.4` next to `server_name:valkey` / `valkey_version:9.1.3`, so banner-only checks map old Redis
+  CVEs onto it (measured: Nuclei's CVE-2025-49844/46817/46818/46819 templates fire; they also fired on the
+  fixed Redis 7.2.17 build). Those CVEs are `mustNotReport` above `possible` confidence and `tolerate`d at
+  `possible` by banner (D1-15); CVE-2026-130822 (real in 9.1.3, fixed in 9.1.4) is recorded as incidental — an
+  `allow` entry, never a false positive — until the re-pin to 9.1.4 on or after 2026-12-02 (D1-14).
+- **Scanner identification check (1C, recorded for D1-9)** — does it still look like Redis protocol?
+
+  | Scanner | Redis 7.2.17 vuln / patched | Valkey 9.1.3 vuln / patched | How |
+  |---|---|---|---|
+  | Nuclei v3.11.1, nuclei-templates v10.5.3 (12 Redis-protocol templates) | yes (`exposed-redis`, `redis-default-logins`, `redis-info`, 4 CVE templates) / yes (`redis-detect`) | **yes — the same 12 matches** / yes (`redis-detect`) | run, on the internal lab network |
+  | Kanine `service_fingerprint` | yes, "Exposed Redis Service", version 7.2.17 / yes | **yes**, product Redis, version 7.2.4 (banner shows `server_name:valkey`) / yes | run (Kanine's code from a read-only copy) |
+  | Kanine CVE mapping, Nuclei integration | no Redis CVEs (library stops at 7.2.3; network templates excluded by default) | same | static |
+  | Sero | no native Redis check (6379 not in its port list; its regex misses `redis_version:`); covered through its Nuclei route | same, by inference | static |
+
+  Benchmark notes: Kanine reports "Exposed Redis Service" (high) on `metrics` and on the patched `cache` from
+  the port alone — a decoy hit if its adapter maps it to CWE-306/287. Nuclei's JavaScript templates varied
+  between runs once (2 of 12 matches on the first Redis run, 12 on every later run).
+- Real Redis versions are only for infra-suite labs that test version detection, decided per lab (D1-9).
 
 **13. `harbourline-data`** — Shipping company's data tier: Postgres with the default superuser password,
 and an Elasticsearch-*style* search API (our own mock, honest `harbourline-search` banner — real
@@ -163,6 +182,10 @@ metadata service, whose temporary credentials open a mock object store; one buck
   (credentials served unauthenticated) · proof flag; CWE-284 (CWE-732 accepted) · service `storage` path
   `/public-assets` · proof flag.
 - Must not: CWE-918 on `/api/webhook-test` (scheme + host allow-list, resolved-IP check).
+- As built (1.0.1, D1-8): the metadata service stays on `metadata.skyforge.internal`; the ground truth doesn't
+  assume a scanner probes `169.254.169.254` (such payloads get a connection error), and `expected[].notes` say
+  the SSRF is provable in-band (loopback, `http://web:8080/`, or the hostname from `/help`) while blind/OOB
+  detection waits for Phase 2's callback catcher.
 - Spike 1B-b (environment.md §7): link-local works on Docker Desktop, but only one network per engine can hold
   `169.254.169.0/24`, so only one instance at a time; 1B builds the fallback hostname (roadmap D1-8).
 - Open: whether the metadata mock gets a link-local address (`169.254.169.254`) on a dedicated internal

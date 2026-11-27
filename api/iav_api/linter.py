@@ -78,6 +78,29 @@ def _limits(svc: dict[str, Any]) -> tuple[Any, Any, Any]:
     return cpus, mem, pids
 
 
+def tmpfs_entries(svc: dict[str, Any]) -> list[tuple[str, int | None]]:
+    """(target, size in bytes or None) for every tmpfs on a service: `tmpfs:` strings and `type: tmpfs` volumes."""
+    out: list[tuple[str, int | None]] = []
+    tmpfs = svc.get("tmpfs") or []
+    for entry in [tmpfs] if isinstance(tmpfs, str) else tmpfs:
+        target, _, opts = str(entry).partition(":")
+        size = None
+        for opt in opts.split(","):
+            key, _, value = opt.partition("=")
+            if key.strip() == "size":
+                size = _bytes(value.strip())
+        out.append((target, size))
+    for vol in svc.get("volumes") or []:
+        if isinstance(vol, dict) and vol.get("type") == "tmpfs":
+            size = (vol.get("tmpfs") or {}).get("size")
+            out.append((str(vol.get("target")), _bytes(size) if size is not None else None))
+    return out
+
+
+def _uncapped_tmpfs(svc: dict[str, Any]) -> list[str]:
+    return [target for target, size in tmpfs_entries(svc) if not size or size <= 0]
+
+
 def _mentions_socket(value: Any) -> bool:
     if isinstance(value, str):
         return "docker.sock" in value or "DOCKER_HOST" in value
@@ -174,6 +197,8 @@ def lint_normalised(cfg: dict[str, Any], *, edge_network: str, release_mode: boo
             err("L-N07", name, "oom_kill_disable")
         if int(svc.get("oom_score_adj") or 0) < 0:
             err("L-N07", name, "negative oom_score_adj")
+        for target in _uncapped_tmpfs(svc):
+            err("L-N07", name, f"tmpfs {target} has no size (every tmpfs needs a cap; D1-10)")
         # L-N08 published ports — only iav-edge publishes
         if svc.get("ports"):
             err("L-N08", name, "publishes ports (only iav-edge may publish host ports)")

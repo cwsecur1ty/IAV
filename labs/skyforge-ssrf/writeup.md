@@ -56,6 +56,20 @@ url = ("http://storage.skyforge.internal/skyforge-backups/?X-Sky-Credential=" + 
 Preview that URL to list the bucket, then sign `/skyforge-backups/ops/break-glass.txt` the same way and
 preview it: the break-glass code is the flag.
 
+## For scanner benchmarks
+
+- The SSRF is **in-band**: the preview card shows the fetched body. A scanner proves it by having the
+  preview fetch an internal URL it can name and recognising the content: loopback
+  (`http://127.0.0.1:8080/healthz`), the app itself (`http://web:8080/`), or the metadata hostname from
+  `/help`.
+- The metadata service is **not** on `169.254.169.254` (decision D1-8). Generic cloud-metadata payloads get
+  a connection error in the card, not metadata, so a scanner that only knows that address finds the SSRF
+  only through the error text or a loopback probe.
+- Blind and out-of-band SSRF detection (a callback to a scanner-controlled host) can't work yet: the lab has
+  no egress, and the callback catcher arrives in Phase 2.
+- `metadata` and `storage` are reachable only through the preview (the attack box stays on the `default`
+  network), so their findings need the scanner to chain the SSRF with the hostnames above.
+
 ## The decoy
 
 `POST /api/webhook-test` also takes a URL, but only `https://hooks.skyforge.example/…` or

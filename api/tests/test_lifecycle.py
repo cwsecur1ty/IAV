@@ -364,3 +364,12 @@ def test_image_declared_volumes_get_a_tmpfs(mgr):
                          sidecar_ref=None, forwards=[], settings=Settings(),
                          image_volumes={"web": ["/data", "/already", "/tmp"]})
     assert doc["services"]["web"]["tmpfs"] == ["/tmp:size=16m", "/data:size=64m"]
+
+
+def test_required_memory_counts_every_tmpfs(mgr):
+    from iav_api.override import required_memory_mib
+    lab = mgr.catalog.get("acme-shop-sqli")
+    limits, tmpfs = required_memory_mib(lab, ["web"], True, {"web": {"tmpfs": ["/cache:size=8m"]}},
+                                        {"web": ["/data", "/cache"]})
+    assert limits == 256 + 64                      # web limit + sidecar limit
+    assert tmpfs == 8 + 16 + 64 + 1                # lab tmpfs + IAV /tmp + image VOLUME /data + sidecar

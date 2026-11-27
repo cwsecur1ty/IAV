@@ -75,6 +75,8 @@ decision log.
   which amend the local commits rather than adding fix commits). The pre-commit hook
   (`git config core.hooksPath tools/git-hooks`) and CI run gitleaks with `.gitleaks.toml`: no Windows user
   paths (write `%USERPROFILE%` or `<user>`), no private-LAN addresses outside the IAV ranges, no secrets.
+- **Git outside IAV** (e.g. `%USERPROFILE%\Tooling`, which we may read but never modify): every git command
+  uses `git --no-optional-locks …` (also `status`, `log`, `diff`), so it never writes `.git/index` (1C review).
 - **UI:** the wireframe CSS (`web/src/styles/wire.css`) instead of Tailwind; **no hand-rolled interactive
   components** — Radix primitives for dialogs, menus, tabs, popovers and the command palette, TanStack Query
   for server state (decided at the 1A review).
@@ -114,5 +116,9 @@ decision log.
 | `web/` | React + TypeScript SPA (built into the API image) |
 | `deploy/` | The Compose stack (`compose.yaml`), the edge (Traefik) and sidecar (HAProxy) images |
 | `labs/<id>/` | Built-in labs: `lab.yaml`, `compose.yaml`, `src/<service>/`, solver, writeup |
-| `tools/iav/`, `iav.ps1` | Host CLI: `up`, `down`, `status`, `setup-code`, `labs build`, `logs` |
+| `tools/iav/`, `iav.ps1` | Host CLI: `up`, `down`, `status`, `doctor`, `setup`, `setup-code`, `login`, `labs build`, `lab test`, instance commands, `logs` |
+| `deploy/solver/` | The `iav-solver` image lab solvers run in (lab-format §6) |
+| `tests/integration/` | Integration tests against a live stack: isolation, socket-proxy deny, browser isolation, exposure, gate screenshots |
+| `.github/workflows/ci.yml`, `tools/ci/` | CI: gitleaks, ruff + pytest + tsc, image builds, `iav lab test`, integration tests |
+| `.gitleaks.toml`, `tools/git-hooks/` | Secret and machine-detail scanning (pre-commit hook and CI) |
 | `spikes/` | Throwaway experiments — never imported by product code |

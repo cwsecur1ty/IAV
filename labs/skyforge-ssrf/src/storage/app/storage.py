@@ -57,7 +57,7 @@ def fetch_credentials() -> dict:
             return json.loads(body)
         except (OSError, ValueError, IndexError) as exc:
             if time.time() > deadline:
-                raise SystemExit(f"storage: cannot get credentials from the metadata service: {exc}")
+                raise SystemExit(f"storage: cannot get credentials from the metadata service: {exc}") from exc
             time.sleep(1)
 
 

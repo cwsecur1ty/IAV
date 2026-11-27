@@ -30,6 +30,26 @@ class Lab:
     images: list[tuple[str, str]] = field(default_factory=list)  # (service, ref) from compose.yaml
     error: str | None = None
     findings: list[linter.Finding] = field(default_factory=list)  # stages R and M
+    compose_raw: dict[str, Any] = field(default_factory=dict)
+
+    def attack_networks(self) -> list[str]:
+        """Networks the attack box and the solver join (lab-format §2/§6): `attackBox.networks`, else the
+        networks of the exposed services."""
+        declared = (self.manifest.get("attackBox") or {}).get("networks")
+        if declared:
+            return list(declared)
+        services = self.compose_raw.get("services") or {}
+        nets: list[str] = []
+        for s in self.manifest.get("services", []):
+            if s.get("expose") in ("proxy", "tcp"):
+                for net in (services.get(s["name"]) or {}).get("networks") or ["default"]:
+                    if net not in nets:
+                        nets.append(net)
+        return nets or ["default"]
+
+    def solver_checks(self) -> list[dict[str, str]]:
+        return [{"check": str(e["proof"])[7:], "expected": e["id"]}
+                for e in self.manifest.get("expected", []) if str(e.get("proof", "")).startswith("solver:")]
 
     @property
     def version(self) -> str:
@@ -114,6 +134,7 @@ class LabCatalog:
             lab.error = f"compose YAML isn't valid: {exc}"
             return lab
         compose = raw_docs["compose.yaml"] if isinstance(raw_docs["compose.yaml"], dict) else {}
+        lab.compose_raw = compose
         for svc, spec in (compose.get("services") or {}).items():
             if isinstance(spec, dict) and isinstance(spec.get("image"), str):
                 lab.images.append((svc, spec["image"]))
@@ -164,7 +185,7 @@ def summary(lab: Lab, image_digests: dict[str, str | None], host_ttl_max: int = 
         ],
         "resources": m.get("resources"),
         "variants": [
-            {k: v[k] for k in ("id", "label", "default", "control") if k in v} for v in m.get("variants", [])
+            {k: v[k] for k in ("id", "label", "default", "control", "keep") if k in v} for v in m.get("variants", [])
         ],
         "flags": [{"id": f["id"], "points": f.get("points")} for f in m.get("flags", [])],
         "benchmarkReady": bool((m.get("benchmark") or {}).get("ready")),
@@ -186,5 +207,8 @@ def detail(lab: Lab, image_digests: dict[str, str | None], host_ttl_max: int = 4
         "hints": [{"cost": h.get("cost")} for h in m.get("hints", [])],
         "images": [{"service": svc, "ref": ref, "digest": image_digests.get(ref)} for svc, ref in lab.images],
         "lintFindings": [f.as_dict() for f in lab.findings],
+        "attackBox": {"mode": (m.get("attackBox") or {}).get("mode", "optional"), "networks": lab.attack_networks()},
+        "solverChecks": lab.solver_checks(),
+        "solver": m.get("solver"),
     })
     return out

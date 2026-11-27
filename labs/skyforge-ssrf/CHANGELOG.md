@@ -1,5 +1,16 @@
 # Changelog — skyforge-ssrf
 
+## 1.0.1 — 2026-11-27
+
+- Docs only, no ground-truth change (decision D1-8: the metadata service stays on
+  `metadata.skyforge.internal`):
+  - `expected[].notes` say what a scanner needs. The SSRF is in-band, provable with any internal URL it can
+    name; payloads aimed at `169.254.169.254` get a connection error; blind/out-of-band detection waits for
+    the Phase 2 callback catcher. `metadata` and `storage` findings are reachable only by chaining the SSRF
+    with the hostnames from `/help` and user-data.
+  - The writeup gains a "For scanner benchmarks" section saying the same.
+- `storage.py`: `raise SystemExit(...) from exc` (ruff B904). No behaviour change; images rebuilt as 1.0.1.
+
 ## 1.0.0 — 2026-11-27
 
 - First version (IAV Phase 1, slice 1B), per docs/catalogue.md §1.2 #15, with these choices:

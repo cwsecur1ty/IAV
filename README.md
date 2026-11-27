@@ -1,7 +1,7 @@
 # IAV - IAmVulnerable
 Purposefully vulnerable web applications, hosted locally for testing self developed security tools and automations.
 
-> **Status:** Phase 1 (walking skeleton), slice 1B — three labs, TTLs, live status, full linter, per-instance flags. Design docs: [docs/](docs/);
+> **Status:** Phase 1 (walking skeleton), slice 1C — CI: solvers, isolation and deny tests, secret scanning. Design docs: [docs/](docs/);
 > phases and decisions: [docs/roadmap.md](docs/roadmap.md).
 
 ## Run it locally (Windows + Docker Desktop)
@@ -18,6 +18,20 @@ start http://127.0.0.1:8470
 
 `.\iav.ps1 doctor` runs the preflight checks (Windows excluded port ranges, ports already in use, host and VPN
 routes overlapping IAV's address ranges) that `up` also runs. `.\iav.ps1 login` then `instances`, `launch <lab>`,
-`extend`, `reset` and `stop <id>` drive instances from the terminal.
+`extend`, `reset` and `stop <id>` drive instances from the terminal; `.\iav.ps1 lab test` runs every lab's
+solver against its vulnerable and patched variants.
 `.\iav.ps1 status`, `.\iav.ps1 logs api` and `.\iav.ps1 down` do what they say. Settings (ports, address
 ranges) can be overridden in a git-ignored `iav.local.env`; see `tools/iav/__main__.py` for the list.
+
+## Contributing
+
+Install the pre-commit hook once per clone — it runs gitleaks (pinned image) on what you stage and refuses
+secrets, Windows user-profile paths and private-LAN addresses outside IAV's ranges:
+
+```powershell
+git config core.hooksPath tools/git-hooks
+```
+
+CI (`.github/workflows/ci.yml`) runs the same scan on the full history, then ruff, pytest and `tsc`, then
+builds every image, runs `iav lab test` and the integration tests in `tests/integration/`.
+

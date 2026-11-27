@@ -110,7 +110,7 @@ def settings(quiet: bool = False) -> dict[str, str]:
         int(s["IAV_MAX_INSTANCES"]), int(s["IAV_MEM_HEADROOM_MIB"])
     except ValueError as exc:
         fail(f"bad setting: {exc}")
-        raise AssertionError
+        raise AssertionError from exc
     if control.prefixlen > 21:
         fail("IAV_SUBNET_CONTROL must be /21 or larger (it holds four networks)")
     if control.overlaps(pool):
@@ -211,7 +211,8 @@ def listening_ports() -> dict[int, str]:
     """port → who listens, for every TCP listener on the host."""
     if os.name == "nt":
         rows = powershell_json("Get-NetTCPConnection -State Listen | Select-Object LocalAddress,LocalPort,"
-                               "@{n='Process';e={(Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName}}")
+                               "@{n='Process';e={(Get-Process -Id $_.OwningProcess "
+                               "-ErrorAction SilentlyContinue).ProcessName}}")
         return {int(r["LocalPort"]): f"{r.get('Process') or 'unknown process'} on {r['LocalAddress']}" for r in rows}
     return {}
 
@@ -228,7 +229,8 @@ def port_free_posix(bind: str, port: int) -> bool:
 def host_routes() -> list[tuple[str, str]]:
     """(prefix, where) for every IPv4 route on the host."""
     if os.name == "nt":
-        rows = powershell_json("Get-NetRoute -AddressFamily IPv4 | Select-Object DestinationPrefix,InterfaceAlias,NextHop")
+        rows = powershell_json("Get-NetRoute -AddressFamily IPv4 | "
+                               "Select-Object DestinationPrefix,InterfaceAlias,NextHop")
         return [(r["DestinationPrefix"], f"interface {r.get('InterfaceAlias')!r} via {r.get('NextHop')}") for r in rows]
     if shutil.which("ip"):
         proc = subprocess.run(["ip", "-4", "route", "show", "table", "all"], capture_output=True, text=True, timeout=30)
@@ -289,7 +291,8 @@ def preflight(s: dict[str, str]) -> list[tuple[str, str, str]]:
         for start, end, admin in windows_excluded_ranges():
             hit = sorted({name for p, name in wanted.items() if start <= p <= end})
             if hit:
-                bad.append(f"excluded range {start}-{end}{' (administered)' if admin else ''} overlaps {', '.join(hit)}")
+                admin_note = " (administered)" if admin else ""
+                bad.append(f"excluded range {start}-{end}{admin_note} overlaps {', '.join(hit)}")
         if bad:
             results.append(("FAIL", "ports", "; ".join(bad) + ". Windows won't let anything bind there "
                             "(netsh interface ipv4 show excludedportrange protocol=tcp). Move the range in "
@@ -307,7 +310,8 @@ def preflight(s: dict[str, str]) -> list[tuple[str, str, str]]:
     if busy:
         detail = ", ".join(f"{p} ({wanted[p]}) is used by {who}" for p, who in sorted(busy.items())[:5])
         more = f" and {len(busy) - 5} more" if len(busy) > 5 else ""
-        results.append(("FAIL", "listeners", f"{detail}{more}. Stop that program or move IAV's ports in iav.local.env."))
+        results.append(("FAIL", "listeners",
+                        f"{detail}{more}. Stop that program or move IAV's ports in iav.local.env."))
     else:
         results.append(("PASS", "listeners", "nothing else listens on IAV's ports"))
 
@@ -387,7 +391,8 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
                           text=True, timeout=30)
     results.insert(0, ("PASS", "docker", f"engine {proc.stdout.strip()}") if proc.returncode == 0
                    else ("FAIL", "docker", "can't reach the Docker engine — is Docker Desktop running?"))
-    for image in ("localhost/iav-edge:dev", "localhost/iav-api:dev", "localhost/iav-sidecar:dev"):
+    for image in ("localhost/iav-edge:dev", "localhost/iav-api:dev", "localhost/iav-sidecar:dev",
+                  "localhost/iav-solver:dev"):
         ok = subprocess.run([docker_exe(), "image", "inspect", image], capture_output=True, timeout=30).returncode == 0
         results.append(("PASS", "image", f"{image} is built") if ok
                        else ("WARN", "image", f"{image} isn't built yet — `iav up` builds it"))
@@ -395,7 +400,8 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
         lab_id, version = lab_meta(lab_dir)
         for service in lab_services(lab_dir):
             tag = f"localhost/iav-lab-{lab_id}-{service}:{version}"
-            ok = subprocess.run([docker_exe(), "image", "inspect", tag], capture_output=True, timeout=30).returncode == 0
+            ok = subprocess.run([docker_exe(), "image", "inspect", tag], capture_output=True,
+                                timeout=30).returncode == 0
             results.append(("PASS", "lab image", f"{tag} is built") if ok
                            else ("WARN", "lab image", f"{tag} isn't built — run `iav labs build {lab_id}`"))
     running = subprocess.run([docker_exe(), "ps", "--filter", "name=^iav-(edge|api|socket-proxy)$", "--format",
@@ -561,7 +567,8 @@ def cmd_instances(args: argparse.Namespace) -> None:
     show_instances(api("GET", "/api/instances", token=need_token()), active_only=not args.all)
 
 
-def wait_for(token: str, iid: str, until: tuple[str, ...], timeout: int = 300, start: dict | None = None) -> dict:
+def wait_for(token: str, iid: str, until: tuple[str, ...], timeout: int = 300, start: dict | None = None,
+             quiet: bool = False) -> dict:
     """Poll until the instance reaches a status in `until`, printing each step as it finishes (steps already
     finished in `start`, e.g. the launch steps before a stop, aren't printed again)."""
     deadline = time.monotonic() + timeout
@@ -573,7 +580,8 @@ def wait_for(token: str, iid: str, until: tuple[str, ...], timeout: int = 300, s
             key = f"{step['id']}:{step['state']}"
             if step["state"] in ("done", "failed") and key not in shown:
                 shown.add(key)
-                print(f"  {step['state']:<6} {step['label']}: {step.get('detail') or ''}")
+                if not quiet:
+                        print(f"  {step['state']:<6} {step['label']}: {step.get('detail') or ''}")
         if inst["status"] in until or time.monotonic() > deadline:
             return inst
         time.sleep(1)
@@ -604,9 +612,180 @@ def instance_cmd(action: str):
             inst = wait_for(token, args.id, ("stopped", "failed"), start=inst)
         elif action == "reset":
             inst = wait_for(token, args.id, ("running", "failed"), start=inst)
-        print(f"{inst['id']}: {inst['status']}" + (f", expires {inst['expiresAt']} ({fmt_left(inst['expiresAt'])} "
-                                                    "left)" if inst.get("expiresAt") and inst["status"] == "running" else ""))
+        expiry = ""
+        if inst.get("expiresAt") and inst["status"] == "running":
+            expiry = f", expires {inst['expiresAt']} ({fmt_left(inst['expiresAt'])} left)"
+        print(f"{inst['id']}: {inst['status']}{expiry}")
     return handler
+
+
+
+# --- first run and lab tests (slice 1C) ----------------------------------------------------------------
+def read_setup_code() -> str:
+    proc = run([docker_exe(), "exec", "iav-api", "cat", "/var/lib/iav/setup-code"], capture=True, check=False)
+    if proc.returncode != 0:
+        fail("no setup code: IAV is already set up, or iav-api isn't running")
+    return proc.stdout.strip()
+
+
+def cmd_setup(args: argparse.Namespace) -> None:
+    """Complete the first run from the terminal (scripts and CI): setup code + a new account."""
+    password = sys.stdin.readline().rstrip("\r\n") if args.password_stdin else getpass.getpass("New password: ")
+    result = api("POST", "/api/setup", {"code": read_setup_code(), "username": args.username, "password": password})
+    write_token(result["token"])
+    print(f"IAV is set up: account {result['user']['username']} created, signed in (token in {TOKEN_FILE}).")
+
+
+SOLVER_IMAGE = "localhost/iav-solver:dev"
+SOLVER_BUDGET = 120
+FLAG_RE = re.compile(r"^IAV\{[0-9a-f]{32}\}$")
+
+
+def verify_flag(iid: str, flag_id: str, candidate: str) -> bool:
+    """Ask iav-api whether a captured value is this instance's flag. It answers only match / no match."""
+    proc = subprocess.run([docker_exe(), "exec", "-i", "iav-api", "python", "-m", "iav_api.flags", "verify", iid,
+                           flag_id], input=candidate, capture_output=True, text=True, timeout=60)
+    return proc.returncode == 0 and proc.stdout.strip() == "match"
+
+
+def run_solver(lab_dir: Path, detail: dict, iid: str, variant: str) -> tuple[int, dict, str, float]:
+    """Run the lab's solver in the iav-solver image on the instance's attack networks (never from the host;
+    Principle 6) and return (exit code, iav.solve.v1 result, stderr tail, seconds)."""
+    targets = {}
+    for svc in detail["services"]:
+        if svc["expose"] == "none":
+            continue
+        entry = {"host": svc["name"], "port": svc["port"]}
+        if svc["protocol"] in ("http", "https"):
+            entry["url"] = f"{svc['protocol']}://{svc['name']}:{svc['port']}"
+        targets[svc["name"]] = entry
+    networks = [f"iav-{iid}_{n}" for n in (detail.get("attackBox") or {}).get("networks", ["default"])]
+    name = f"iav-{iid}-solver"
+    docker = docker_exe()
+    subprocess.run([docker, "rm", "-f", name], capture_output=True)
+    create = [docker, "create", "--name", name, "-i", "--label", f"iav.instance={iid}", "--label", "iav.role=solver",
+              "--network", networks[0], "--read-only", "--tmpfs", "/tmp:size=16m", "--cap-drop", "ALL",
+              "--security-opt", "no-new-privileges:true", "--user", "10001:10001", "--memory", "256m",
+              "--pids-limit", "128", "--cpus", "0.5",
+              "-e", "IAV_TARGETS=" + json.dumps(targets), "-e", f"IAV_INSTANCE={iid}", "-e", f"IAV_VARIANT={variant}",
+              "-e", f"IAV_DEADLINE={int(time.time()) + SOLVER_BUDGET}", SOLVER_IMAGE, "-"]
+    run(create, capture=True)
+    try:
+        for net in networks[1:]:
+            run([docker, "network", "connect", net, name], capture=True)
+        code = (lab_dir / detail.get("solver", "solve/solve.py")).read_bytes() if detail.get("solver") else \
+            (lab_dir / "solve" / "solve.py").read_bytes()
+        started = time.monotonic()
+        try:
+            proc = subprocess.run([docker, "start", "-a", "-i", name], input=code, capture_output=True,
+                                  timeout=SOLVER_BUDGET + 30)
+            exit_code = proc.returncode
+            stdout, stderr = proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            exit_code, stdout, stderr = 3, "", "solver exceeded its budget"
+        elapsed = time.monotonic() - started
+    finally:
+        subprocess.run([docker, "rm", "-f", name], capture_output=True)
+    result: dict = {}
+    lines = [line for line in stdout.strip().splitlines() if line.strip()]
+    if lines:
+        try:
+            result = json.loads(lines[-1])
+        except ValueError:
+            result = {}
+    if result.get("schema") != "iav.solve.v1":
+        result = {}
+        exit_code = 2 if exit_code in (0, 1) else exit_code
+    tail = " | ".join(FLAG_LIKE.sub("IAV{…}", line) for line in stderr.strip().splitlines()[-3:])
+    return exit_code, result, tail, elapsed
+
+
+FLAG_LIKE = re.compile(r"IAV\{[0-9a-f]{32}\}")
+
+
+def lab_test_one(token: str, detail: dict, variant: str) -> dict:
+    lab_id = detail["id"]
+    spec = next((v for v in detail["variants"] if v["id"] == variant), {})
+    control = bool(spec.get("control"))
+    record = {"lab": lab_id, "version": detail["version"], "variant": variant, "control": control,
+              "instance": None, "verdict": "FAIL", "solverExit": None, "flags": {}, "checks": {}, "notes": []}
+    inst = api("POST", "/api/instances", {"lab": lab_id, "variant": variant}, token=token)
+    iid = record["instance"] = inst["id"]
+    try:
+        inst = wait_for(token, iid, ("running", "failed"), quiet=True)
+        if inst["status"] != "running":
+            record["notes"].append(f"launch {inst['status']}: {inst.get('error')}")
+            return record
+        exit_code, result, tail, elapsed = run_solver(LABS_DIR / lab_id, detail, iid, variant)
+        record["solverExit"], record["seconds"] = exit_code, round(elapsed, 1)
+        captured = result.get("flags") or {}
+        checks = result.get("checks") or {}
+        record["checks"] = checks
+        if tail:
+            record["notes"].append(f"solver stderr: {tail}")
+        lab_flags = [f["id"] for f in detail["flags"]]
+        for fid in lab_flags:
+            value = captured.get(fid)
+            if value is None:
+                record["flags"][fid] = "not captured"
+            elif not FLAG_RE.fullmatch(str(value)):
+                record["flags"][fid] = "malformed"
+            else:
+                record["flags"][fid] = "match" if verify_flag(iid, fid, str(value)) else "no match"
+        extra = sorted(set(captured) - set(lab_flags))
+        if extra:
+            record["notes"].append(f"solver reported unknown flag ids: {', '.join(extra)}")
+        solver_checks = detail.get("solverChecks") or []
+        if control:
+            keep = set(spec.get("keep") or [])
+            bad_checks = [c["check"] for c in solver_checks if c["expected"] not in keep and checks.get(c["check"])]
+            ok = exit_code == 1 and not captured and not bad_checks
+            if bad_checks:
+                record["notes"].append(f"control: checks still true: {', '.join(bad_checks)}")
+        else:
+            missing_checks = [c["check"] for c in solver_checks if not checks.get(c["check"])]
+            ok = (exit_code == 0 and not extra and not missing_checks
+                  and all(state == "match" for state in record["flags"].values()))
+            if missing_checks:
+                record["notes"].append(f"checks not true: {', '.join(missing_checks)}")
+        record["verdict"] = "PASS" if ok else "FAIL"
+        return record
+    finally:
+        try:
+            api("POST", f"/api/instances/{iid}/stop", {}, token=token)
+            wait_for(token, iid, ("stopped", "failed"), quiet=True)
+        except SystemExit:
+            record["notes"].append("stop failed")
+
+
+def cmd_lab_test(args: argparse.Namespace) -> None:
+    """lab-format §6: solver against the vulnerable variant (every flag captured and equal to the HMAC-derived
+    value, every solver check true) and against each control (no flags, no check backing a non-keep entry)."""
+    token = need_token()
+    ids = args.ids or [lab["id"] for lab in api("GET", "/api/labs", token=token)]
+    records = []
+    for lab_id in ids:
+        if not LAB_ID_RE.fullmatch(lab_id):
+            fail(f"bad lab id: {lab_id}")
+        detail = api("GET", f"/api/labs/{lab_id}", token=token)
+        if not detail["launchable"]:
+            records.append({"lab": lab_id, "variant": "-", "verdict": "FAIL", "notes": [detail["notLaunchableReason"]]})
+            continue
+        variants = [args.variant] if args.variant else [v["id"] for v in detail["variants"]
+                                                         if v.get("default") or v.get("control")]
+        for variant in variants:
+            print(f"testing {lab_id} {detail['version']} ({variant}) …", flush=True)
+            records.append(lab_test_one(token, detail, variant))
+            r = records[-1]
+            flags = ", ".join(f"{k}: {v}" for k, v in r.get("flags", {}).items()) or "-"
+            print(f"  {r['verdict']}  instance {r.get('instance')}  solver exit {r.get('solverExit')}  "
+                  f"{r.get('seconds', '-')} s  flags [{flags}]" + "".join(f"\n    note: {n}" for n in r["notes"]))
+    passed = sum(1 for r in records if r["verdict"] == "PASS")
+    print(f"\n{passed}/{len(records)} lab test(s) passed")
+    if args.json:
+        Path(args.json).write_text(json.dumps({"schema": "iav.labtest.v1", "results": records}, indent=2) + "\n",
+                                   encoding="utf-8")
+    sys.exit(0 if records and passed == len(records) else 1)
 
 
 def main() -> None:
@@ -630,6 +809,17 @@ def main() -> None:
     p.add_argument("service", nargs="?", choices=["edge", "api", "socket-proxy"])
     p.add_argument("--tail", type=int, default=200)
     p.set_defaults(fn=cmd_logs)
+    p = sub.add_parser("setup", help="complete the first run from the terminal (setup code + account)")
+    p.add_argument("--username", required=True)
+    p.add_argument("--password-stdin", action="store_true", help="read the new password from stdin")
+    p.set_defaults(fn=cmd_setup)
+    p = sub.add_parser("lab", help="lab commands")
+    lab_sub = p.add_subparsers(dest="lab_cmd", required=True)
+    lt = lab_sub.add_parser("test", help="run solvers against vulnerable and control variants (lab-format §6)")
+    lt.add_argument("ids", nargs="*", help="lab ids (default: every lab)")
+    lt.add_argument("--variant", help="only this variant")
+    lt.add_argument("--json", help="also write the results to this file")
+    lt.set_defaults(fn=cmd_lab_test)
     p = sub.add_parser("login", help="sign in and save a token for the instance commands")
     p.add_argument("--username")
     p.add_argument("--password-stdin", action="store_true", help="read the password from stdin (for scripts)")

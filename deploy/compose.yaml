@@ -153,6 +153,12 @@ services:
     build: { context: ./sidecar }
     image: localhost/iav-sidecar:dev
 
+  # Build-only: the image `iav lab test` runs lab solvers in (lab-format §6). Never started here.
+  solver-image:
+    profiles: [images]
+    build: { context: ./solver }
+    image: localhost/iav-solver:dev
+
 networks:
   front:
     name: iav-front

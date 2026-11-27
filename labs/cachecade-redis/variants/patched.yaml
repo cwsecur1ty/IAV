@@ -3,10 +3,10 @@
 # start-up, so neither the cache nor a forged session gets anyone in. Banner and version are unchanged.
 services:
   cache:
-    command: ["redis-server", "--protected-mode", "no", "--save", "", "--appendonly", "no",
+    command: ["valkey-server", "--protected-mode", "no", "--save", "", "--appendonly", "no",
               "--requirepass", "lab-only-c0ntr0l-71c04be95d"]
     environment:
-      REDISCLI_AUTH: lab-only-c0ntr0l-71c04be95d
+      VALKEYCLI_AUTH: lab-only-c0ntr0l-71c04be95d
   web:
     environment:
       CC_REDIS_PASSWORD: lab-only-c0ntr0l-71c04be95d

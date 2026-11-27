@@ -133,7 +133,7 @@ Stages: **R** = raw compose YAML before Compose touches it · **M** = lab.yaml +
 | L-N04 | N | `devices`, `device_cgroup_rules`, `gpus`, device reservations | error |
 | L-N05 | N | `cap_drop` lacks `ALL`; `cap_add` outside {`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `NET_BIND_SERVICE`, `KILL`} | error |
 | L-N06 | N | `security_opt` lacks `no-new-privileges:true` or contains `seccomp=unconfined`, `apparmor=unconfined`, `label=disable`, `systempaths=unconfined` | error |
-| L-N07 | N | any container without `cpus`, memory and `pids_limit`, or above the host's per-container maximum; `oom_kill_disable`; negative `oom_score_adj` | error |
+| L-N07 | N | any container without `cpus`, memory and `pids_limit`, or above the host's per-container maximum; `oom_kill_disable`; negative `oom_score_adj`; a tmpfs without a `size` (every tmpfs is capped and counted by the capacity guard; D1-10) | error |
 | L-N08 | N | `ports` (or `expose` to the host) on any service in a lab project, the sidecar included — only `iav-edge` (Traefik) publishes host ports | error |
 | L-N09 | N | a lab network not `internal` (unless approved egress); non-`bridge` driver; external networks except `iav-edge` on the sidecar | error |
 | L-N10 | N | `sysctls` (one exception: IAV's own `iav-sidecar` with exactly `net.ipv4.ping_group_range: "1 0"`, which turns off unprivileged ICMP); `extra_hosts` with `host-gateway` or addresses outside the instance subnet; `dns`, `dns_search`, `dns_opt` | error |
@@ -190,7 +190,12 @@ with identical banners.
 | CI verdict (vulnerable) | PASS iff captured flags equal the HMAC-derived flags exactly **and** every `proof: solver:<id>` check is true |
 | CI verdict (control) | PASS iff no flags captured and every check backing a non-`keep` entry is false |
 
-`iav lab test <id>` runs both verdicts and is what CI and Lab Studio's *Test lab* call. A lab whose
+`iav lab test <id>` runs both verdicts and is what CI and Lab Studio's *Test lab* call. As built in slice 1C it is a
+host-CLI command: it launches each variant through the API, runs `solve.py` in `localhost/iav-solver:dev`
+(`deploy/solver/`, hash-pinned client libraries) attached only to the instance's `attackBox.networks` (default:
+the exposed services' networks) — read-only, `cap_drop: ALL`, no egress — and checks each captured value with
+`iav-api`'s `python -m iav_api.flags verify`, which answers only match / no match. A control also fails if its
+solver exits 2 or 3 (a crashed solver captures nothing and must not count as a pass). A lab whose
 solver fails is **broken** (Principle 3): it's hidden from the catalogue's default view and from every suite.
 
 ## 7. Ground truth
@@ -227,12 +232,18 @@ never deleted, only versioned (as in Tooling's lab.md "regression-only growth").
 
 Adopted from Tooling's accuracy-lab design: a finding allowed only at or below `maxConfidence` for the listed
 `methods` (e.g. a version-only match reported as `possible`). The same finding reported more confidently is
-an FP.
+an FP. In particular (D1-15): a banner-only finding at `possible` on a known compatibility banner (Valkey's
+constant `redis_version:7.2.4`) is tolerated; the same claim at `probable` or `confirmed` is a false positive.
 
 ### 7.4 `allow[]` — informational
 
 Neither scored nor penalised (e.g. "Redis service detected"). Findings with severity `info` are excluded from
 scoring by default.
+
+Until Phase 2 adds image-scan baselines, `allow[]` also records **incidental** vulnerabilities — real but
+unintended, such as a CVE in a pinned image (cachecade's CVE-2026-130822 until it moves to Valkey 9.1.4;
+D1-14). An incidental finding is never a false positive, whatever its method or confidence. Phase 2 feeds
+incidental ground truth from a Trivy or Grype scan of every lab image at its pinned digest (roadmap).
 
 ### 7.5 `benchmark.ready: true` requires
 
@@ -385,6 +396,10 @@ print(json.dumps(out)); sys.exit(0 if m else 1)
 Against `patched`, the same request fails, no flag is printed, exit 1 — which is the control's PASS.
 
 ## 11. Worked example B — database: `cachecade-redis`
+
+*This is the Phase 0 sketch the schema check validates. The lab as built (`labs/cachecade-redis/`, 1.1.0) runs
+Valkey 9.1.3 instead of Redis (D1-9), injects `cache-secret` by env, uses seeded-marker healthchecks and has
+Valkey-specific decoys and tolerances; see catalogue §1.2 #12.*
 
 **`labs/cachecade-redis/lab.yaml`**
 

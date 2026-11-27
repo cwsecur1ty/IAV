@@ -90,7 +90,9 @@ build acme-shop-sqli`").
 
 Detail adds: `briefing` (Markdown), `objectives[]` (`{id, text, flag}`), `hints[]` (`{cost}` only — texts stay
 hidden until the hints feature), `images[]` (`{service, ref, digest}`; `digest` is null when the image isn't
-built), and **(1B)** `lintFindings[]` (`{rule, severity, service, message}` from stages R and M).
+built), and **(1B)** `lintFindings[]` (`{rule, severity, service, message}` from stages R and M). **(1C)**
+`attackBox` (`{mode, networks}` — the networks the attack box and the solver join), `solverChecks[]` (`{check,
+expected}` for every `proof: solver:<check>`), `solver` (path in the lab directory), and `variants[].keep`.
 
 ### Instance
 

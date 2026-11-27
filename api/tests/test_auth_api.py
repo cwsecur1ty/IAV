@@ -47,14 +47,16 @@ def test_password_hash_roundtrip():
 def test_throttle_backs_off():
     now = [0.0]
     t = Throttle(free=2, clock=lambda: now[0])
-    t.failed(); t.check()
+    t.failed()
+    t.check()
     t.failed()
     with pytest.raises(AuthError) as exc:
         t.check()
     assert exc.value.status == 429 and exc.value.retry_after >= 1
     now[0] += 2
     t.check()
-    t.succeeded(); t.check()
+    t.succeeded()
+    t.check()
 
 
 def test_setup_flow_and_bearer_session(env):

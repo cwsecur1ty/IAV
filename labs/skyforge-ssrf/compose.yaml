@@ -4,11 +4,11 @@
 # Built locally by `.\iav.ps1 labs build skyforge-ssrf`.
 # Two networks: `default` (web, the sidecar, the attack box) and `cloud` (web, metadata, storage). Only `web`
 # is on both, so metadata and storage are reachable only through the link preview.
-# The metadata service answers on the hostname metadata.skyforge.internal, not 169.254.169.254: a link-local
-# lab network works on Docker Desktop for only one instance per engine (slice 1B spike) — open decision.
+# The metadata service answers on the hostname metadata.skyforge.internal, not 169.254.169.254 (decision
+# D1-8): a link-local lab network works on Docker Desktop for only one instance per engine (slice 1B spike).
 services:
   web:
-    image: localhost/iav-lab-skyforge-ssrf-web:1.0.0
+    image: localhost/iav-lab-skyforge-ssrf-web:1.0.1
     user: "10001:10001"
     environment:
       IAV_VARIANT: ${IAV_VARIANT:-vulnerable}
@@ -23,7 +23,7 @@ services:
       retries: 20
 
   metadata:
-    image: localhost/iav-lab-skyforge-ssrf-metadata:1.0.0
+    image: localhost/iav-lab-skyforge-ssrf-metadata:1.0.1
     user: "10001:10001"
     environment:
       IAV_VARIANT: ${IAV_VARIANT:-vulnerable}
@@ -37,7 +37,7 @@ services:
       retries: 20
 
   storage:
-    image: localhost/iav-lab-skyforge-ssrf-storage:1.0.0
+    image: localhost/iav-lab-skyforge-ssrf-storage:1.0.1
     user: "10001:10001"
     environment:
       IAV_VARIANT: ${IAV_VARIANT:-vulnerable}

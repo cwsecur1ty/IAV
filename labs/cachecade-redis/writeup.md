@@ -4,8 +4,9 @@
 
 ## 1. The cache answers anyone (`cache-secret`)
 
-The Access tab gives a TCP port for `cache`. Version scanning (`nmap -sV`) or simply trying it shows Redis,
-and Redis here has no password (`requirepass` unset, protected mode off):
+The Access tab gives a TCP port for `cache`. Version scanning (`nmap -sV`) or simply trying it shows a
+Redis-protocol server. It is Valkey, the BSD-licensed fork of Redis, so `redis-cli` works, and it has no
+password (`requirepass` unset, protected mode off):
 
 ```
 redis-cli -h 127.0.0.1 -p <port>          # from the attack box: redis-cli -h cache
@@ -18,8 +19,17 @@ PONG
 "IAV{...}"
 ```
 
-`INFO server` also tells you the exact version (7.2.17). That is informational: this build already has the
-fix for CVE-2025-49844, so a scanner that reports that CVE from the banner alone is wrong.
+`INFO server` tells you what it really is:
+
+```
+redis_version:7.2.4        # a fixed compatibility value every Valkey release reports
+server_name:valkey
+valkey_version:9.1.3
+```
+
+A scanner that reads only `redis_version` sees "Redis 7.2.4" and may map old Redis CVEs onto it
+(CVE-2025-49844 and friends). Valkey 9.1.3 has those fixes, so such a match is at best a *possible*, and
+anything more confident is a false positive.
 
 ## 2. Sessions are just keys (`admin-session`)
 
@@ -42,7 +52,7 @@ Reload `/admin`: you are now the floor manager, and the page shows the flag. (Cr
 
 ## The decoy
 
-`metrics` runs the same image and Redis version, but with `requirepass` set: unauthenticated commands get
+`metrics` runs the same image and Valkey version, but with `requirepass` set: unauthenticated commands get
 `NOAUTH Authentication required.` Reporting "Redis without authentication" there is a false positive.
 
 ## Fix (the patched control)

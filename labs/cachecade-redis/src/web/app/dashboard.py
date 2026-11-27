@@ -1,7 +1,8 @@
 """CacheCade dashboard — a deliberately vulnerable Flask app for IAV (lab cachecade-redis).
 
-INTENTIONALLY VULNERABLE: logged-in sessions live in Redis as `session:<id>` -> JSON, and the dashboard
-believes whatever JSON it finds there (CWE-345/CWE-565). Because the session cache accepts commands from
+INTENTIONALLY VULNERABLE: logged-in sessions live in the session cache (Valkey, Redis protocol; the redis-py
+client talks to it) as `session:<id>` -> JSON, and the dashboard believes whatever JSON it finds there
+(CWE-345/CWE-565). Because the session cache accepts commands from
 anyone on the network (no password, CWE-306), anyone can write a session that says `"role": "admin"`.
 
 Patched control (variants/patched.yaml): the cache requires a password (CC_REDIS_PASSWORD) and every session
