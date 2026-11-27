@@ -1,20 +1,24 @@
 // Boot and routing. On load: GET /api/setup; if setup is needed, show first run; else without a token,
 // show Sign in; else the signed-in app. Any 401 forgets the token and returns to Sign in.
+// Server state is TanStack Query (queries.ts); the signed-in app also opens the live event stream.
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, clearToken, errorMessage, readToken, setUnauthorizedHandler, writeToken } from "./api";
+import { clearToken, currentToken, errorMessage, readToken, setUnauthorizedHandler, writeToken } from "./api";
 import { Icon } from "./components/Icon";
 import { Shell } from "./components/Shell";
+import { LiveProvider } from "./events";
 import { setAnnouncer, useTitle } from "./hooks";
 import { CataloguePage } from "./pages/Catalogue";
 import { DashboardPage } from "./pages/Dashboard";
 import { InstancePage } from "./pages/Instance";
+import { InstancesPage } from "./pages/Instances";
 import { LoginPage } from "./pages/Login";
 import { AuthTop, SetupPage } from "./pages/Setup";
+import { makeQueryClient, qk, useLogout, useMe, useSetupInfo } from "./queries";
 import { href, navigate, useRoute, type Route } from "./router";
 import { SessionProvider } from "./session";
 import type { AuthResult, SetupInfo, User } from "./types";
-
-type Boot = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; info: SetupInfo };
 
 function Announcer() {
   const [msg, setMsg] = useState("");
@@ -38,18 +42,18 @@ function Announcer() {
   );
 }
 
-function BootScreen({ boot, onRetry }: { boot: Boot; onRetry: () => void }) {
-  useTitle(boot.state === "error" ? "Can't reach IAV" : "Loading");
+function BootScreen({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  useTitle(error ? "Can't reach IAV" : "Loading");
   return (
     <>
       <AuthTop bind={null} />
       <main id="main" className="setup" tabIndex={-1}>
-        {boot.state === "error" ? (
+        {error ? (
           <div className="setup-intro">
             <h1>Can't reach the IAV API</h1>
             <div className="banner danger" role="alert">
               <Icon name="x-circle" />
-              <div>{boot.message}</div>
+              <div>{errorMessage(error)}</div>
             </div>
             <p className="muted">
               Check that the stack is up (<span className="mono">.\iav.ps1 up</span>) and that you opened the address
@@ -101,6 +105,8 @@ function SignedIn({ route }: { route: Route }) {
       return <CataloguePage />;
     case "lab":
       return <CataloguePage openLab={route.id} />;
+    case "instances":
+      return <InstancesPage />;
     case "instance":
       return <InstancePage key={route.id} id={route.id} />;
     case "notfound":
@@ -110,75 +116,71 @@ function SignedIn({ route }: { route: Route }) {
   }
 }
 
-export function App() {
+function AppRoutes() {
+  const qc = useQueryClient();
   const { route, hash } = useRoute();
-  const [boot, setBoot] = useState<Boot>({ state: "loading" });
+  const setup = useSetupInfo();
   const [token, setToken] = useState<string | null>(() => readToken());
-  const [user, setUser] = useState<User | null>(null);
+  const [loginUser, setLoginUser] = useState<User | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const returnTo = useRef<string | null>(null);
-
-  const loadSetup = useCallback(async () => {
-    setBoot({ state: "loading" });
-    try {
-      const info = await api.setup();
-      setBoot({ state: "ready", info });
-    } catch (err) {
-      setBoot({ state: "error", message: errorMessage(err) });
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadSetup();
-  }, [loadSetup]);
+  const logout = useLogout();
+  const me = useMe(!!token);
+  const user = me.data ?? loginUser;
 
   // Any 401 on an authenticated call: forget the token (api.ts already cleared storage) and sign in again.
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setToken(null);
-      setUser(null);
+      setLoginUser(null);
       setNotice("Your session ended. Sign in again.");
     });
     return () => setUnauthorizedHandler(null);
   }, []);
 
-  // Who am I? Also validates a token restored from sessionStorage.
+  // Signed out: once the signed-in pages have unmounted, drop everything cached for that session.
   useEffect(() => {
-    if (!token) return;
-    const ac = new AbortController();
-    api.me(ac.signal).then(setUser, () => {
-      /* 401 is handled globally; other errors leave the name blank */
-    });
-    return () => ac.abort();
-  }, [token]);
+    if (token) return;
+    // Keep the setup query: the boot screen and Sign in depend on it.
+    const sessionOnly = { predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== qk.setup[0] };
+    void qc.cancelQueries(sessionOnly);
+    qc.removeQueries(sessionOnly);
+  }, [token, qc]);
 
-  const onAuthenticated = useCallback((auth: AuthResult) => {
-    writeToken(auth.token);
-    setToken(auth.token);
-    setUser(auth.user ?? null);
-    setNotice(null);
-    // After first run the API no longer needs setup; don't bounce back to #/setup.
-    setBoot((b) => (b.state === "ready" && b.info.needed ? { state: "ready", info: { ...b.info, needed: false } } : b));
-    const next = returnTo.current;
-    returnTo.current = null;
-    navigate(next && next !== href.login() && next !== href.setup() ? next : href.dashboard(), { replace: true });
-  }, []);
+  const onAuthenticated = useCallback(
+    (auth: AuthResult) => {
+      writeToken(auth.token);
+      setToken(auth.token);
+      setLoginUser(auth.user ?? null);
+      if (auth.user) qc.setQueryData(qk.me, auth.user);
+      setNotice(null);
+      // After first run the API no longer needs setup; don't bounce back to #/setup.
+      qc.setQueryData<SetupInfo>(qk.setup, (info) => (info && info.needed ? { ...info, needed: false } : info));
+      const next = returnTo.current;
+      returnTo.current = null;
+      navigate(next && next !== href.login() && next !== href.setup() ? next : href.dashboard(), { replace: true });
+    },
+    [qc],
+  );
 
   const signOut = useCallback(() => {
     // Best effort: revoke server-side, then forget locally whatever the answer.
-    api.logout().catch(() => undefined);
+    const t = currentToken();
+    if (t) logout.mutate(t);
     clearToken();
     setToken(null);
-    setUser(null);
+    setLoginUser(null);
     setNotice("Signed out.");
     navigate(href.login(), { replace: true });
-  }, []);
+  }, [logout]);
 
-  const setupNeeded = boot.state === "ready" && boot.info.needed;
+  const info = setup.data;
+  const ready = info !== undefined;
+  const setupNeeded = ready && info.needed;
 
   // Route guards.
   useEffect(() => {
-    if (boot.state !== "ready") return;
+    if (!ready) return;
     if (setupNeeded) {
       if (route.name !== "setup") navigate(href.setup(), { replace: true });
       return;
@@ -191,7 +193,7 @@ export function App() {
       return;
     }
     if (route.name === "login" || route.name === "setup") navigate(href.dashboard(), { replace: true });
-  }, [boot.state, setupNeeded, token, route.name, hash]);
+  }, [ready, setupNeeded, token, route.name, hash]);
 
   // Move focus to the page on navigation (not on first load), so screen readers follow route changes.
   const firstRoute = useRef(true);
@@ -205,37 +207,43 @@ export function App() {
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [hash, route.name]);
 
-  let content;
-  if (boot.state !== "ready") {
-    content = <BootScreen boot={boot} onRetry={loadSetup} />;
-  } else if (setupNeeded) {
-    content = (
+  if (!info) {
+    return <BootScreen error={setup.isFetching ? null : setup.error} onRetry={() => void setup.refetch()} />;
+  }
+  if (setupNeeded) {
+    return (
       <SetupPage
-        info={boot.info}
-        onRecheck={loadSetup}
+        info={info}
+        onRecheck={() => void setup.refetch()}
         onCreated={onAuthenticated}
         onAlreadySetUp={() => {
           setNotice("IAV is already set up. Sign in with the admin account.");
-          void loadSetup();
+          void setup.refetch();
         }}
       />
     );
-  } else if (!token) {
-    content = <LoginPage bind={boot.info.checks?.bind} notice={notice} onSignedIn={onAuthenticated} />;
-  } else if (route.name === "login" || route.name === "setup") {
-    content = null; // redirecting
-  } else {
-    content = (
+  }
+  if (!token) {
+    return <LoginPage bind={info.checks?.bind} notice={notice} onSignedIn={onAuthenticated} />;
+  }
+  if (route.name === "login" || route.name === "setup") return null; // redirecting
+  return (
+    <LiveProvider>
       <SessionProvider user={user} signOut={signOut}>
         <SignedIn route={route} />
       </SessionProvider>
-    );
-  }
+    </LiveProvider>
+  );
+}
 
+export function App() {
+  const [queryClient] = useState(makeQueryClient);
   return (
-    <>
-      {content}
-      <Announcer />
-    </>
+    <QueryClientProvider client={queryClient}>
+      <Tooltip.Provider delayDuration={300} skipDelayDuration={200}>
+        <AppRoutes />
+        <Announcer />
+      </Tooltip.Provider>
+    </QueryClientProvider>
   );
 }

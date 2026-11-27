@@ -1,6 +1,6 @@
 # Environment and networking spike
 
-Status: **all spike checks run (a–e), schema check done (§4), addressing and ports checked for Phase 1 (§6).** Docker Desktop wasn't installed when Phase 0
+Status: **all spike checks run (a–e), schema check done (§4), addressing and ports checked for Phase 1 (§6), slice 1B spikes run (§7).** Docker Desktop wasn't installed when Phase 0
 started (2026-11-26); Cameron installed it on 2026-11-27 and checks a–d ran the same morning, plus a follow-up
 spike that tests fixes for two findings (§3.3). Every result below says which environment it came from.
 
@@ -558,3 +558,59 @@ No reservation overlaps 49200–49299 today, but the range sits inside the dynam
 reserve these 100-port blocks, and they move between boots (roadmap D1-2).
 
 **WSL networking mode:** NAT (the default; there's no `%USERPROFILE%\.wslconfig`). WSL 2.7.12.0.
+
+## 7. Slice 1B spikes (2026-11-27)
+
+Run through the same path the API uses: the docker CLI and compose plugin **inside `iav-api`**, against the
+socket proxy (`DOCKER_HOST=tcp://10.212.2.4:2375`). Compose files: `spikes/phase1b/`.
+
+**1B-a — file flags via Compose `configs.content`** (`configs-content.yaml`; three services that receive the
+same content config at `/run/iav/flags/demo`):
+
+```text
+ro        (read_only: true)                      cannot create config "spike-cfg_demo" in read-only service ro:
+                                                 `file` is the sole supported option
+ro_tmpfs  (read_only: true + tmpfs at the dir)   same error
+rw        (writable root)                        Started; -r-------- haproxy haproxy 26 /run/iav/flags/demo;
+                                                 content correct; /proc/1/environ IAV_FLAG count 0
+```
+
+So content configs reach a remote engine (Compose copies the file in through the API), but only into a
+container with a writable root. IAV keeps read-only roots, so built-in labs use `inject.env` with
+consume-and-scrub; `inject.file` needs `services[].security.readOnly: false` (new linter rule L-M06,
+lab-format §5).
+
+**1B-b — link-local metadata subnet** (`link-local.yaml`; an internal network `169.254.169.0/24` with a mock at
+`169.254.169.254:80`, a client on it and on a pool `/24`):
+
+```text
+instance A: Started; client -> http://169.254.169.254/  -> b'ami-id: spike'
+            client -> http://2852039166/ (decimal form)  -> b'ami-id: spike'
+            metadata container: ip_unprivileged_port_start=0, uid 10001 (non-root binds :80)
+instance B (same subnet, while A runs):
+            failed to create network spike-llb_meta: Error response from daemon: invalid pool request:
+            Pool overlaps with other one on this address space
+```
+
+It works on Docker Desktop, but the engine allows **one** network holding `169.254.169.0/24` at a time, so a
+link-local `skyforge-ssrf` could run only one instance per engine. Slice 1B builds the catalogue's fallback
+(`metadata.skyforge.internal`); the choice is roadmap D1-8.
+
+**1B-c — sidecar without unprivileged ICMP** (`--sysctl net.ipv4.ping_group_range="1 0"` on the sidecar
+image, read-only, `cap_drop ALL`, uid 99):
+
+```text
+1	0
+ping: permission denied (are you root?)
+HAProxy version 3.4.8-1b15b69 2026/11/18 - https://haproxy.org/
+```
+
+Then in a real launch (slice 1B API): the sidecar reports `ping_group_range='1\t0'`, `ping` is refused, and the
+lab answers through it (§ phase-1b-review.md).
+
+**D1-2 — choosing the TCP range.** `netsh interface ipv4 show excludedportrange protocol=tcp` gave the same
+blocks as §6 (all start at 49869 or above; the dynamic range starts at 49152), and `Get-NetTCPConnection
+-State Listen` showed one listener between 40000 and 49151, outside 41200–41299. The new default
+**41200–41299** is below the dynamic range, clear of every excluded block and of that listener. `iav up` and
+`iav doctor` now check this on every start (roadmap 1B).
+

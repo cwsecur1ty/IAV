@@ -1,0 +1,20 @@
+rule: L-N11
+stage: N
+title: naming, scale, sharing
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      container_name: fixed
+- services:
+    web:
+      scale: 2
+- services:
+    web:
+      cgroup_parent: x
+- services:
+    web:
+      volumes_from:
+      - other

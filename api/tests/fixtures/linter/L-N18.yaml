@@ -1,0 +1,19 @@
+rule: L-N18
+stage: N
+title: root without runAsRoot (warning)
+severity: warn
+pass:
+- {}
+- services:
+    web:
+      user: null
+  declared:
+    web:
+      runAsRoot: true
+fail:
+- services:
+    web:
+      user: null
+- services:
+    web:
+      user: 0:0

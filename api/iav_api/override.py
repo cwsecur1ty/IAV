@@ -17,6 +17,23 @@ SIDECAR = "iav-sidecar"
 SIDECAR_UID = "99:99"
 LOGGING = {"driver": "local", "options": {"max-size": "5m", "max-file": "2"}}
 SIDECAR_LIMITS = {"cpus": 0.25, "mem_limit": "64m", "memswap_limit": "64m", "pids_limit": 64}
+SIDECAR_MEM_MIB = 64
+# No unprivileged ICMP from sidecars (1A review, optional hardening; the linter allows exactly this one).
+SIDECAR_SYSCTLS = {"net.ipv4.ping_group_range": "1 0"}
+IMAGE_VOLUME_TMPFS = "size=64m"
+
+
+def mounted_paths(service_config: dict[str, Any]) -> set[str]:
+    """Container paths a lab service already mounts something on (volumes or tmpfs), from compose config."""
+    paths = set()
+    for vol in service_config.get("volumes") or []:
+        target = vol.get("target") if isinstance(vol, dict) else str(vol).split(":")[-1]
+        if target:
+            paths.add(str(target).rstrip("/") or "/")
+    tmpfs = service_config.get("tmpfs") or []
+    for entry in [tmpfs] if isinstance(tmpfs, str) else tmpfs:
+        paths.add(str(entry).split(":", 1)[0].rstrip("/") or "/")
+    return paths
 
 
 @dataclass(frozen=True)
@@ -55,13 +72,58 @@ def service_limits(lab: Lab, service: str) -> dict[str, Any]:
             "pids_limit": int(res.get("pids", 128))}
 
 
+def memory_mib(value: Any) -> int:
+    text = str(value).strip().lower()
+    units = {"k": 1 / 1024, "m": 1, "g": 1024}
+    if text and text[-1] in units:
+        return int(float(text[:-1]) * units[text[-1]])
+    return int(int(text) / (1024 * 1024))
+
+
+def required_memory_mib(lab: Lab, service_names: list[str], with_sidecar: bool) -> int:
+    """What the capacity guard compares with the engine's available memory."""
+    total = sum(memory_mib(service_limits(lab, name)["mem_limit"]) for name in service_names)
+    return total + (SIDECAR_MEM_MIB if with_sidecar else 0)
+
+
+def sidecar_networks(lab_services: dict[str, Any], forwards: list[Forward]) -> list[str]:
+    """One network per forwarded service: `default` if the service is on it, else its first network. The
+    sidecar never joins a lab's back-end networks it doesn't need (e.g. skyforge's `cloud`)."""
+    chosen: list[str] = []
+    for fwd in forwards:
+        nets = list((lab_services.get(fwd.service, {}) or {}).get("networks") or {"default": None})
+        net = "default" if "default" in nets else nets[0]
+        if net not in chosen:
+            chosen.append(net)
+    return chosen
+
+
 def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], variant: str, owner: str,
                    subnets: dict[str, str], digests: dict[str, str], sidecar_ip: str | None,
-                   sidecar_ref: str | None, forwards: list[Forward], settings: Settings) -> dict[str, Any]:
+                   sidecar_ref: str | None, forwards: list[Forward], settings: Settings,
+                   flags: dict[str, str] | None = None,
+                   image_volumes: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    """`flags` maps flag id → value (derived per instance). They go where lab.yaml `flags[].inject` says: an
+    `IAV_FLAG_*` variable (the lab consumes and scrubs it) or a file via a Compose content config."""
     lbl = labels(instance_id, lab, variant, owner)
     env = variant_env(lab, variant, instance_id)
     services: dict[str, Any] = {}
     lab_services: dict[str, Any] = lab_config.get("services") or {}
+    flag_env: dict[str, dict[str, str]] = {}
+    flag_files: dict[str, list[dict[str, Any]]] = {}
+    configs: dict[str, Any] = {}
+    for spec in lab.manifest.get("flags", []):
+        value = (flags or {}).get(spec["id"])
+        if value is None:
+            continue
+        inject = spec["inject"]
+        if "env" in inject:
+            flag_env.setdefault(inject["service"], {})[inject["env"]] = value
+        else:
+            config_name = f"iav-flag-{spec['id']}"
+            configs[config_name] = {"content": value}
+            flag_files.setdefault(inject["service"], []).append(
+                {"source": config_name, "target": inject["file"], "mode": 0o400})
 
     for name in lab_services:
         declared = lab.service(name) or {}
@@ -71,7 +133,7 @@ def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], va
             "image": digests[name],
             "pull_policy": "never",
             "labels": dict(lbl),
-            "environment": dict(env),
+            "environment": {**env, **flag_env.get(name, {})},
             "cap_drop": ["ALL"],
             "security_opt": ["no-new-privileges:true"],
             "read_only": read_only,
@@ -79,8 +141,20 @@ def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], va
             "logging": LOGGING,
             **service_limits(lab, name),
         }
-        if read_only:
-            svc["tmpfs"] = ["/tmp:size=16m"]
+        tmpfs = ["/tmp:size=16m"] if read_only else []
+        # VOLUME paths declared by the image would become writable anonymous volumes the linter can't see:
+        # cover each one the lab doesn't already mount with a small tmpfs (1B; found by the cachecade build).
+        already = mounted_paths(lab_services.get(name) or {})
+        for path in (image_volumes or {}).get(name, []):
+            if path.rstrip("/") not in already and not (read_only and path.rstrip("/") == "/tmp"):
+                tmpfs.append(f"{path}:{IMAGE_VOLUME_TMPFS}")
+        if tmpfs:
+            svc["tmpfs"] = tmpfs
+        if name in flag_files:
+            user = str((lab_services.get(name) or {}).get("user") or "0:0").split(":")
+            for item in flag_files[name]:
+                item.update({"uid": user[0], "gid": user[1] if len(user) > 1 else user[0]})
+            svc["configs"] = flag_files[name]
         services[name] = svc
 
     networks: dict[str, Any] = {}
@@ -95,10 +169,7 @@ def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], va
     if forwards:
         if not sidecar_ip or not sidecar_ref:
             raise ValueError("forwards need a sidecar address and image")
-        sidecar_nets: dict[str, Any] = {}
-        for fwd in forwards:
-            for net in (lab_services.get(fwd.service, {}).get("networks") or {"default": None}):
-                sidecar_nets[net] = None
+        sidecar_nets: dict[str, Any] = {net: None for net in sidecar_networks(lab_services, forwards)}
         sidecar_nets["iav-edge"] = {"ipv4_address": sidecar_ip}
         services[SIDECAR] = {
             "image": sidecar_ref,
@@ -115,6 +186,7 @@ def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], va
             "security_opt": ["no-new-privileges:true"],
             "read_only": True,
             "tmpfs": ["/run/iav-sidecar:size=1m,uid=99,gid=99,mode=0700"],
+            "sysctls": dict(SIDECAR_SYSCTLS),
             "restart": "no",
             "logging": LOGGING,
             "healthcheck": {
@@ -125,7 +197,10 @@ def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], va
         }
         networks["iav-edge"] = {"external": True, "name": settings.edge_network}
 
-    return {"services": services, "networks": networks}
+    doc: dict[str, Any] = {"services": services, "networks": networks}
+    if configs:
+        doc["configs"] = configs
+    return doc
 
 
 def dump(doc: dict[str, Any]) -> str:

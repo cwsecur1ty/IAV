@@ -1,0 +1,36 @@
+rule: L-N03
+stage: N
+title: host mounts and the Docker socket
+severity: error
+pass:
+- services:
+    web:
+      volumes:
+      - type: volume
+        source: data
+        target: /data
+  volumes:
+    data:
+      name: iav-abcdef_data
+- services:
+    web:
+      volumes:
+      - type: tmpfs
+        target: /cache
+fail:
+- services:
+    web:
+      volumes:
+      - type: bind
+        source: /
+        target: /host
+- services:
+    web:
+      volumes:
+      - type: volume
+        source: x
+        target: /var/run/docker.sock
+- services:
+    web:
+      environment:
+        DOCKER_HOST: tcp://socket-proxy:2375

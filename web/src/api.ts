@@ -11,8 +11,10 @@ import type {
   Instance,
   LabDetail,
   LabSummary,
+  ReconcileReport,
   SetupInfo,
   SystemInfo,
+  Ticket,
   User,
 } from "./types";
 
@@ -47,7 +49,7 @@ export function clearToken(): void {
 // Fallback so the app still works for this page load if sessionStorage throws.
 let memoryToken: string | null = readToken();
 
-function currentToken(): string | null {
+export function currentToken(): string | null {
   return readToken() ?? memoryToken;
 }
 
@@ -74,6 +76,8 @@ interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   signal?: AbortSignal;
+  /** Send this token instead of the stored one, and don't treat a 401 as "session ended" (logout). */
+  token?: string;
 }
 
 function fallbackDetail(status: number): string {
@@ -88,7 +92,7 @@ async function request<T>(method: "GET" | "POST", path: string, opts: RequestOpt
   const auth = opts.auth ?? true;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (auth) {
-    const token = currentToken();
+    const token = opts.token ?? currentToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   let body: string | undefined;
@@ -133,7 +137,7 @@ async function request<T>(method: "GET" | "POST", path: string, opts: RequestOpt
       const header = Number(res.headers.get("Retry-After"));
       if (Number.isFinite(header) && header > 0) retryAfter = header;
     }
-    if (res.status === 401 && auth) {
+    if (res.status === 401 && auth && opts.token === undefined) {
       clearToken();
       onUnauthorized?.();
     }
@@ -152,21 +156,35 @@ export function errorMessage(err: unknown): string {
   return "Something went wrong.";
 }
 
+const enc = encodeURIComponent;
+
 export const api = {
   setup: (signal?: AbortSignal) => request<SetupInfo>("GET", "/setup", { auth: false, signal }),
   createAdmin: (code: string, username: string, password: string) =>
     request<AuthResult>("POST", "/setup", { auth: false, body: { code, username, password } }),
   login: (username: string, password: string) =>
     request<AuthResult>("POST", "/login", { auth: false, body: { username, password } }),
-  logout: () => request<void>("POST", "/logout", { body: {} }),
+  /** Takes the token explicitly: the caller forgets it locally at the same moment. */
+  logout: (token: string) => request<void>("POST", "/logout", { body: {}, token }),
   me: (signal?: AbortSignal) => request<User>("GET", "/me", { signal }),
   system: (signal?: AbortSignal) => request<SystemInfo>("GET", "/system", { signal }),
   labs: (signal?: AbortSignal) => request<LabSummary[]>("GET", "/labs", { signal }),
-  lab: (id: string, signal?: AbortSignal) =>
-    request<LabDetail>("GET", `/labs/${encodeURIComponent(id)}`, { signal }),
+  lab: (id: string, signal?: AbortSignal) => request<LabDetail>("GET", `/labs/${enc(id)}`, { signal }),
   instances: (signal?: AbortSignal) => request<Instance[]>("GET", "/instances", { signal }),
-  instance: (id: string, signal?: AbortSignal) =>
-    request<Instance>("GET", `/instances/${encodeURIComponent(id)}`, { signal }),
-  launch: (lab: string, variant: string) => request<Instance>("POST", "/instances", { body: { lab, variant } }),
-  stop: (id: string) => request<Instance>("POST", `/instances/${encodeURIComponent(id)}/stop`, { body: {} }),
+  instance: (id: string, signal?: AbortSignal) => request<Instance>("GET", `/instances/${enc(id)}`, { signal }),
+  /** `ttlMinutes` is optional; without it the lab's default applies. */
+  launch: (lab: string, variant: string, ttlMinutes?: number) =>
+    request<Instance>("POST", "/instances", {
+      body: ttlMinutes === undefined ? { lab, variant } : { lab, variant, ttlMinutes },
+    }),
+  stop: (id: string) => request<Instance>("POST", `/instances/${enc(id)}/stop`, { body: {} }),
+  // 1B
+  reset: (id: string) => request<Instance>("POST", `/instances/${enc(id)}/reset`, { body: {} }),
+  /** Without `minutes` the API adds `ttl.extendMinutes`, up to `ttl.latestExpiry`. */
+  extend: (id: string, minutes?: number) =>
+    request<Instance>("POST", `/instances/${enc(id)}/extend`, { body: minutes === undefined ? {} : { minutes } }),
+  reconcile: (signal?: AbortSignal) => request<ReconcileReport>("GET", "/reconcile", { signal }),
+  /** A single-use, 30-second ticket for GET /api/events (EventSource can't send Authorization). */
+  ticket: (purpose: "events", signal?: AbortSignal) =>
+    request<Ticket>("POST", "/tickets", { body: { purpose }, signal }),
 };

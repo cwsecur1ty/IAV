@@ -1,17 +1,22 @@
-// Lab detail side sheet (docs/wireframes/lab-detail.html), from GET /api/labs/{id}.
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { api, ApiError, errorMessage } from "../api";
+// Lab detail side sheet (docs/wireframes/lab-detail.html), from GET /api/labs/{id}. The sheet is a Radix
+// Dialog (focus trap, Escape, outside click, aria-hidden on the page behind it); closing it navigates back to
+// the catalogue.
+import * as Dialog from "@radix-ui/react-dialog";
+import { useRef, useState } from "react";
+import { ApiError, errorMessage } from "../api";
 import { Icon } from "../components/Icon";
+import { LaunchError } from "../components/LaunchError";
 import { CategoryChip, Difficulty, ErrorBanner, LaterNote } from "../components/ui";
-import { defaultVariant, formatResources, formatTtl, variantLabel } from "../format";
-import { usePolling } from "../hooks";
-import { useLaunch } from "../launch";
+import { defaultVariant, formatMinutes, formatResources, variantLabel } from "../format";
 import { InlineMd, Markdown } from "../markdown";
+import { useLab, useLaunch } from "../queries";
 import { href, navigate } from "../router";
-import type { LabDetail } from "../types";
+import type { LabDetail, LintFinding } from "../types";
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function isLintError(f: LintFinding): boolean {
+  const s = (f.severity ?? "").toLowerCase();
+  return s === "error" || s === "err";
+}
 
 function exposeLabel(expose: string): string {
   if (expose === "proxy") return "Browser URL and 127.0.0.1 port";
@@ -21,8 +26,11 @@ function exposeLabel(expose: string): string {
 }
 
 function SheetBody({ lab }: { lab: LabDetail }) {
-  const { launch, pending, error } = useLaunch();
+  const { launch, pending, error, clearError } = useLaunch();
   const variants = lab.variants ?? [];
+  const lintFindings = lab.lintFindings ?? [];
+  const lintErrors = lab.lint?.errors ?? lintFindings.filter(isLintError).length;
+  const lintWarnings = lab.lint?.warnings ?? lintFindings.filter((f) => !isLintError(f)).length;
   const [variant, setVariant] = useState(() => defaultVariant(lab));
   const flags = lab.flags ?? [];
   const points = flags.reduce((a, f) => a + (f.points || 0), 0);
@@ -106,7 +114,7 @@ function SheetBody({ lab }: { lab: LabDetail }) {
                 <div key={im.service} className="img-row">
                   <span className="mono">{im.ref}</span>
                   {im.digest ? (
-                    <span className="mono faint digest" title={im.digest}>
+                    <span className="mono faint digest">
                       {im.digest}
                     </span>
                   ) : (
@@ -159,11 +167,32 @@ function SheetBody({ lab }: { lab: LabDetail }) {
               <>
                 <dt>Time to live</dt>
                 <dd>
-                  {formatTtl(lab.ttl.default)} by default, {formatTtl(lab.ttl.max)} at most{" "}
-                  <span className="faint">(enforced from slice 1B)</span>
+                  {formatMinutes(lab.ttl.defaultMinutes)} by default, {formatMinutes(lab.ttl.maxMinutes)} at most
+                  (with Extend)
                 </dd>
               </>
             )}
+            <dt>Linter</dt>
+            <dd>
+              {lintErrors} {lintErrors === 1 ? "error" : "errors"}, {lintWarnings}{" "}
+              {lintWarnings === 1 ? "warning" : "warnings"}{" "}
+              <span className="faint">(lab manifest and compose file; the merged config is linted again at launch)</span>
+              {lintFindings.length > 0 && (
+                <ul className="lint-list lab-lint">
+                  {lintFindings.map((f, i) => (
+                    <li key={`${f.rule}-${f.service ?? ""}-${i}`} className={isLintError(f) ? "is-error" : "is-warn"}>
+                      <Icon name={isLintError(f) ? "x-circle" : "alert"} size="sm" />
+                      <span className="mono lint-rule">{f.rule}</span>
+                      <span>
+                        {f.service && <span className="mono">{f.service}: </span>}
+                        {f.message}
+                        <span className="sr-only"> ({isLintError(f) ? "error" : "warning"})</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dd>
             {hints.length > 0 && (
               <>
                 <dt>Hints</dt>
@@ -203,18 +232,30 @@ function SheetBody({ lab }: { lab: LabDetail }) {
               </span>
             </div>
           </div>
-          <LaterNote>Time to live, attack box and access options arrive in later slices.</LaterNote>
+          <LaterNote>
+            {lab.ttl
+              ? `An instance lives for ${formatMinutes(lab.ttl.defaultMinutes)}; Extend in its workspace adds time, up to ${formatMinutes(lab.ttl.maxMinutes)}. `
+              : ""}
+            Attack box and access options arrive in later slices.
+          </LaterNote>
         </section>
-        {error && <ErrorBanner error={<InlineMd text={error} />} />}
       </div>
+      {!!error && (
+        // Next to the Launch button, outside the scrolling body, so a refusal is always in view.
+        <div className="sheet-err">
+          <LaunchError error={error} onDismiss={clearError} />
+        </div>
+      )}
       <div className="sheet-f">
         <span className="muted sheet-sum">
           {variantLabel(variant, variants)}. {formatResources(lab.resources)}.
         </span>
         <span className="spacer" />
-        <button className="btn" type="button" data-close-sheet onClick={() => closeSheet(lab.id)}>
-          Cancel
-        </button>
+        <Dialog.Close asChild>
+          <button className="btn" type="button">
+            Cancel
+          </button>
+        </Dialog.Close>
         <button
           className="btn btn-primary"
           type="button"
@@ -229,120 +270,99 @@ function SheetBody({ lab }: { lab: LabDetail }) {
   );
 }
 
-function closeSheet(id: string) {
+function closeSheet() {
   navigate(href.labs());
-  // Return focus to the card that opened the sheet, once the catalogue has re-rendered.
-  window.setTimeout(() => document.getElementById(`lab-link-${id}`)?.focus(), 0);
 }
 
 export function LabSheet({ id }: { id: string }) {
-  const lab = usePolling((signal) => api.lab(id, signal), () => null, [id]);
-  const sheet = useRef<HTMLElement>(null);
+  const lab = useLab(id);
   const title = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    title.current?.focus();
-  }, [id, lab.data]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeSheet(id);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [id]);
-
-  // Keep Tab inside the dialog (aria-modal).
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.key !== "Tab" || !sheet.current) return;
-    const items = Array.from(sheet.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => el.offsetParent !== null,
-    );
-    if (!items.length) return;
-    const first = items[0]!;
-    const last = items[items.length - 1]!;
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === title.current)) {
-      last.focus();
-      e.preventDefault();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      first.focus();
-      e.preventDefault();
-    }
-  };
-
   const d = lab.data;
   const notFound = lab.error instanceof ApiError && lab.error.status === 404;
 
   return (
-    <>
-      <div className="scrim" onClick={() => closeSheet(id)} />
-      <aside
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sheet-title"
-        data-anim=""
-        ref={sheet}
-        onKeyDown={onKeyDown}
-      >
-        <div className="sheet-h">
-          <div className="row">
-            {d && <CategoryChip category={d.category} />}
-            {d && <Difficulty level={d.difficulty} />}
-            {d && (
-              <span className="badge">
-                <Icon name="clock" />
-                {d.estMinutes} min
-              </span>
-            )}
-            {d && <span className="tag mono">v{d.version}</span>}
-            <span className="spacer" />
-            <button
-              className="btn btn-ghost btn-icon"
-              type="button"
-              aria-label="Close lab detail"
-              onClick={() => closeSheet(id)}
-            >
-              <Icon name="x" />
-            </button>
-          </div>
-          <h2 id="sheet-title" tabIndex={-1} ref={title} className="sheet-title">
-            {d ? d.name : notFound ? "Lab not found" : "Loading…"}
-          </h2>
-          {d && <p className="muted">{d.summary}</p>}
-          {d && (
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) closeSheet();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="scrim" />
+        <Dialog.Content
+          className="sheet"
+          data-anim=""
+          onOpenAutoFocus={(e) => {
+            // Start at the title, so a screen reader reads the lab name first.
+            e.preventDefault();
+            title.current?.focus();
+          }}
+          onCloseAutoFocus={(e) => {
+            // Return focus to the card that opened the sheet, once the catalogue has re-rendered.
+            e.preventDefault();
+            window.setTimeout(() => document.getElementById(`lab-link-${id}`)?.focus(), 0);
+          }}
+        >
+          <div className="sheet-h">
             <div className="row">
-              <span className="mono faint">{d.id}</span>
-              {d.benchmarkReady && (
+              {d && <CategoryChip category={d.category} />}
+              {d && <Difficulty level={d.difficulty} />}
+              {d && (
                 <span className="badge">
-                  <Icon name="bench" />
-                  Bench-ready
+                  <Icon name="clock" />
+                  {d.estMinutes} min
                 </span>
+              )}
+              {d && <span className="tag mono">v{d.version}</span>}
+              <span className="spacer" />
+              <Dialog.Close asChild>
+                <button className="btn btn-ghost btn-icon" type="button" aria-label="Close lab detail">
+                  <Icon name="x" />
+                </button>
+              </Dialog.Close>
+            </div>
+            <Dialog.Title asChild>
+              <h2 tabIndex={-1} ref={title} className="sheet-title">
+                {d ? d.name : notFound ? "Lab not found" : "Loading…"}
+              </h2>
+            </Dialog.Title>
+            <Dialog.Description className="muted">
+              {d ? d.summary : notFound ? `There is no lab with the id ${id}.` : "Loading the lab's details."}
+            </Dialog.Description>
+            {d && (
+              <div className="row">
+                <span className="mono faint">{d.id}</span>
+                {d.benchmarkReady && (
+                  <span className="badge">
+                    <Icon name="bench" />
+                    Bench-ready
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          {d ? (
+            <SheetBody lab={d} />
+          ) : (
+            <div className="sheet-b">
+              {notFound ? (
+                <p className="muted">
+                  Go back to the <a href={href.labs()}>catalogue</a> to pick a lab.
+                </p>
+              ) : lab.error ? (
+                <ErrorBanner>
+                  {errorMessage(lab.error)}{" "}
+                  <button className="btn btn-sm" type="button" onClick={() => void lab.refetch()}>
+                    Retry
+                  </button>
+                </ErrorBanner>
+              ) : (
+                <p className="muted">Loading lab…</p>
               )}
             </div>
           )}
-        </div>
-        {d ? (
-          <SheetBody lab={d} />
-        ) : (
-          <div className="sheet-b">
-            {notFound ? (
-              <p className="muted">
-                There is no lab with the id <span className="mono">{id}</span>.
-              </p>
-            ) : lab.error ? (
-              <ErrorBanner>
-                {errorMessage(lab.error)}{" "}
-                <button className="btn btn-sm" type="button" onClick={lab.refresh}>
-                  Retry
-                </button>
-              </ErrorBanner>
-            ) : (
-              <p className="muted">Loading lab…</p>
-            )}
-          </div>
-        )}
-      </aside>
-    </>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

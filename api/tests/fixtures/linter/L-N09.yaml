@@ -1,0 +1,20 @@
+rule: L-N09
+stage: N
+title: internal bridge networks only
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      networks:
+        iav-edge: {}
+- networks:
+    default:
+      internal: false
+- networks:
+    default:
+      driver: macvlan
+- networks:
+    iav-edge:
+      name: bridge

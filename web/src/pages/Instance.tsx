@@ -1,74 +1,68 @@
-// #/instances/:id — launch progress while starting (docs/wireframes/launch.html), the workspace once
-// running (docs/wireframes/workspace.html), and clear stopping / stopped / failed states.
-// Polls GET /api/instances/{id} every 1 s while starting or stopping, every 5 s otherwise.
+// #/instances/:id — launch or reset progress while starting or resetting (docs/wireframes/launch.html), the
+// workspace once running (docs/wireframes/workspace.html), and clear stopping / stopped / failed states.
+// Data: GET /api/instances/{id} through TanStack Query, kept current by the event stream (polling only
+// while the stream is down).
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, errorMessage } from "../api";
+import { ApiError, errorMessage } from "../api";
 import { Icon } from "../components/Icon";
-import { Shell } from "../components/Shell";
 import { InstanceHeader } from "../components/InstanceHeader";
+import { LaunchError } from "../components/LaunchError";
+import { Shell } from "../components/Shell";
 import { ErrorBanner } from "../components/ui";
 import { duration, localTime, parseTime, variantLabel } from "../format";
-import { usePolling, useTitle } from "../hooks";
-import { useLaunch } from "../launch";
-import { InlineMd } from "../markdown";
+import { useTitle } from "../hooks";
+import { qk, useInstance, useLab, useLaunch } from "../queries";
 import { href } from "../router";
-import { useSession } from "../session";
 import type { Instance, LabDetail } from "../types";
 import { LaunchProgress } from "./LaunchProgress";
 import { Workspace } from "./Workspace";
 
-function nextDelay(data: Instance | undefined, err: unknown): number | null {
-  if (err instanceof ApiError && err.status === 404) return null;
-  if (!data) return 3000;
-  return data.status === "starting" || data.status === "stopping" ? 1000 : 5000;
-}
-
 export function InstancePage({ id }: { id: string }) {
-  const inst = usePolling((signal) => api.instance(id, signal), nextDelay, [id]);
+  const inst = useInstance(id);
   const d = inst.data;
+  const notFound = inst.error instanceof ApiError && inst.error.status === 404;
 
   // Ports and the active count in the rail change with this instance's status.
-  const { refreshSystem } = useSession();
+  const qc = useQueryClient();
+  const status = d?.status;
   useEffect(() => {
-    if (d?.status) refreshSystem();
-  }, [d?.status, refreshSystem]);
+    if (status) void qc.invalidateQueries({ queryKey: qk.system });
+  }, [status, qc]);
 
-  // Lab detail for the briefing, objectives and variant labels (fetched once per lab).
-  const labId = d?.lab;
-  const lab = usePolling<LabDetail | null>(
-    (signal) => (labId ? api.lab(labId, signal) : Promise.resolve(null)),
-    () => null,
-    [labId],
-  );
+  // Lab detail for the briefing, objectives and variant labels (cached per lab).
+  const lab = useLab(d?.lab);
 
-  // starting → running in this view: show the success banner, then switch to the workspace after 2 s.
+  // starting → running: show the success banner, then the workspace after 2 s.
+  // resetting → running: straight to the workspace with a short "reset complete" note.
   const prev = useRef<string | undefined>(undefined);
   const [justReady, setJustReady] = useState(false);
+  const [justReset, setJustReset] = useState(false);
   useEffect(() => {
     const before = prev.current;
-    prev.current = d?.status;
-    if (before === "starting" && d?.status === "running") {
+    prev.current = status;
+    if (before === "starting" && status === "running") {
       setJustReady(true);
       const t = window.setTimeout(() => setJustReady(false), 2000);
       return () => window.clearTimeout(t);
     }
+    if (before === "resetting" && status === "running") {
+      setJustReset(true);
+      const t = window.setTimeout(() => setJustReset(false), 8000);
+      return () => window.clearTimeout(t);
+    }
     return undefined;
-  }, [d?.status]);
-
-  // Reset when navigating between instances.
-  useEffect(() => {
-    prev.current = undefined;
-    setJustReady(false);
-  }, [id]);
+  }, [status]);
 
   const title = d ? `${d.labName || d.lab} (${d.id})` : id;
   useTitle(title);
-  const crumbs = [{ label: "Dashboard", href: href.dashboard() }, { label: d ? d.id : id }];
+  const crumbs = [{ label: "Instances", href: href.instances() }, { label: d ? d.id : id }];
+  // Background refetch errors while data is on screen ("lost contact"); only possible while polling.
+  const pollError = d && inst.isError && !notFound ? inst.error : null;
 
-  if (!d) {
-    const notFound = inst.error instanceof ApiError && inst.error.status === 404;
+  if (!d || notFound) {
     return (
-      <Shell crumbs={crumbs}>
+      <Shell active="instances" crumbs={crumbs}>
         <div className="page-head">
           <div>
             <h1>{notFound ? "Instance not found" : "Instance"}</h1>
@@ -83,14 +77,15 @@ export function InstancePage({ id }: { id: string }) {
             <div>
               <b>There is no instance with this id.</b>
               <p className="muted">
-                It may never have existed. Go to the <a href={href.dashboard()}>dashboard</a> to see what's running.
+                It may never have existed. The <a href={href.instances()}>instances</a> page lists what's running and
+                what ran recently.
               </p>
             </div>
           </div>
         ) : inst.error ? (
           <ErrorBanner>
             {errorMessage(inst.error)}{" "}
-            <button className="btn btn-sm" type="button" onClick={inst.refresh}>
+            <button className="btn btn-sm" type="button" onClick={() => void inst.refetch()}>
               Retry
             </button>
           </ErrorBanner>
@@ -105,32 +100,54 @@ export function InstancePage({ id }: { id: string }) {
 
   if (d.status === "running" && !justReady) {
     return (
-      <Shell crumbs={crumbs} mainClass="ws-main">
-        <Workspace inst={d} lab={labDetail} onChange={inst.replace} pollError={inst.error} />
+      <Shell active="instances" crumbs={crumbs} mainClass="ws-main">
+        <Workspace inst={d} lab={labDetail} pollError={pollError} justReset={justReset} />
       </Shell>
     );
   }
 
   if (d.status === "stopped") {
     return (
-      <Shell crumbs={crumbs} mainClass="ws-main">
+      <Shell active="instances" crumbs={crumbs} mainClass="ws-main">
         <StoppedView inst={d} lab={labDetail} />
       </Shell>
     );
   }
 
   return (
-    <Shell crumbs={crumbs}>
-      <LaunchProgress inst={d} lab={labDetail} justReady={justReady} onOpenWorkspace={() => setJustReady(false)} pollError={inst.error} />
+    <Shell active="instances" crumbs={crumbs}>
+      <LaunchProgress
+        inst={d}
+        lab={labDetail}
+        justReady={justReady}
+        onOpenWorkspace={() => setJustReady(false)}
+        pollError={pollError}
+      />
     </Shell>
   );
 }
 
+function stoppedHeading(reason: string | null): string {
+  switch (reason) {
+    case "expired":
+      return "Expired";
+    case "user":
+      return "Stopped by you";
+    case "host-restart":
+      return "Stopped by a host restart";
+    case "failed":
+      return "Stopped after a failure";
+    default:
+      return "Stopped";
+  }
+}
+
 function StoppedView({ inst, lab }: { inst: Instance; lab: LabDetail | null }) {
-  const { launch, pending, error } = useLaunch();
+  const { launch, pending, error, clearError } = useLaunch();
   const startedAt = parseTime(inst.readyAt ?? inst.createdAt);
   const stoppedAt = parseTime(inst.stoppedAt);
   const ran = startedAt !== null && stoppedAt !== null ? duration((stoppedAt - startedAt) / 1000) : null;
+  const reason = inst.stopReason ?? null;
   return (
     <>
       <InstanceHeader
@@ -154,13 +171,22 @@ function StoppedView({ inst, lab }: { inst: Instance; lab: LabDetail | null }) {
         }
       />
       <div className="ws-single">
-        {error && <ErrorBanner error={<InlineMd text={error} />} />}
+        <LaunchError error={error} onDismiss={clearError} />
         <section className="panel stopped-panel" aria-labelledby="stopped-h">
           <div className="panel-h">
-            <h2 id="stopped-h">Stopped</h2>
+            <h2 id="stopped-h">{stoppedHeading(reason)}</h2>
             {inst.stoppedAt && <span className="aside">{localTime(inst.stoppedAt)}</span>}
           </div>
           <div className="panel-b stack">
+            {reason === "expired" && (
+              <p>
+                Its time to live ran out
+                {inst.expiresAt ? ` at ${localTime(inst.expiresAt)}` : ""}, so IAV's reaper stopped it.
+              </p>
+            )}
+            {reason === "host-restart" && (
+              <p>IAV or the host restarted while this instance was running, so IAV stopped it.</p>
+            )}
             <p>
               <span className="status stopped">Removed.</span> This instance's containers, network and volumes were
               deleted{ran ? `, after running for ${ran}` : ""}. Its addresses no longer reach anything.

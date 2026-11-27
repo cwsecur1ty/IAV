@@ -19,12 +19,12 @@ services:
     environment:
       IAV_EDGE_FRONT_IP: ${IAV_IP_EDGE_FRONT:-10.212.0.2}
       IAV_EDGE_APP_IP: ${IAV_IP_EDGE_APP:-10.212.1.2}
-      IAV_PORT_FIRST: ${IAV_PORT_FIRST:-49200}
-      IAV_PORT_LAST: ${IAV_PORT_LAST:-49299}
+      IAV_PORT_FIRST: ${IAV_PORT_FIRST:-41200}
+      IAV_PORT_LAST: ${IAV_PORT_LAST:-41299}
     ports:
       - "${IAV_BIND:-127.0.0.1}:${IAV_UI_PORT:-8470}:8470"
       - "${IAV_BIND:-127.0.0.1}:${IAV_LABS_HTTP_PORT:-80}:8080"
-      - "${IAV_BIND:-127.0.0.1}:${IAV_PORT_FIRST:-49200}-${IAV_PORT_LAST:-49299}:${IAV_PORT_FIRST:-49200}-${IAV_PORT_LAST:-49299}"
+      - "${IAV_BIND:-127.0.0.1}:${IAV_PORT_FIRST:-41200}-${IAV_PORT_LAST:-41299}:${IAV_PORT_FIRST:-41200}-${IAV_PORT_LAST:-41299}"
     volumes:
       - type: volume
         source: routes
@@ -62,8 +62,8 @@ services:
       IAV_UI_PORT: ${IAV_UI_PORT:-8470}
       IAV_LABS_HTTP_PORT: ${IAV_LABS_HTTP_PORT:-80}
       IAV_LAB_DOMAIN: ${IAV_LAB_DOMAIN:-iav.localhost}
-      IAV_PORT_FIRST: ${IAV_PORT_FIRST:-49200}
-      IAV_PORT_LAST: ${IAV_PORT_LAST:-49299}
+      IAV_PORT_FIRST: ${IAV_PORT_FIRST:-41200}
+      IAV_PORT_LAST: ${IAV_PORT_LAST:-41299}
       IAV_EDGE_SUBNET: ${IAV_NET_EDGE:-10.212.4.0/22}
       IAV_TRAEFIK_EDGE_IP: ${IAV_IP_EDGE_EDGE:-10.212.4.2}
       IAV_SUBNET_POOL: ${IAV_SUBNET_POOL:-10.213.0.0/16}
@@ -73,6 +73,13 @@ services:
       IAV_DOCKER_HOST: tcp://${IAV_IP_PROXY_CTL:-10.212.2.4}:2375
       IAV_SIDECAR_IMAGE: localhost/iav-sidecar:dev
       IAV_TRAEFIK_API: http://${IAV_IP_EDGE_APP:-10.212.1.2}:8081
+      IAV_MAX_INSTANCES: ${IAV_MAX_INSTANCES:-6}
+      IAV_MEM_HEADROOM_MIB: ${IAV_MEM_HEADROOM_MIB:-512}
+      IAV_TTL_MAX: ${IAV_TTL_MAX:-8h}
+      IAV_TTL_EXTEND: ${IAV_TTL_EXTEND:-1h}
+      # Dev only (D1-5): extra allowed origins for the Vite dev server. Empty unless iav.local.env or the shell
+      # sets it; never baked into the image. The UI shows a warning banner while it's set.
+      IAV_DEV_ORIGINS: ${IAV_DEV_ORIGINS:-}
     volumes:
       - data:/var/lib/iav
       - routes:/var/lib/iav-routes
@@ -101,8 +108,8 @@ services:
     image: tecnativa/docker-socket-proxy@sha256:be1ac64f33bd82043beb504822a17ba6b71668ea1ad7cf51a9a01d27bb7ab047
     restart: unless-stopped
     environment:
-      # Measured minimum for `docker compose` config/up/ps/down (spike m-1, m-8; architecture §3). EVENTS
-      # (live status, 1B), EXEC (terminal, Phase 3) and INFO (Settings -> Host) are added with their features.
+      # Measured minimum for `docker compose` config/up/ps/down (spike m-1, m-8; architecture §3), plus EVENTS
+      # for live status (1B). EXEC (terminal, Phase 3) and INFO (Settings -> Host) are added with their features.
       CONTAINERS: "1"
       NETWORKS: "1"
       VOLUMES: "1"
@@ -110,7 +117,7 @@ services:
       POST: "1"
       PING: "1"
       VERSION: "1"
-      EVENTS: "0"
+      EVENTS: "1"
       EXEC: "0"
       INFO: "0"
       ALLOW_START: "0"
@@ -164,5 +171,5 @@ networks:
     ipam: { config: [{ subnet: "${IAV_NET_EDGE:-10.212.4.0/22}" }] }
 
 volumes:
-  data: { name: iav-data }
+  data: { name: "${IAV_DATA_VOLUME:-iav-data}" }
   routes: { name: iav-routes }

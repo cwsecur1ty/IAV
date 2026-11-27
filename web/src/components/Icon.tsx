@@ -215,6 +215,13 @@ const PATHS = {
     </>
   ),
   code: <path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5" />,
+  memory: (
+    <>
+      <rect x="3" y="7.5" width="18" height="9" rx="1.5" />
+      <path d="M7 10.5v3M11 10.5v3M15 10.5v3M6 19.5v-3M18 19.5v-3" />
+    </>
+  ),
+  "chev-down": <path d="M6 9.5l6 6 6-6" />,
   // Not in the wireframe sprite: a door-and-arrow for Sign out, drawn on the same grid.
   logout: <path d="M14 4.5h4.5A1.5 1.5 0 0 1 20 6v12a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h9" />,
 } satisfies Record<string, ReactElement>;

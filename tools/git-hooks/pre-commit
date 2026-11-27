@@ -1,0 +1,44 @@
+#!/bin/sh
+# IAV pre-commit hook: gitleaks on the staged changes (decided at the 1B review). Install once per clone:
+#     git config core.hooksPath tools/git-hooks
+# Uses .gitleaks.toml (default secret rules, Windows user paths, private-LAN addresses outside IAV's ranges)
+# plus a rule for the local username, generated here so the username is never committed. Extra private
+# terms: IAV_GUARD_TERMS="term1,term2". Fails closed: if Docker isn't running, the commit is refused.
+set -eu
+
+IMAGE="zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"  # v8.30.1
+ROOT=$(git rev-parse --show-toplevel)
+GITDIR=$(git rev-parse --absolute-git-dir)
+LOCAL_CFG="$GITDIR/gitleaks.local.toml"
+
+DOCKER=docker
+command -v docker >/dev/null 2>&1 || DOCKER="/c/Program Files/Docker/Docker/resources/bin/docker.exe"
+
+# Terms that must never appear: the local username (Windows %USERNAME%, else $USER) and IAV_GUARD_TERMS.
+terms="${USERNAME:-${USER:-}},${IAV_GUARD_TERMS:-}"
+{
+  printf '[extend]\npath = "/repo/.gitleaks.toml"\n'
+  echo "$terms" | tr ',' '\n' | while IFS= read -r term; do
+    term=$(printf '%s' "$term" | tr -cd 'A-Za-z0-9._-')
+    [ ${#term} -ge 3 ] || continue
+    esc=$(printf '%s' "$term" | sed 's/[.]/\\./g')
+    printf '\n[[rules]]\nid = "iav-local-private-term"\ndescription = "A local private term (username or IAV_GUARD_TERMS)"\n'
+    printf "regex = '''(?i)\\\\b%s\\\\b'''\n" "$esc"
+  done
+} > "$LOCAL_CFG"
+
+# Docker Desktop on Windows needs a Windows path for the bind mount; Git Bash would mangle /repo.
+HOST_ROOT=$(cd "$ROOT" && (pwd -W 2>/dev/null || pwd))
+CFG_IN_REPO="/repo/${LOCAL_CFG#"$ROOT"/}"
+
+status=0
+MSYS_NO_PATHCONV=1 "$DOCKER" run --rm -v "$HOST_ROOT:/repo" \
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+  "$IMAGE" git --pre-commit --staged --no-banner --redact --config "$CFG_IN_REPO" /repo || status=$?
+if [ "$status" -ne 0 ]; then
+  echo "" >&2
+  echo "pre-commit: gitleaks refused this commit (exit $status). Fix the text it names: %USERPROFILE% or" >&2
+  echo "C:\\Users\\<user> for user paths, a placeholder for LAN subnets, nothing secret. If Docker isn't" >&2
+  echo "running, start Docker Desktop and commit again." >&2
+  exit 1
+fi

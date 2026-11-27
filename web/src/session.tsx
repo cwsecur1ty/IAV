@@ -1,8 +1,7 @@
-// Signed-in context: the user, sign-out, and the system status that the rail, the dashboard and the
-// exposure banner all read (GET /api/system, polled every 10 s).
+// Signed-in context: the user and sign-out, plus the system status that the rail, the dashboard and the
+// banners all read (GET /api/system through TanStack Query; kept current by the event stream).
 import { createContext, useContext, type ReactNode } from "react";
-import { api } from "./api";
-import { usePolling } from "./hooks";
+import { useSystem } from "./queries";
 import type { SystemInfo, User } from "./types";
 
 interface SessionValue {
@@ -24,14 +23,15 @@ export function SessionProvider({
   signOut: () => void;
   children: ReactNode;
 }) {
-  const sys = usePolling((signal) => api.system(signal), () => 10_000, []);
-  return (
-    <SessionContext.Provider
-      value={{ user, signOut, system: sys.data, systemError: sys.error, refreshSystem: sys.refresh }}
-    >
-      {children}
-    </SessionContext.Provider>
-  );
+  const sys = useSystem();
+  const value: SessionValue = {
+    user,
+    signOut,
+    system: sys.data,
+    systemError: sys.error,
+    refreshSystem: () => void sys.refetch(),
+  };
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
 export function useSession(): SessionValue {

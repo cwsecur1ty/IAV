@@ -127,7 +127,7 @@ Host tools ► 127.0.0.1:41200-41299                 (one port per exposed servi
 |---|---|---|
 | `iav-edge` | `iav-front`, `iav-app`, `iav-edge` (static address on each) | Traefik pinned by digest; publishes the UI port, the lab HTTP port and the TCP range, all on `127.0.0.1`; entrypoints on its `iav-front` address; `cap_drop: ALL`; read-only. **The only container on a non-internal network and the only one that publishes** (CLAUDE.md invariant) |
 | `iav-api` | `iav-app`, `iav-ctl` (both internal) | FastAPI + SPA + workers + pinned docker CLI and compose plugin (**no buildx**, CLAUDE.md invariant); volumes `iav-data` (SQLite, secrets 0600) and `iav-routes` (writes Traefik files); overrides and normalised configs on a tmpfs. No published port, **no egress** |
-| `iav-socket-proxy` | `iav-ctl` (internal) | Only container with `/var/run/docker.sock` (read-only); grants per §3, added feature by feature (1A: the compose set; `EVENTS` with live status in 1B; `EXEC` with the terminal in Phase 3; `INFO` with Settings → Host) |
+| `iav-socket-proxy` | `iav-ctl` (internal) | Only container with `/var/run/docker.sock` (read-only); grants per §3, added feature by feature (1A: the compose set; **`EVENTS` added in 1B** for live status; `EXEC` with the terminal in Phase 3; `INFO` with Settings → Host) |
 | per instance | `iav-<id>_*` (internal) + sidecar on `iav-edge` (internal) | Created by the API through the proxy; no published ports (L-N08) |
 
 The Phase 0 option is now the design: `iav-front` carries Traefik alone, so the API has no egress (image
@@ -170,6 +170,17 @@ than half-alive), and a startup self-check that lists actual listening addresses
 The reconciler also flags containers that **no** IAV label explains (e.g. a `buildx_buildkit_*` builder like
 the one spike d-5 left behind) — shown for review, never deleted silently.
 
+**As built in slice 1B** (`api/iav_api/instances.py`):
+
+| Part | Behaviour |
+|---|---|
+| TTL | Set when an instance becomes ready: the requested minutes (default the lab's `ttl.default`, at least 15), never past `readyAt` + the lab's `ttl.max`, which `IAV_TTL_MAX` (8 h) caps. *Extend* adds `IAV_TTL_EXTEND` (1 h) up to that limit; *Reset* keeps the expiry |
+| Reset | `down -v`, then the launch pipeline again from linting with the **same** subnets, sidecar address, ports and flags (flags derive from the instance id); refused if the lab's services or networks changed since launch |
+| Reaper | A thread in the API process, every `IAV_REAPER_INTERVAL` (30 s): warns once 5 minutes ahead (`expiring` event, log line), stops expired instances (`stopReason: expired`), refreshes per-service health from `docker ps`, and rebuilds the reconcile report |
+| Live status | A second thread runs `docker events` filtered to `label=iav.instance` (socket-proxy grant `EVENTS`) and updates per-service health within a second of a `die` or `health_status` event; the API publishes every instance change to SSE subscribers (`docs/api.md`) |
+| Reconcile report | Containers labelled with an instance that's unknown, stopped or failed; running instances without containers; instance-labelled networks left behind; containers no IAV label explains. Read-only: nothing is ever deleted |
+| Capacity guard | Before a launch: instances below `IAV_MAX_INSTANCES`; free `/24`s in the pool for the lab's networks; a free sidecar address on `iav-edge`; free ports; `MemAvailable` ≥ the lab's memory limits + `IAV_MEM_HEADROOM_MIB`. Memory comes from `/proc/meminfo` inside `iav-api`, which isn't namespaced, so it's the Docker VM's (Docker Desktop) or the host's view — no `INFO` grant needed |
+
 ## 7. Isolation runtime
 
 `runsc` (gVisor) isn't available on Docker Desktop (`docker info` runtimes: `io.containerd.runc.v2`, `nvidia`,
@@ -203,6 +214,7 @@ sent to every lab, and `SameSite` doesn't help because they're the same site. Th
 | Passwords | scrypt (stdlib `hashlib.scrypt`, n=2¹⁵, r=8, p=1), constant-time compare, login rate limit with backoff |
 | Streams | The terminal WebSocket (Phase 3) and the SSE stream (1B) can't carry an `Authorization` header from the browser, so the SPA first `POST`s for a **ticket**: random, single-use, bound to the session and one resource, valid 30 s; the stream URL carries it and the server deletes it on use |
 | Requests | `Host` allowlist (`127.0.0.1:<port>`, `localhost:<port>`; defeats DNS rebinding) on every request, in Traefik's UI router and again in the API; `Origin` must match on every state change; no CORS headers |
+| Logs (1B) | The event-stream URL carries its ticket, so `/api/events` has its own Traefik router with `observability.accessLogs: false`, and the API's access log strips query strings (`/api/events?…`). Flags never reach a log: they're derived in memory, written only to the private override and normalised files (tmpfs, 0600, deleted right after `config` / `up`) |
 | Headers | CSP (`default-src 'self'`, `frame-ancestors 'none'`), `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Origin-Agent-Cluster: ?1` (asks for an origin-keyed process, since lab ports are same-site), `Referrer-Policy: no-referrer`, `nosniff` |
 | UX cost | `sessionStorage` is per tab: a new tab asks for the password again. Accepted for Phase 1; revisit with the UX answers (D0-13) |
 | Dev server (D1-5) | For fast UI work, a Vite dev server on a loopback port proxies `/api` to the stack. Its pages have their own origin, so the API accepts that origin only when it's listed in **`IAV_DEV_ORIGINS`**: off by default, loopback `http://` origins only, never set in the shipped image or the compose defaults (only `iav.local.env` or the shell sets it). While it's on, `/api/system` reports it, every UI page shows a warning banner, the API logs a warning at start and `iav up` prints one. It widens only the `Origin` check — the `Host` allowlist, bearer tokens and no-cookie rules are unchanged |

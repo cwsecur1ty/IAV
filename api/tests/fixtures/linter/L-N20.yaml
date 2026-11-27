@@ -1,0 +1,24 @@
+rule: L-N20
+stage: N
+title: ulimits, shm_size, stop_grace_period (warning)
+severity: warn
+pass:
+- services:
+    web:
+      ulimits:
+        nofile:
+          soft: 1024
+          hard: 2048
+      shm_size: 64m
+      stop_grace_period: 10s
+fail:
+- services:
+    web:
+      ulimits:
+        core: 0
+- services:
+    web:
+      shm_size: 1g
+- services:
+    web:
+      stop_grace_period: 2m

@@ -183,7 +183,10 @@ class AuthService:
     def session_user(self, token: str) -> str | None:
         if not token or len(token) > 128:
             return None
-        th = _sha256(token)
+        return self.session_user_by_hash(_sha256(token))
+
+    def session_user_by_hash(self, th: str, touch: bool = True) -> str | None:
+        """The session's user if it is still valid. `touch=False` (event streams) doesn't extend idle expiry."""
         row = self.db.one(
             "SELECT s.last_seen, s.expires_at, u.username FROM sessions s JOIN users u ON u.id = s.user_id "
             "WHERE s.token_hash = ?", (th,))
@@ -193,7 +196,8 @@ class AuthService:
         if now >= parse_iso(row["expires_at"]) or now - parse_iso(row["last_seen"]) > SESSION_IDLE:
             self.db.execute("DELETE FROM sessions WHERE token_hash = ?", (th,))
             return None
-        self.db.execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (iso(now), th))
+        if touch:
+            self.db.execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (iso(now), th))
         return row["username"]
 
     def logout(self, token: str) -> None:

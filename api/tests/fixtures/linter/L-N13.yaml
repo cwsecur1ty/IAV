@@ -1,0 +1,14 @@
+rule: L-N13
+stage: N
+title: healthcheck
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      healthcheck: null
+- services:
+    web:
+      healthcheck:
+        disable: true

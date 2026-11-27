@@ -1,0 +1,16 @@
+rule: L-N19
+stage: N
+title: 'writable root without readOnly: false (warning)'
+severity: warn
+pass:
+- {}
+- services:
+    web:
+      read_only: false
+  declared:
+    web:
+      readOnly: false
+fail:
+- services:
+    web:
+      read_only: false

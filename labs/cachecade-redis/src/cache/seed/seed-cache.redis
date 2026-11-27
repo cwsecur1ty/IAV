@@ -1,0 +1,13 @@
+HSET machine:galaxy-grove name "Galaxy Grove" hall "Hall A" plays 18234 status online
+HSET machine:pixel-pilot name "Pixel Pilot DX" hall "Hall A" plays 9120 status online
+HSET machine:turbo-tortoise name "Turbo Tortoise" hall "Hall B" plays 15077 status maintenance
+HSET machine:neon-noodle name "Neon Noodle Bar" hall "Hall B" plays 6611 status online
+HSET machine:comet-curling name "Comet Curling" hall "Mezzanine" plays 4310 status online
+ZADD leaderboard:galaxy-grove 98210 MQL 87400 TLD 85120 IOK 60110 ZZZ 41250 FNB
+ZADD leaderboard:turbo-tortoise 51200 IOK 50990 MQL 33000 PAL 12750 TLD
+SET session:6f1c2b9a4e7d4c0f8a3b5e2d1c9f7a60 '{"user": "mara.quill", "name": "Mara Quill", "role": "viewer"}'
+SET session:0d8e5a7c3b1f49e2a6c4d9b7f1e3a5c2 '{"user": "theo.lindqvist", "name": "Theo Lindqvist", "role": "viewer"}'
+SET session:c4a9e1f7b3d5420c8e6a1b9d7f3c5e08 '{"user": "ines.okafor", "name": "Ines Okafor", "role": "viewer"}'
+SET cachecade:config:session_ttl_seconds 28800
+SET cachecade:config:motd "Double tokens on Tuesdays in Hall B!"
+SET cachecade:dev:note "Parking the dev secret here until the vault migration lands. Do not ship. - Fenna B."

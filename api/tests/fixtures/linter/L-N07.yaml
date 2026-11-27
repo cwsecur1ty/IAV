@@ -1,0 +1,22 @@
+rule: L-N07
+stage: N
+title: limits
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      pids_limit: null
+- services:
+    web:
+      mem_limit: null
+- services:
+    web:
+      cpus: null
+- services:
+    web:
+      oom_kill_disable: true
+- services:
+    web:
+      oom_score_adj: -500

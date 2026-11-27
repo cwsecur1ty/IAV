@@ -1,0 +1,29 @@
+rule: L-M04
+stage: M
+title: built-in requirements and benchmark.ready
+severity: error
+pass:
+- manifest:
+    benchmark:
+      ready: false
+fail:
+- manifest:
+    variants:
+    - id: vulnerable
+      label: Vulnerable
+      default: true
+- manifest:
+    solver: solve/missing.py
+- manifest:
+    mustNotReport: null
+- manifest:
+    expected:
+    - id: sqli
+      title: SQL injection
+      cwe:
+      - CWE-89
+      service: web
+      severity: high
+      detectableBy:
+      - remote-check
+      proof: none

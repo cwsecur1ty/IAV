@@ -78,6 +78,19 @@ class DB:
                 self.conn.execute("PRAGMA journal_mode=WAL")
             self.conn.execute("PRAGMA foreign_keys=ON")
             self.conn.executescript(SCHEMA)
+            self._migrate()
+
+    # Columns added after slice 1A. ALTER TABLE ADD COLUMN is idempotent here because we check first.
+    MIGRATIONS = {
+        "instances": [("expires_at", "TEXT"), ("warned", "INTEGER NOT NULL DEFAULT 0"), ("stop_reason", "TEXT")],
+    }
+
+    def _migrate(self) -> None:
+        for table, columns in self.MIGRATIONS.items():
+            have = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})").fetchall()}
+            for name, decl in columns:
+                if name not in have:
+                    self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
 
     def query(self, sql: str, params: tuple | dict = ()) -> list[sqlite3.Row]:
         with self.lock:

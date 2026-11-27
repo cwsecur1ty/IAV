@@ -10,7 +10,7 @@ workspace polish).
 | Phase | State | Gate | Evidence |
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
-| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); **slice 1B in progress** | CI green, solvers pass, screenshots, a connection from another host is refused | — |
+| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); **slice 1C in progress** | CI green, solvers pass, screenshots, a connection from another host is refused | — |
 | 2. Benchmark mode | Not started | Cameron reviews the first accuracy reports for Kanine and Sero | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
@@ -77,34 +77,34 @@ Cameron's review.
 
 **Slice 1B — three labs, lifecycle, full linter, flags.**
 
-- [ ] `cachecade-redis` and `skyforge-ssrf`, including the two spike items they carry: the link-local
+- [x] `cachecade-redis` and `skyforge-ssrf`, including the two spike items they carry: the link-local
       metadata subnet (catalogue §1.2 #15) and file-based flag injection via `configs.content` (lab-format §5).
-- [ ] TTL (default/max, *Extend*), 5-minute warning, *Reset*; reaper every 30 s; reconciler shows orphans
+- [x] TTL (default/max, *Extend*), 5-minute warning, *Reset*; reaper every 30 s; reconciler shows orphans
       (labels without a row and vice versa) and containers no IAV label explains — for review, never deleted.
-- [ ] Full linter: every rule in lab-format §4 (stages R, M, N), each with a passing and a failing fixture.
-- [ ] Per-instance HMAC flags (D0-10): derivation, injection, consume-and-scrub in the labs.
-- [ ] Capacity guard: max concurrent instances, free memory, and **network capacity** (free `/24`s in the
+- [x] Full linter: every rule in lab-format §4 (stages R, M, N), each with a passing and a failing fixture.
+- [x] Per-instance HMAC flags (D0-10): derivation, injection, consume-and-scrub in the labs.
+- [x] Capacity guard: max concurrent instances, free memory, and **network capacity** (free `/24`s in the
       pool and free sidecar addresses on `iav-edge`), each refusing a launch with a clear message.
-- [ ] Address-range check: the control and instance ranges are compared with host routes and VPN routes
+- [x] Address-range check: the control and instance ranges are compared with host routes and VPN routes
       (`Get-NetRoute` on Windows, `ip route` on Linux) by `iav doctor` and before `iav up`; overlap refuses
       to start with a message naming the route.
-- [ ] Port range (D1-2): the default moves to **41200–41299**, chosen from `netsh interface ipv4 show
+- [x] Port range (D1-2): the default moves to **41200–41299**, chosen from `netsh interface ipv4 show
       excludedportrange protocol=tcp` on the workstation (every excluded block starts at 49869 or above; the
       dynamic range starts at 49152; nothing listens in 41200–41299). `iav up` runs a preflight that refuses
       to start and **names the conflicting range** when the UI port, the lab HTTP port or the TCP range
       overlaps a Windows excluded block or a port something else already listens on; `iav doctor` runs the
       same checks.
-- [ ] Live status over SSE, opened with a short-lived single-use ticket (D0-4); `EVENTS` grant added.
-- [ ] `iav` CLI: launch, stop, reset, extend and status through the API with a token.
-- [ ] Vite dev server (D1-5): a dev-only allowed-origin list `IAV_DEV_ORIGINS` (off by default, never set in
+- [x] Live status over SSE, opened with a short-lived single-use ticket (D0-4); `EVENTS` grant added.
+- [x] `iav` CLI: launch, stop, reset, extend and status through the API with a token.
+- [x] Vite dev server (D1-5): a dev-only allowed-origin list `IAV_DEV_ORIGINS` (off by default, never set in
       the shipped image); while it's on, the UI shows a warning banner and `iav up` prints a warning.
-- [ ] UI (decided at the 1A review): keep the wireframe CSS; **no hand-rolled interactive components** —
+- [x] UI (decided at the 1A review): keep the wireframe CSS; **no hand-rolled interactive components** —
       Radix primitives for dialogs, menus, tabs and popovers (and the command palette when it lands), TanStack
       Query for server state. The Instances page lands (nav label "1B" until then; Settings says "Phase 3";
       D1-6).
-- [ ] Optional sidecar hardening: `net.ipv4.ping_group_range="1 0"` on sidecars (no unprivileged ICMP), if it
+- [x] Optional sidecar hardening: `net.ipv4.ping_group_range="1 0"` on sidecars (no unprivileged ICMP), if it
       breaks nothing.
-- [ ] Redaction scan of the local Phase 0 and 1A commits for machine details (user path, LAN subnet,
+- [x] Redaction scan of the local Phase 0 and 1A commits for machine details (user path, LAN subnet,
       hostnames, process names, the `/owa` probe logs, credential files): a proposal for Cameron. Fixes amend
       those commits rather than adding fix commits. Nothing is pushed.
 
@@ -138,6 +138,10 @@ Cameron's review.
       allowlist, published port outside `iav-edge`, privileged exec). It must be in and tested **before any
       containerised scanner run**, because launching a scanner image is a container definition from outside
       the repo (D1-1). Until it passes, no lab definition may come from outside the repo.
+- [ ] **Out-of-band callback catcher** on the suite network (e.g. a self-hosted interactsh server — MIT per its
+      README; re-check at pin time), reachable by labs and by containerised and external scanners, with no
+      egress. Without it blind SSRF, blind XXE and Log4Shell-style checks can't fire and would score as false
+      negatives caused by the lab (D1-8).
 - [ ] Suites; adapters for finding.v1, SARIF 2.1.0, Nuclei JSONL and ZAP JSON, each with golden tests.
 - [ ] Matcher and scoring exactly as `docs/benchmark.md` §4–5, with unit tests for every classification
       (TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated, allowed, out-of-scope, FN).
@@ -164,6 +168,8 @@ Cameron's review.
       writeups unlock after a solve or on instructor release.
 - [ ] Sessions: an instructor assigns labs to a group for a time window and sees a live scoreboard.
 - [ ] Lab access gate for multi-user use (security-model T-6.1).
+- [ ] Flags no longer travel in environment variables (D1-11: `docker inspect` exposes them) — a precondition
+      for any hosted or multi-user mode.
 - [ ] Demo of a session with 3 trainees.
 
 ### 5. Ranges and depth
@@ -213,10 +219,37 @@ Cameron's review.
 | D1-6 | Phase labels on disabled nav items | Instances → 1B, Settings → Phase 3 (as recommended) |
 | D1-7 | Commit 1A | One local commit after the review; no push |
 
+## Phase 1 decisions (1B review, 2026-11-27)
+
+| ID | Question | Decision |
+|---|---|---|
+| D1-8 | Skyforge metadata address | Keep the hostname `metadata.skyforge.internal`; skyforge's ground truth must not assume a scanner probes `169.254.169.254`. Phase 2 adds an out-of-band callback catcher on the suite network |
+| D1-9 | Redis for `cachecade-redis` | **Valkey now** (BSD-3-Clause), not 7.2-then-Valkey; check that Nuclei and the Kanine/Sero checks still identify it as Redis-protocol and record the result. Real Redis versions only for infra-suite labs that test version detection, decided per lab |
+| D1-10 | tmpfs over image-declared volumes | Confirmed; **every tmpfs gets a size cap and counts in the memory capacity check** |
+| D1-11 | Flags in environment variables | Accepted for Phase 1. **Before any hosted or multi-user mode, flags must not travel in environment variables** (`docker inspect` exposes them) — CLAUDE.md |
+| D1-12 | CSP-safe Radix scroll lock | Confirmed |
+| D1-13 | Commit 1B | One local commit; no push |
+
 ## Decision log
 
 Newest first. Each entry is dated and says who decided.
 
+- 2026-11-27 (Cameron, 1B review): plan and build 1C (CI with solvers, the isolation and deny tests, the
+  schema pytest) and stop at its review, with a recommendation for the first push to GitHub (what goes up,
+  which branch, what CI must show green first). Don't push.
+- 2026-11-27 (Cameron, 1B review): redactions — replace the Windows username in paths (`%USERPROFILE%` or
+  `<user>`), replace the Wi-Fi LAN and WSL subnets with placeholders, remove the two `/owa` lines; keep the CPU
+  and RAM details; amend the two local commits as proposed. Guard against recurrence: a pre-commit hook and a CI
+  step run gitleaks and fail on the Windows username or on private-LAN subnet patterns outside the IAV ranges
+  (10.212/16, 10.213/16).
+- 2026-11-27 (Cameron, 1B review): D1-8 keep the hostname, ground truth mustn't assume `169.254.169.254`
+  probing, and Phase 2 gets an out-of-band callback catcher (e.g. self-hosted interactsh — MIT per its README)
+  reachable by labs and scanners on the suite network, because without it blind SSRF, blind XXE and
+  Log4Shell-style checks can't fire and would count as false negatives caused by the lab. D1-9 move cachecade to
+  Valkey now and record whether Nuclei and Kanine/Sero still see Redis-protocol; real Redis versions only for
+  infra-suite labs testing version detection, per lab. D1-10 confirmed, plus a size cap on every tmpfs counted
+  in the memory check. D1-11 accepted for Phase 1, with the rule that flags leave environment variables before
+  any hosted or multi-user mode. D1-12 confirmed. D1-13 commit 1B as one local commit.
 - 2026-11-27 (Cameron, 1A review): before anything is ever pushed, scan the Phase 0 and 1A commits for machine
   details (user path, LAN subnet, hostnames, process names, the `/owa` probe logs, credential files) and
   propose redactions; both are local commits, so fixes **amend** them rather than adding fix commits. Don't

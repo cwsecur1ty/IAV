@@ -93,6 +93,7 @@ json`, lints the **normalised** result (§4 stage N), and only then runs `up -d 
 | lifecycle | `restart: "no"` (the reaper owns lifecycle), `logging: {driver: local, max-size: 5m, max-file: 2}` |
 | networks | every lab network `internal: true` (unless an approved egress lab), labelled with the instance |
 | runtime | `runtime: runsc` when the admin enables gVisor and the host has it |
+| image volumes | a 64 MB tmpfs over every `VOLUME` the image declares that the lab doesn't mount itself (1B, roadmap D1-10): otherwise Docker adds a writable anonymous volume the normalised output doesn't show |
 | flags | `IAV_FLAG_*` env or file per `flags[].inject` (§5) |
 
 …and adds two services:
@@ -119,11 +120,13 @@ Stages: **R** = raw compose YAML before Compose touches it · **M** = lab.yaml +
 |---|---|---|---|
 | L-R01 | R | `include`/`extends` only of files inside the lab dir; no remote (git/oci/http) sources | error |
 | L-R02 | R | no top-level `name:`; no `${VAR}` except allow-listed `IAV_*`; `env_file` only inside the lab dir | error |
+| L-R03 | R | service, network, volume, config or secret names starting with `iav-`/`iav_` (reserved for what IAV generates, e.g. `iav-sidecar`) | error |
 | L-M01 | M | lab.yaml validates against `schemas/lab.v1.json` | error |
 | L-M02 | M | IDs unique (flags, expected, hints, objectives, variants); every reference resolves (`proof: flag:x`, `objectives[].flag`, `flags[].inject.service`, `expected[].service`, `variants[].keep`) | error |
 | L-M03 | M | every `services[].name` exists in compose; `expose: proxy` only for http/https | error |
 | L-M04 | M | builtin: `solver`, `writeup`, a `control: true` variant; `benchmark.ready` requirements (§7.5) | error |
 | L-M05 | M | `network.egress: true` | warn (+ admin opt-in at launch) |
+| L-M06 | M | `flags[].inject.file` on a service whose root filesystem is read-only (no `services[].security.readOnly: false`): Compose can't inject a content config into a read-only container (spike 1B-a, §5) | error |
 | L-N01 | N | `privileged: true` | error |
 | L-N02 | N | `network_mode` `host` or `container:*`; `pid`/`ipc`/`uts`/`userns_mode`/`cgroup` = `host` | error |
 | L-N03 | N | volume of type `bind`/`npipe`/`cluster`; external or out-of-project named volumes; anything mentioning `docker.sock` or `DOCKER_HOST` | error |
@@ -133,7 +136,7 @@ Stages: **R** = raw compose YAML before Compose touches it · **M** = lab.yaml +
 | L-N07 | N | any container without `cpus`, memory and `pids_limit`, or above the host's per-container maximum; `oom_kill_disable`; negative `oom_score_adj` | error |
 | L-N08 | N | `ports` (or `expose` to the host) on any service in a lab project, the sidecar included — only `iav-edge` (Traefik) publishes host ports | error |
 | L-N09 | N | a lab network not `internal` (unless approved egress); non-`bridge` driver; external networks except `iav-edge` on the sidecar | error |
-| L-N10 | N | `sysctls`; `extra_hosts` with `host-gateway` or addresses outside the instance subnet; `dns`, `dns_search`, `dns_opt` | error |
+| L-N10 | N | `sysctls` (one exception: IAV's own `iav-sidecar` with exactly `net.ipv4.ping_group_range: "1 0"`, which turns off unprivileged ICMP); `extra_hosts` with `host-gateway` or addresses outside the instance subnet; `dns`, `dns_search`, `dns_opt` | error |
 | L-N11 | N | `container_name`; `scale`/`deploy.replicas` > 1; `cgroup_parent`; `volumes_from`/`external_links` outside the project | error |
 | L-N12 | N | image not pinned by digest (release mode) or from a registry outside the allowlist; `build:` at launch; `pull_policy: always` | error (warn in dev mode) |
 | L-N13 | N | service without a healthcheck, or `healthcheck.disable` | error |
@@ -145,7 +148,9 @@ Stages: **R** = raw compose YAML before Compose touches it · **M** = lab.yaml +
 | L-N19 | N | `read_only: false` without `security.readOnly: false` | warn |
 | L-N20 | N | `ulimits` other than `nofile`/`nproc`; `shm_size` > 256m; `stop_grace_period` > 30s | warn |
 
-The linter never prints environment values (the normalised output contains the flags).
+The linter never prints environment values (the normalised output contains the flags). Every rule has a
+passing and a failing fixture in `api/tests/fixtures/linter/` (slice 1B); a test fails if this table and the
+fixtures disagree.
 
 ## 5. Flags and variants
 
@@ -157,8 +162,15 @@ submission is a constant-time compare and a DB leak doesn't leak flags.
 **Injection.** `inject.env: IAV_FLAG_<NAME>` (default) or `inject.file: /run/iav/flags/<id>`. Labs follow
 **consume-and-scrub**: the entrypoint reads the flag, puts it where the lab needs it (a DB row, a file only
 the intended vuln can reach), then `exec env -u IAV_FLAG_… <app>`. Otherwise any RCE or LFI on that service
-could read it from `/proc/1/environ` and short-circuit the intended path. (File injection via Compose
-`configs.content` against a remote engine is a Phase 1 spike item.)
+could read it from `/proc/1/environ` and short-circuit the intended path. Note that `unset` in a shell doesn't
+change `/proc/1/environ`; PID 1 has to be `exec`'d with a filtered environment, and any helper that seeds the
+flag must exit afterwards. A service's healthcheck passes only once its flag is in place.
+
+`inject.file` uses a Compose content config (`configs: {iav-flag-<id>: {content: …}}`, target the file, mode
+0400, owned by the service's user). **Spike 1B-a** (environment.md §7): through IAV's socket proxy this works
+only for services with a **writable** root — for a read-only service Compose refuses with "`file` is the sole
+supported option", even with a tmpfs at the target directory. So `inject.file` needs
+`services[].security.readOnly: false` with a reason (L-M06), and the built-in labs use `inject.env`.
 
 **Variants.** `vulnerable` (default) and `patched` (`control: true`). A variant is an env switch (same image,
 `IAV_VARIANT=patched`) or an extra override file. For a control variant the effective ground truth is
@@ -407,7 +419,7 @@ flags:
   - id: cache-secret
     points: 50
     location: Value of a Redis key in the session cache
-    inject: { service: cache, file: /run/iav/flags/cache-secret }
+    inject: { service: cache, env: IAV_FLAG_CACHE_SECRET }   # env, not file: the cache keeps a read-only root (§5)
   - id: admin-session
     points: 150
     location: Shown on /admin of the dashboard
@@ -507,8 +519,8 @@ sys.exit(0 if len(flags) == 2 else 1)
 
 ## 13. Open questions
 
-1. **Flag file injection** via `configs.content` against a remote engine — confirm in the Phase 1 spike, or
-   fall back to env-only with consume-and-scrub.
+1. ~~**Flag file injection** via `configs.content` against a remote engine~~ — spiked in 1B (§5): works only
+   for writable-root services; built-in labs use env injection with consume-and-scrub.
 2. **`detectableBy` breakdowns** — counting an FN under every method it lists (proposed) vs. only the primary
    one.
 3. **Solver runtime** — one shared `iav-solver` image (proposed) vs. a per-lab solver image.

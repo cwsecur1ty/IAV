@@ -1,6 +1,6 @@
 // Display helpers. No data lives here, only labels for values the API returns.
 import type { IconName } from "./components/Icon";
-import type { LabResources, LabSummary, LabVariant } from "./types";
+import type { Instance, LabResources, LabSummary, LabVariant, StopReason } from "./types";
 
 export const CATEGORY_LABEL: Record<string, string> = {
   web: "Web",
@@ -65,18 +65,51 @@ export function formatResources(r: LabResources | null | undefined): string {
   return `${r.cpus} CPU, ${formatMemory(r.memory)}, ${r.pids} PIDs per container`;
 }
 
-/** TTL from the API: "2h"/"30m" strings pass through; seconds become "2 h" / "45 min". */
-export function formatTtl(v: string | number | null | undefined): string {
-  if (v === null || v === undefined || v === "") return "not set";
-  if (typeof v === "string") {
-    const m = /^(\d+)\s*([hms])$/.exec(v.trim());
-    if (!m) return v;
-    return `${m[1]} ${m[2] === "h" ? "h" : m[2] === "m" ? "min" : "s"}`;
-  }
-  if (v >= 3600 && v % 3600 === 0) return `${v / 3600} h`;
-  if (v >= 60) return `${Math.round(v / 60)} min`;
-  return `${v} s`;
+/** Whole minutes from the API (`…Minutes`) for prose: "45 min", "2 h", "1 h 30 min". */
+export function formatMinutes(min: number | null | undefined): string {
+  if (min === null || min === undefined || !Number.isFinite(min)) return "not set";
+  return duration(min * 60);
 }
+
+/** Mebibytes from the API: "512 MiB", "5 GiB", "5.5 GiB". */
+export function formatMiB(mib: number | null | undefined): string {
+  if (mib === null || mib === undefined || !Number.isFinite(mib)) return "unknown";
+  if (mib >= 1024) return `${+(mib / 1024).toFixed(1)} GiB`;
+  return `${Math.round(mib)} MiB`;
+}
+
+const STOP_REASON: Record<StopReason, string> = {
+  expired: "Expired",
+  user: "Stopped by you",
+  "host-restart": "Host restart",
+  failed: "Failed",
+};
+
+/** Why a stopped instance stopped ("Expired", "Stopped by you", …); null when the API gave no reason. */
+export function stopReasonLabel(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  return STOP_REASON[reason as StopReason] ?? capitalise(reason.replace(/-/g, " "));
+}
+
+/** Seconds until `expiresAt` (never negative), or null when the instance has no expiry yet. */
+export function secondsLeft(inst: Pick<Instance, "expiresAt">, now: number): number | null {
+  const t = parseTime(inst.expiresAt);
+  return t === null ? null : Math.max(0, (t - now) / 1000);
+}
+
+/**
+ * True in the warning window: the API says so (`expiring`), or the local clock is inside the last
+ * `warnMinutes` before `expiresAt` (the countdown ticks locally between updates).
+ */
+export function isExpiring(inst: Pick<Instance, "expiresAt" | "expiring" | "status">, now: number, warnMinutes: number): boolean {
+  if (inst.status !== "running") return false;
+  if (inst.expiring) return true;
+  const left = secondsLeft(inst, now);
+  return left !== null && left <= warnMinutes * 60;
+}
+
+/** The host's warning window; the contract's default is 5 minutes. */
+export const DEFAULT_WARN_MINUTES = 5;
 
 export function defaultVariant(lab: Pick<LabSummary, "variants">): string {
   const vs = lab.variants ?? [];
@@ -138,6 +171,15 @@ export function localTime(iso: string | null | undefined): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** A time of day for expiries: "14:03" today, "28 Nov, 14:03" on another day. */
+export function shortTime(ms: number | null | undefined, now: number = Date.now()): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return "unknown";
+  const d = new Date(ms);
+  const sameDay = d.toDateString() === new Date(now).toDateString();
+  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return sameDay ? time : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${time}`;
 }
 
 /** Only http(s) URLs become links; anything else from the API is shown as text. */

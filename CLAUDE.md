@@ -49,6 +49,10 @@ decision log.
 - Generate compose overrides with a YAML serializer, call subprocesses with argv lists (never a shell), and
   run `docker compose` with a scrubbed environment.
 - Never log flags, secrets (setup code, tokens, tickets) or the normalised compose output's environment values.
+- **Flags in environment variables are a Phase 1 compromise only** (D1-11): `docker inspect` shows them to
+  anyone with Docker access, and healthcheck/`exec` processes inherit them. Before any hosted or multi-user mode,
+  flags must not travel in environment variables.
+- Every tmpfs IAV mounts or a lab declares has a size cap, and the capacity guard counts it (D1-10).
 - Treat lab pages as hostile ([docs/security-model.md](docs/security-model.md) T-1.3, D0-4): **no cookie
   auth** — lab ports share the UI's host and cookies ignore ports. The session token stays per-origin
   (`sessionStorage`) and travels in `Authorization: Bearer`; WebSocket and SSE use short-lived single-use
@@ -68,7 +72,9 @@ decision log.
   a guessed result is not.
 - **Git:** never push, never change remotes, never force anything. Commit only when asked. Before anything
   is ever pushed, the local commits get a redaction scan for machine details (Cameron approves the fixes,
-  which amend the local commits rather than adding fix commits).
+  which amend the local commits rather than adding fix commits). The pre-commit hook
+  (`git config core.hooksPath tools/git-hooks`) and CI run gitleaks with `.gitleaks.toml`: no Windows user
+  paths (write `%USERPROFILE%` or `<user>`), no private-LAN addresses outside the IAV ranges, no secrets.
 - **UI:** the wireframe CSS (`web/src/styles/wire.css`) instead of Tailwind; **no hand-rolled interactive
   components** — Radix primitives for dialogs, menus, tabs, popovers and the command palette, TanStack Query
   for server state (decided at the 1A review).

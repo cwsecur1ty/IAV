@@ -163,6 +163,8 @@ metadata service, whose temporary credentials open a mock object store; one buck
   (credentials served unauthenticated) · proof flag; CWE-284 (CWE-732 accepted) · service `storage` path
   `/public-assets` · proof flag.
 - Must not: CWE-918 on `/api/webhook-test` (scheme + host allow-list, resolved-IP check).
+- Spike 1B-b (environment.md §7): link-local works on Docker Desktop, but only one network per engine can hold
+  `169.254.169.0/24`, so only one instance at a time; 1B builds the fallback hostname (roadmap D1-8).
 - Open: whether the metadata mock gets a link-local address (`169.254.169.254`) on a dedicated internal
   network so generic SSRF payloads work; Docker accepting that subnet on Docker Desktop is a Phase 1 spike
   item. Fallback: hostname `metadata.skyforge.internal`.

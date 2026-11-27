@@ -1,13 +1,15 @@
 // Launch progress (docs/wireframes/launch.html): steps and log from GET /api/instances/{id}.
-// Also used for the stopping and failed states, which carry the same steps and log.
+// Also used for the resetting, stopping and failed states, which carry steps and log the same way (a reset
+// replaces the steps with reset, lint, start, healthy, ready; labels and details come from the API).
 import { useEffect, useRef } from "react";
 import { errorMessage } from "../api";
 import { Icon } from "../components/Icon";
+import { LaunchError } from "../components/LaunchError";
 import { ContainedChip, cssVar, ErrorBanner } from "../components/ui";
 import { categoryLabel, clock, parseTime, variantLabel } from "../format";
 import { useNow } from "../hooks";
-import { useLaunch } from "../launch";
 import { InlineMd } from "../markdown";
+import { useLaunch } from "../queries";
 import { href } from "../router";
 import type { Instance, InstanceStep, LabDetail, LintFinding, LogLine } from "../types";
 
@@ -74,12 +76,12 @@ function levelClass(level: string): string {
   return "";
 }
 
-function Stepper({ steps }: { steps: InstanceStep[] }) {
+function Stepper({ steps, label }: { steps: InstanceStep[]; label: string }) {
   if (!steps.length) return null;
   return (
     <ol
       className="stepper"
-      aria-label="Launch steps"
+      aria-label={label}
       style={cssVar("--steps", String(steps.length))}
     >
       {steps.map((s) => (
@@ -94,7 +96,7 @@ function Stepper({ steps }: { steps: InstanceStep[] }) {
   );
 }
 
-function LiveLog({ lines, aside }: { lines: LogLine[]; aside: string }) {
+function LiveLog({ lines, aside, label }: { lines: LogLine[]; aside: string; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useEffect(() => {
@@ -112,7 +114,7 @@ function LiveLog({ lines, aside }: { lines: LogLine[]; aside: string }) {
         role="log"
         aria-live="polite"
         tabIndex={0}
-        aria-label="Launch log"
+        aria-label={label}
         ref={box}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -151,12 +153,15 @@ export function LaunchProgress({
   onOpenWorkspace: () => void;
   pollError: unknown;
 }) {
-  const { launch, pending, error: launchError } = useLaunch();
+  const { launch, pending, error: launchError, clearError } = useLaunch();
   const starting = inst.status === "starting";
+  const steps = inst.steps ?? [];
+  // A reset replaces the steps, starting with `reset`.
+  const isReset = steps.some((s) => s.id === "reset");
+  const what = isReset ? "reset" : "launch";
   const now = useNow(1000, starting);
   const created = parseTime(inst.createdAt);
   const ready = parseTime(inst.readyAt);
-  const steps = inst.steps ?? [];
   const log = inst.log ?? [];
   const name = inst.labName || inst.lab;
   const lastT = log.length ? log[log.length - 1]!.t : null;
@@ -164,8 +169,10 @@ export function LaunchProgress({
   let heading: string;
   let timing: string | null = null;
   if (inst.status === "failed") {
-    heading = `Launch failed: ${name}`;
-    if (lastT !== null && Number.isFinite(lastT)) timing = `Failed after ${clock(lastT)}`;
+    heading = isReset ? `Reset failed: ${name}` : `Launch failed: ${name}`;
+    if (!isReset && lastT !== null && Number.isFinite(lastT)) timing = `Failed after ${clock(lastT)}`;
+  } else if (inst.status === "resetting") {
+    heading = `Resetting ${name}`;
   } else if (inst.status === "stopping") {
     heading = `Stopping ${name}`;
   } else if (inst.status === "running") {
@@ -181,7 +188,9 @@ export function LaunchProgress({
       ? "last lines before the failure"
       : inst.status === "stopping"
         ? "following docker compose down"
-        : "following the launch";
+        : inst.status === "resetting"
+          ? "following the reset"
+          : "following the launch";
 
   return (
     <>
@@ -218,14 +227,23 @@ export function LaunchProgress({
         </div>
       </div>
 
-      <Stepper steps={steps} />
+      <Stepper steps={steps} label={isReset ? "Reset steps" : "Launch steps"} />
 
       {inst.status === "failed" && (
         <div className="banner danger" role="alert">
           <Icon name="x-circle" />
           <div>
-            <b>The launch failed.</b> {inst.error ? <InlineMd text={inst.error} /> : "The API gave no reason."} IAV
-            cleaned up after it: nothing from this launch is left running.
+            <b>The {what} failed.</b> {inst.error ? <InlineMd text={inst.error} /> : "The API gave no reason."} IAV
+            cleaned up after it: nothing from this instance is left running.
+          </div>
+        </div>
+      )}
+      {inst.status === "resetting" && (
+        <div className="banner info" role="status">
+          <Icon name="reset" />
+          <div>
+            <b>Resetting.</b> Removing the containers and their data, then starting them again. The addresses,
+            ports and flags stay the same.
           </div>
         </div>
       )}
@@ -250,13 +268,13 @@ export function LaunchProgress({
           </div>
         </div>
       )}
-      {launchError && <ErrorBanner error={<InlineMd text={launchError} />} />}
+      <LaunchError error={launchError} onDismiss={clearError} />
       {!!pollError && (
         <ErrorBanner error={`Lost contact with the API: ${errorMessage(pollError)}. Retrying…`} />
       )}
 
       <div className="launch-grid">
-        <LiveLog lines={log} aside={logAside} />
+        <LiveLog lines={log} aside={logAside} label={isReset ? "Reset log" : "Launch log"} />
         <aside className="stack gap-16">
           <section className="panel" aria-labelledby="asked-h">
             <div className="panel-h">
@@ -305,6 +323,9 @@ export function LaunchProgress({
           </section>
           <LintPanel inst={inst} />
           {starting && <p className="muted small-note">When every service is healthy you land in the workspace.</p>}
+          {inst.status === "resetting" && (
+            <p className="muted small-note">When every service is healthy again you're back in the workspace.</p>
+          )}
         </aside>
       </div>
     </>

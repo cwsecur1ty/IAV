@@ -1,13 +1,14 @@
 // Catalogue (docs/wireframes/catalogue.html). #/labs/:id opens the lab detail sheet over it, as in
 // docs/wireframes/lab-detail.html. Search, filters and the table view arrive in Phase 3.
-import { api, errorMessage } from "../api";
+import { errorMessage } from "../api";
 import { Icon } from "../components/Icon";
+import { LaunchError } from "../components/LaunchError";
 import { Shell } from "../components/Shell";
-import { CategoryChip, Difficulty, ErrorBanner } from "../components/ui";
+import { CategoryChip, Difficulty, ErrorBanner, Tip } from "../components/ui";
 import { defaultVariant } from "../format";
-import { usePolling, useTitle } from "../hooks";
-import { useLaunch } from "../launch";
+import { useTitle } from "../hooks";
 import { InlineMd } from "../markdown";
+import { useLabs, useLaunch } from "../queries";
 import { href } from "../router";
 import type { LabSummary } from "../types";
 import { LabSheet } from "./LabDetail";
@@ -30,15 +31,19 @@ function LabCard({
         <Difficulty level={lab.difficulty} />
         <span className="spacer" />
         {lab.launchable ? (
-          <span className="badge cached" title="Its images are on this host">
-            <Icon name="check-circle" />
-            <span>Ready</span>
-          </span>
+          <Tip content="Its images are on this host">
+            <span className="badge cached">
+              <Icon name="check-circle" />
+              <span>Ready</span>
+            </span>
+          </Tip>
         ) : (
-          <span className="badge not-ready" title="See the note below">
-            <Icon name="alert" />
-            <span>Not ready</span>
-          </span>
+          <Tip content="See the note below">
+            <span className="badge not-ready">
+              <Icon name="alert" />
+              <span>Not ready</span>
+            </span>
+          </Tip>
         )}
       </div>
       <h3>
@@ -74,18 +79,19 @@ function LabCard({
       <div className="lc-foot">
         <span className="mono faint">{lab.id}</span>
         {lab.benchmarkReady && (
-          <span className="badge" title="Has ground truth and a must-not-report list">
-            <Icon name="bench" />
-            Bench-ready
-          </span>
+          <Tip content="Has ground truth and a must-not-report list">
+            <span className="badge">
+              <Icon name="bench" />
+              Bench-ready
+            </span>
+          </Tip>
         )}
         <span className="spacer" />
         <button
           className="btn btn-sm btn-launch"
           type="button"
           disabled={!lab.launchable || pending !== null}
-          title={lab.launchable ? undefined : "Not launchable yet; see the note above"}
-          aria-label={`Launch ${lab.name}`}
+          aria-label={lab.launchable ? `Launch ${lab.name}` : `Launch ${lab.name} (not launchable yet; see the note above)`}
           onClick={() => onLaunch(lab)}
         >
           <Icon name="play" />
@@ -97,8 +103,8 @@ function LabCard({
 }
 
 export function CataloguePage({ openLab }: { openLab?: string }) {
-  const labs = usePolling((signal) => api.labs(signal), (_d, err) => (err ? 10_000 : null), []);
-  const { launch, pending, error } = useLaunch();
+  const labs = useLabs();
+  const { launch, pending, error, clearError } = useLaunch();
   const list = labs.data ?? [];
   const ready = list.filter((l) => l.launchable).length;
   const openName = openLab ? list.find((l) => l.id === openLab)?.name ?? openLab : undefined;
@@ -120,11 +126,11 @@ export function CataloguePage({ openLab }: { openLab?: string }) {
         </div>
       </div>
 
-      {error && <ErrorBanner error={<InlineMd text={error} />} />}
-      {!!labs.error && (
+      {!openLab && <LaunchError error={error} onDismiss={clearError} />}
+      {!!labs.error && !labs.data && (
         <ErrorBanner>
           Labs unavailable: {errorMessage(labs.error)}{" "}
-          <button className="btn btn-sm" type="button" onClick={labs.refresh}>
+          <button className="btn btn-sm" type="button" onClick={() => void labs.refetch()}>
             Retry
           </button>
         </ErrorBanner>

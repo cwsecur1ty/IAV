@@ -1,0 +1,19 @@
+# Spike 1B-b: can a lab network use the link-local subnet so a mock metadata service answers on
+# 169.254.169.254 (catalogue §1.2 #15)? Run twice under two project names to see whether two instances can
+# hold the same subnet at once.
+services:
+  metadata:
+    image: localhost/iav-lab-acme-shop-sqli-web:1.0.0
+    entrypoint: ["python", "-c", "import http.server as h;h.HTTPServer(('0.0.0.0',80),type('H',(h.BaseHTTPRequestHandler,),{'do_GET':lambda s:(s.send_response(200),s.end_headers(),s.wfile.write(b'ami-id: spike'))})).serve_forever()"]
+    user: "10001:10001"
+    read_only: true
+    networks: { meta: { ipv4_address: 169.254.169.254 } }
+  client:
+    image: localhost/iav-lab-acme-shop-sqli-web:1.0.0
+    entrypoint: ["sleep", "3600"]
+    user: "10001:10001"
+    read_only: true
+    networks: [meta, default]
+networks:
+  meta: { internal: true, ipam: { config: [{ subnet: 169.254.169.0/24 }] } }
+  default: { internal: true, ipam: { config: [{ subnet: "${SPIKE_SUBNET}" }] } }

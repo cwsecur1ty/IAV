@@ -1,14 +1,43 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-
-/** A CSS custom property as a React style (React applies `--*` keys with style.setProperty, so CSP-safe). */
-export function cssVar(name: `--${string}`, value: string): CSSProperties {
-  return { [name]: value } as CSSProperties;
-}
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { announce } from "../hooks";
 import { capitalise, categoryIcon, categoryLabel, DIFFICULTY_LEVEL } from "../format";
 import { useTheme } from "../theme";
 import type { InstanceStatus } from "../types";
 import { Icon, type IconName } from "./Icon";
+
+/** A CSS custom property as a React style (React applies `--*` keys with style.setProperty, so CSP-safe). */
+export function cssVar(name: `--${string}`, value: string): CSSProperties {
+  return { [name]: value } as CSSProperties;
+}
+
+/**
+ * Radix Tooltip around one element (which must accept a ref: a DOM element or a forwardRef component).
+ * Shows on hover and on keyboard focus; the App mounts the Tooltip.Provider.
+ */
+export function Tip({
+  content,
+  children,
+  side = "top",
+  align = "center",
+}: {
+  content: ReactNode;
+  children: ReactElement;
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
+}) {
+  if (content === null || content === undefined || content === "") return children;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content className="rx-tip" side={side} align={align} sideOffset={6} collisionPadding={8}>
+          {content}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
 
 export function CategoryChip({ category }: { category: string }) {
   // Always icon + label + colour, never colour alone (ux.md).
@@ -37,15 +66,38 @@ export function Difficulty({ level }: { level: string }) {
 const STATUS: Record<InstanceStatus, { cls: string; label: string }> = {
   starting: { cls: "starting", label: "Starting" },
   running: { cls: "running", label: "Running" },
+  resetting: { cls: "starting", label: "Resetting" },
   stopping: { cls: "starting", label: "Stopping" },
   stopped: { cls: "stopped", label: "Stopped" },
   failed: { cls: "failed", label: "Failed" },
 };
 
-/** Status is shape + word + colour (ux.md "Status semantics"). */
-export function StatusLabel({ status }: { status: InstanceStatus | string }) {
+/**
+ * Status is shape + word + colour (ux.md "Status semantics"). A running instance inside its warning window
+ * shows the triangle and "Expires soon".
+ */
+export function StatusLabel({ status, expiring = false }: { status: InstanceStatus | string; expiring?: boolean }) {
+  if (status === "running" && expiring) return <span className="status expiring">Expires soon</span>;
   const s = STATUS[status as InstanceStatus] ?? { cls: "stopped", label: capitalise(status) };
   return <span className={`status ${s.cls}`}>{s.label}</span>;
+}
+
+const HEALTH: Record<string, { cls: string; label: string }> = {
+  healthy: { cls: "running", label: "Healthy" },
+  starting: { cls: "starting", label: "Starting" },
+  unhealthy: { cls: "failed", label: "Unhealthy" },
+  exited: { cls: "failed", label: "Exited" },
+  none: { cls: "none", label: "No healthcheck" },
+};
+
+/** A container's health from Instance.health, with the same shape + word + colour rule. */
+export function HealthLabel({ state }: { state: string }) {
+  const h = HEALTH[state] ?? { cls: "none", label: capitalise(state || "unknown") };
+  return <span className={`status ${h.cls}`}>{h.label}</span>;
+}
+
+export function isBadHealth(state: string): boolean {
+  return state === "unhealthy" || state === "exited";
 }
 
 /** Short note for a feature that is not in this slice. Never a fake control. */
@@ -61,10 +113,12 @@ export function LaterNote({ children, icon = "info" }: { children: ReactNode; ic
 export function ContainedChip({ network }: { network: { name: string; internal: boolean } | null | undefined }) {
   if (!network?.internal) return null;
   return (
-    <span className="contained" title={`Internal network ${network.name}, no route to the internet`}>
-      <Icon name="lock" />
-      Contained, no egress
-    </span>
+    <Tip content={`Internal network ${network.name}, no route to the internet`}>
+      <span className="contained">
+        <Icon name="lock" />
+        Contained, no egress
+      </span>
+    </Tip>
   );
 }
 
@@ -116,27 +170,29 @@ export function CopyButton({
   };
   const shown = state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : label;
   const aria = what ? `${shown}: ${what}` : shown;
-  return (
+  const button = (
     <button
       className={iconOnly ? "btn btn-ghost btn-icon btn-sm" : "btn btn-sm"}
       type="button"
       onClick={onClick}
       aria-label={iconOnly || what ? aria : undefined}
-      title={iconOnly ? aria : undefined}
     >
       <Icon name={state === "copied" ? "check" : state === "failed" ? "x" : "copy"} />
       {!iconOnly && <span>{shown}</span>}
     </button>
   );
+  return iconOnly ? <Tip content={aria}>{button}</Tip> : button;
 }
 
 export function ThemeToggle() {
   const [theme, toggle] = useTheme();
   const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
   return (
-    <button className="btn btn-ghost btn-icon" type="button" onClick={toggle} aria-label={label} title={label}>
-      <Icon name={theme === "dark" ? "sun" : "moon"} />
-    </button>
+    <Tip content={label} side="bottom">
+      <button className="btn btn-ghost btn-icon" type="button" onClick={toggle} aria-label={label}>
+        <Icon name={theme === "dark" ? "sun" : "moon"} />
+      </button>
+    </Tip>
   );
 }
 
@@ -145,17 +201,21 @@ export function SafetyChip({ bind, loopback }: { bind: string | null | undefined
   if (bind === null || bind === undefined) return null;
   if (loopback) {
     return (
-      <span className="safety" title={`Control plane and all instances are bound to ${bind}`}>
-        <Icon name="lock" />
-        <span className="lbl">Loopback only</span>
-      </span>
+      <Tip content={`Control plane and all instances are bound to ${bind}`} side="bottom">
+        <span className="safety">
+          <Icon name="lock" />
+          <span className="lbl">Loopback only</span>
+        </span>
+      </Tip>
     );
   }
   return (
-    <span className="safety exposed" title={`IAV is bound to ${bind}, not loopback`}>
-      <Icon name="unlock" />
-      <span className="lbl">Exposed on {bind}</span>
-    </span>
+    <Tip content={`IAV is bound to ${bind}, not loopback`} side="bottom">
+      <span className="safety exposed">
+        <Icon name="unlock" />
+        <span className="lbl">Exposed on {bind}</span>
+      </span>
+    </Tip>
   );
 }
 

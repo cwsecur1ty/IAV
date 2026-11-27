@@ -1,0 +1,57 @@
+# gitleaks config for IAV (decided at the 1B review): run by the pre-commit hook (tools/git-hooks/pre-commit)
+# and by CI on the full history. gitleaks' default secret rules, plus two rules that keep machine details out
+# of the repo. Fix a hit by rewriting the text (%USERPROFILE%, <user>, a placeholder subnet), not by widening
+# an allowlist, unless the address is a documented default like the ones below.
+#
+# The Windows username itself isn't written here (this file is public): the hook adds a rule for the local
+# username at run time, and CI can add terms from the IAV_PRIVATE_TERMS secret.
+
+title = "IAV"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "iav-windows-user-path"
+description = "Absolute Windows user-profile path: write %USERPROFILE% or C:\\Users\\<user> instead"
+regex = '''(?i)\b[a-z]:(?:\\{1,2}|/)users(?:\\{1,2}|/)([^\\/\s"'`<>%:*?|]+)'''
+keywords = ["users"]
+
+  [[rules.allowlists]]
+  description = "Placeholders and the built-in profiles"
+  regexTarget = "match"
+  regexes = ['''(?i)users(?:\\{1,2}|/)(?:<user>|public|default|all users)$''']
+
+[[rules]]
+id = "iav-posix-user-path"
+description = "Git Bash / WSL path into a Windows user profile (/c/Users/... or /mnt/c/Users/...)"
+regex = '''(?i)(?:^|[\s"'`(=:])/(?:mnt/)?[a-z]/users/([^/\s"'`<>%]+)'''
+keywords = ["/users/"]
+
+  [[rules.allowlists]]
+  regexTarget = "match"
+  regexes = ['''(?i)/users/(?:<user>|public|default)$''']
+
+[[rules]]
+id = "iav-private-lan-address"
+description = "Private IPv4 address or subnet outside IAV's ranges (10.212.0.0/16, 10.213.0.0/16) and Docker's documented defaults: use a placeholder (<lan-subnet>) or an RFC 5737 address"
+regex = '''\b(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}(?:/\d{1,2})?\b'''
+keywords = ["10.", "172.", "192.168."]
+
+  [[rules.allowlists]]
+  description = "IAV's ranges, RFC 1918 block notation, Docker's default pools and Docker Desktop's VM network"
+  regexTarget = "match"
+  regexes = [
+    '''^10\.21[23]\.''',                                   # IAV control and instance ranges
+    '''^(?:10\.0\.0\.0/8|172\.16\.0\.0/12|192\.168\.0\.0/16)$''',   # the RFC 1918 blocks themselves
+    '''^172\.(?:1[7-9]|2\d|3[01])\.0\.0/16$''',            # Docker's default bridge and default pools
+    '''^172\.(?:1[7-9]|2\d|3[01])\.0\.\d{1,3}$''',         # addresses Docker hands out in them (spike logs)
+    '''^192\.168\.\d{1,3}\.0/20$''',                       # Docker's default 192.168 pool (/20 blocks)
+    '''^192\.168\.65\.''',                                 # Docker Desktop's VM network
+    '''^172\.29\.25[01]\.''',                              # the Phase 0 spike's own explicit networks
+    '''^10\.89\.4\.''',                                    # wireframe fixture (docs/wireframes)
+  ]
+
+  [[rules.allowlists]]
+  description = "Unit tests and lab test harnesses exercise private-address handling on purpose"
+  paths = ['''(?:^|/)api/tests/''', '''(?:^|/)spikes/phase1b/labtest/''']

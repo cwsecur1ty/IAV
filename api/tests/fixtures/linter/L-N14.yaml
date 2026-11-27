@@ -1,0 +1,17 @@
+rule: L-N14
+stage: N
+title: logging driver
+severity: error
+pass:
+- services:
+    web:
+      logging:
+        driver: json-file
+fail:
+- services:
+    web:
+      logging:
+        driver: syslog
+- services:
+    web:
+      logging: null

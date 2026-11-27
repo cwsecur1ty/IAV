@@ -1,0 +1,17 @@
+rule: L-M03
+stage: M
+title: services[] exist in compose.yaml
+severity: error
+pass:
+- {}
+fail:
+- manifest:
+    services:
+    - name: web
+      port: 8080
+      protocol: http
+      expose: proxy
+    - name: ghost
+      port: 1
+      protocol: tcp
+      expose: tcp

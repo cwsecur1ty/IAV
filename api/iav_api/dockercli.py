@@ -108,6 +108,14 @@ class Docker:
             self._digest_cache[ref] = (now, digest)
         return digest
 
+    def image_volumes(self, ref: str) -> list[str]:
+        """Paths the image declares with VOLUME. Docker would give each one a writable anonymous volume that the
+        normalised compose output doesn't show, so the override covers them with a tmpfs."""
+        r = self.run(["image", "inspect", "--format", "{{json .Config.Volumes}}", ref], timeout=15)
+        if r.code != 0:
+            raise DockerError(f"can't inspect image {ref}: {r.stderr.strip()}")
+        return sorted((json.loads(r.stdout.strip() or "null") or {}).keys())
+
     def network_subnets(self) -> list[str]:
         ids = self.run(["network", "ls", "-q"], timeout=15)
         if ids.code != 0:
@@ -138,3 +146,66 @@ class Docker:
         if r.code != 0:
             raise DockerError(f"can't list containers: {r.stderr.strip()}")
         return [json.loads(line) for line in r.stdout.splitlines() if line.strip()]
+
+    def all_containers(self) -> list[dict]:
+        """Every container on the engine (for the reconciler), with labels parsed into a dict."""
+        r = self.run(["ps", "-a", "--no-trunc", "--format", "{{json .}}"], timeout=20)
+        if r.code != 0:
+            raise DockerError(f"can't list containers: {r.stderr.strip()}")
+        out = []
+        for line in r.stdout.splitlines():
+            if not line.strip():
+                continue
+            c = json.loads(line)
+            labels: dict[str, str] = {}
+            for part in str(c.get("Labels") or "").split(","):
+                key, sep, value = part.partition("=")
+                if sep:
+                    labels[key] = value
+            c["LabelMap"] = labels
+            out.append(c)
+        return out
+
+    def watch_events(self, on_event, stop: threading.Event) -> None:
+        """Stream container events for IAV instances (needs the socket proxy's EVENTS grant) until `stop` is
+        set, reconnecting with backoff. `on_event` gets each event as a dict."""
+        backoff = 1.0
+        while not stop.is_set():
+            os.makedirs(self.s.home_dir, mode=0o700, exist_ok=True)
+            try:
+                proc = subprocess.Popen(
+                    ["docker", "events", "--format", "{{json .}}", "--filter", "type=container",
+                     "--filter", "label=iav.instance"],
+                    env=self.env(), cwd=self.s.home_dir, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    text=True)
+            except OSError:
+                stop.wait(backoff)
+                backoff = min(backoff * 2, 30)
+                continue
+            self._events_proc = proc
+            try:
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    backoff = 1.0
+                    if stop.is_set():
+                        break
+                    try:
+                        on_event(json.loads(line))
+                    except Exception:  # noqa: BLE001 — a bad event must not kill the watcher
+                        continue
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+            if not stop.is_set():
+                stop.wait(backoff)
+                backoff = min(backoff * 2, 30)
+
+    def stop_watching(self) -> None:
+        proc = getattr(self, "_events_proc", None)
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+

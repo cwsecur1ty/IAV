@@ -1,0 +1,19 @@
+rule: L-N12
+stage: N
+title: digest-pinned images, no build, no pull always
+severity: error
+pass:
+- services:
+    web:
+      pull_policy: never
+fail:
+- services:
+    web:
+      build:
+        context: .
+- services:
+    web:
+      image: localhost/x:1.0.0
+- services:
+    web:
+      pull_policy: always

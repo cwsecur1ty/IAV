@@ -1,0 +1,12 @@
+rule: L-R03
+stage: R
+title: names starting with iav- are reserved
+severity: error
+pass:
+- {}
+fail:
+- services:
+    iav-sidecar:
+      image: x
+- networks:
+    iav-edge: {}

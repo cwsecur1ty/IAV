@@ -1,0 +1,14 @@
+rule: L-N04
+stage: N
+title: devices
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      devices:
+      - /dev/kvm
+- services:
+    web:
+      gpus: all

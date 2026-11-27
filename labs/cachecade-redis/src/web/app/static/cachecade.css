@@ -1,0 +1,19 @@
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #14111f; color: #ece8f6; }
+a { color: #7fe3d0; }
+.top { display: flex; gap: 1rem; align-items: center; padding: .75rem 1.25rem; background: #231c38; }
+.brand { font-weight: 700; font-size: 1.2rem; color: #ffcf5c; text-decoration: none; letter-spacing: .04em; }
+.tag { color: #a99fc4; }
+.top nav { margin-left: auto; }
+main { max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; }
+.panel { background: #1d1730; border: 1px solid #352a55; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.narrow { max-width: 420px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #352a55; }
+label { display: block; margin: .5rem 0; }
+input { display: block; width: 100%; padding: .4rem; margin-top: .2rem; box-sizing: border-box; }
+button { margin-top: .75rem; padding: .45rem 1rem; background: #ffcf5c; border: 0; border-radius: 4px; font-weight: 600; }
+.motd { background: #3a2a10; color: #ffcf5c; padding: .5rem .75rem; border-radius: 6px; }
+.error { color: #ff8a8a; }
+.flag code { background: #0d0b14; padding: .2rem .4rem; border-radius: 4px; }
+.muted { color: #a99fc4; }
+footer { text-align: center; color: #6f6690; font-size: .85rem; padding: 2rem 1rem; }

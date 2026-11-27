@@ -1,4 +1,4 @@
-// A tiny hash router: #/setup, #/login, #/, #/labs, #/labs/:id, #/instances/:id.
+// A tiny hash router: #/setup, #/login, #/, #/labs, #/labs/:id, #/instances, #/instances/:id.
 import { useEffect, useState } from "react";
 
 export type Route =
@@ -7,6 +7,7 @@ export type Route =
   | { name: "dashboard" }
   | { name: "labs" }
   | { name: "lab"; id: string }
+  | { name: "instances" }
   | { name: "instance"; id: string }
   | { name: "notfound"; path: string };
 
@@ -28,6 +29,7 @@ export function parseHash(hash: string): Route {
     if (head === "login" && arg === undefined) return { name: "login" };
     if (head === "labs" && arg === undefined) return { name: "labs" };
     if (head === "labs" && arg) return { name: "lab", id: safeDecode(arg) };
+    if (head === "instances" && arg === undefined) return { name: "instances" };
     if (head === "instances" && arg) return { name: "instance", id: safeDecode(arg) };
   }
   return { name: "notfound", path };
@@ -37,6 +39,7 @@ export const href = {
   dashboard: () => "#/",
   labs: () => "#/labs",
   lab: (id: string) => `#/labs/${encodeURIComponent(id)}`,
+  instances: () => "#/instances",
   instance: (id: string) => `#/instances/${encodeURIComponent(id)}`,
   login: () => "#/login",
   setup: () => "#/setup",

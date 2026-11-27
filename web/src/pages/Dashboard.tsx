@@ -1,20 +1,41 @@
-// Dashboard (docs/wireframes/dashboard.html): running instances, system strip, quick launch.
-import { useEffect } from "react";
-import { api, errorMessage } from "../api";
-import { Icon } from "../components/Icon";
-import { portCount, Shell } from "../components/Shell";
-import { CategoryChip, ErrorBanner, LaterNote, StatusLabel } from "../components/ui";
-import { ago, defaultVariant, isLoopback, safeHttpUrl, stripScheme, variantLabel } from "../format";
-import { usePolling, useTitle } from "../hooks";
-import { useLaunch } from "../launch";
+// Dashboard (docs/wireframes/dashboard.html): alerts (Docker, exposure, review), capacity, running
+// instances with time left, recently finished, quick launch.
+import { errorMessage } from "../api";
+import { Icon, type IconName } from "../components/Icon";
+import { ExtendControl, TimeLeft, useWarnMinutes } from "../components/InstanceActions";
+import { LaunchError } from "../components/LaunchError";
+import { pct, portCount, Shell } from "../components/Shell";
+import { CategoryChip, cssVar, ErrorBanner, StatusLabel } from "../components/ui";
+import {
+  ago,
+  defaultVariant,
+  formatMiB,
+  formatMinutes,
+  isExpiring,
+  isLoopback,
+  safeHttpUrl,
+  stopReasonLabel,
+  stripScheme,
+  variantLabel,
+} from "../format";
+import { useNow, useTitle } from "../hooks";
 import { InlineMd } from "../markdown";
+import { TRANSITIONAL, useInstances, useLabs, useLaunch, useReconcile } from "../queries";
 import { href } from "../router";
 import { useSession } from "../session";
-import type { Instance, LabSummary, SystemInfo } from "../types";
+import type { Instance, LabSummary, ReconcileReport, SystemInfo } from "../types";
 
-const ACTIVE = new Set(["starting", "running", "stopping"]);
+const ACTIVE = new Set(["starting", "running", "resetting", "stopping"]);
 
-function SystemStrip({ system, error }: { system: SystemInfo | undefined; error: unknown }) {
+function Alerts({
+  system,
+  error,
+  reconcile,
+}: {
+  system: SystemInfo | undefined;
+  error: unknown;
+  reconcile: ReconcileReport | undefined;
+}) {
   if (!system) {
     return error ? (
       <ErrorBanner error={`System status unavailable: ${errorMessage(error)}`} />
@@ -23,9 +44,9 @@ function SystemStrip({ system, error }: { system: SystemInfo | undefined; error:
     );
   }
   const loopback = isLoopback(system.bind);
-  const ports = portCount(system.portRange);
+  const items = reconcile?.items ?? [];
   return (
-    <section className="alerts" aria-label="System status">
+    <section className="alerts" aria-label="Alerts">
       {system.docker?.reachable ? (
         <div className="alert-row ok">
           <i>
@@ -70,17 +91,143 @@ function SystemStrip({ system, error }: { system: SystemInfo | undefined; error:
           </span>
         </div>
       )}
-      <div className={`alert-row${ports && system.portsInUse >= ports ? " warn" : " ok"}`}>
-        <i>
-          <Icon name="network" />
-        </i>
-        <span>
-          <b>
-            {system.portsInUse} of {ports} lab ports
-          </b>{" "}
-          in use (<span className="mono">{system.portRange?.[0]}–{system.portRange?.[1]}</span>)
+      {!reconcile ? (
+        <div className="alert-row">
+          <i>
+            <Icon name="instances" />
+          </i>
+          <span className="muted">Checking containers against instances…</span>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="alert-row ok">
+          <i>
+            <Icon name="check-circle" />
+          </i>
+          <span>
+            <b>Nothing to review.</b> Every container is explained by IAV
+          </span>
+        </div>
+      ) : (
+        <div className="alert-row warn">
+          <i>
+            <Icon name="alert" />
+          </i>
+          <span>
+            <b>
+              {items.length} {items.length === 1 ? "item" : "items"} to review:
+            </b>{" "}
+            containers or instances that don't match. IAV deletes nothing.
+          </span>
+          <a className="btn btn-sm" href={href.instances()}>
+            Review
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Meter({
+  icon,
+  label,
+  value,
+  of,
+  bar,
+  barClass,
+  foot,
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  of?: string;
+  bar?: number;
+  barClass?: string;
+  foot: string;
+}) {
+  return (
+    <div className="meter">
+      <div className="top">
+        <Icon name={icon} />
+        <span className="label">{label}</span>
+        <span className="val">
+          {value}
+          {of && <small>{of}</small>}
         </span>
       </div>
+      {bar !== undefined ? (
+        <div className={`bar ${barClass ?? "ok"}`} role="presentation">
+          <span style={cssVar("--v", `${bar}%`)} />
+        </div>
+      ) : (
+        <div className="bar bar-none" aria-hidden="true" />
+      )}
+      <div className="foot">{foot}</div>
+    </div>
+  );
+}
+
+function subnetCount(pool: string | null | undefined): number | null {
+  const m = /\/(\d{1,2})$/.exec(pool ?? "");
+  if (!m) return null;
+  const prefix = Number(m[1]);
+  return prefix <= 24 ? 2 ** (24 - prefix) : null;
+}
+
+/** What the capacity guard checks before every launch (system.capacity). */
+function CapacityPanel({ system }: { system: SystemInfo | undefined }) {
+  const cap = system?.capacity;
+  if (!system || !cap) return null;
+  const max = cap.maxInstances;
+  const active = cap.activeInstances;
+  const instFull = max > 0 && active >= max;
+  const subnets = subnetCount(system.subnetPool);
+  const ports = portCount(system.portRange);
+  const usedPorts = Math.max(0, ports - cap.freePorts);
+  const usedSubnets = subnets !== null ? Math.max(0, subnets - cap.freeSubnets) : null;
+  const memLow = cap.memAvailableMiB <= cap.memHeadroomMiB;
+  return (
+    <section className="panel cap" aria-labelledby="cap-h">
+      <h2 id="cap-h" className="sr-only">
+        Launch capacity
+      </h2>
+      <Meter
+        icon="instances"
+        label="Instances"
+        value={String(active)}
+        of={`of ${max}`}
+        bar={pct(active, max)}
+        barClass={instFull ? "warn" : "accent"}
+        foot={instFull ? "At the limit: stop one to launch another" : `${max - active} more can start`}
+      />
+      <Meter
+        icon="memory"
+        label="Memory"
+        value={formatMiB(cap.memAvailableMiB)}
+        of="free"
+        foot={
+          memLow
+            ? `Below the ${formatMiB(cap.memHeadroomMiB)} launch headroom: launches are refused`
+            : `Engine memory; ${formatMiB(cap.memHeadroomMiB)} kept free as launch headroom`
+        }
+      />
+      <Meter
+        icon="network"
+        label="Subnets"
+        value={String(cap.freeSubnets)}
+        of={subnets !== null ? `of ${subnets} free` : "free"}
+        bar={usedSubnets !== null && subnets ? pct(usedSubnets, subnets) : undefined}
+        barClass={cap.freeSubnets < 1 ? "warn" : "ok"}
+        foot={`/24s in ${system.subnetPool}; ${cap.freeEdgeAddresses} sidecar addresses free`}
+      />
+      <Meter
+        icon="service"
+        label="Lab ports"
+        value={String(cap.freePorts)}
+        of={`of ${ports} free`}
+        bar={pct(usedPorts, ports)}
+        barClass={cap.freePorts < 1 ? "warn" : "ok"}
+        foot={`${system.bind}:${system.portRange?.[0]}–${system.portRange?.[1]}`}
+      />
     </section>
   );
 }
@@ -103,6 +250,8 @@ function AccessCell({ inst }: { inst: Instance }) {
 }
 
 function RunningTable({ instances }: { instances: Instance[] }) {
+  const warn = useWarnMinutes();
+  const now = useNow(1000, instances.some((i) => i.status === "running"));
   if (!instances.length) {
     return (
       <div className="panel-b empty">
@@ -123,36 +272,44 @@ function RunningTable({ instances }: { instances: Instance[] }) {
           <tr>
             <th>Status</th>
             <th>Lab</th>
-            <th className="hide-narrow">Variant</th>
-            <th>Access</th>
+            <th>Time left</th>
+            <th className="hide-narrow">Access</th>
             <th>
               <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
         <tbody>
-          {instances.map((i) => (
-            <tr key={i.id}>
-              <td>
-                <StatusLabel status={i.status} />
-              </td>
-              <td>
-                <a href={href.instance(i.id)}>{i.labName || i.lab}</a>
-                <div className="mono faint small-id">{i.id}</div>
-              </td>
-              <td className="hide-narrow">{variantLabel(i.variant)}</td>
-              <td className="access-col">
-                <AccessCell inst={i} />
-              </td>
-              <td>
-                <div className="td-actions">
-                  <a className="btn btn-sm" href={href.instance(i.id)}>
-                    Open
-                  </a>
-                </div>
-              </td>
-            </tr>
-          ))}
+          {instances.map((i) => {
+            const expiring = isExpiring(i, now, warn);
+            return (
+              <tr key={i.id}>
+                <td>
+                  <StatusLabel status={i.status} expiring={expiring} />
+                </td>
+                <td>
+                  <a href={href.instance(i.id)}>{i.labName || i.lab}</a>
+                  <div className="mono faint small-id">
+                    {i.id} · {variantLabel(i.variant)}
+                  </div>
+                </td>
+                <td>
+                  <TimeLeft inst={i} now={now} warnMinutes={warn} />
+                </td>
+                <td className="access-col hide-narrow">
+                  <AccessCell inst={i} />
+                </td>
+                <td>
+                  <div className="td-actions">
+                    {expiring && <ExtendControl inst={i} compact />}
+                    <a className="btn btn-sm" href={href.instance(i.id)} aria-label={`Open ${i.id}`}>
+                      Open
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -165,7 +322,9 @@ function RecentList({ instances }: { instances: Instance[] }) {
     <section className="panel" aria-labelledby="recent-h">
       <div className="panel-h">
         <h2 id="recent-h">Recently finished</h2>
-        <span className="aside">last {instances.length}</span>
+        <span className="aside">
+          <a href={href.instances()}>All instances</a>
+        </span>
       </div>
       <ul className="recent-list">
         {instances.map((i) => (
@@ -173,7 +332,10 @@ function RecentList({ instances }: { instances: Instance[] }) {
             <StatusLabel status={i.status} />
             <a href={href.instance(i.id)}>{i.labName || i.lab}</a>
             <span className="mono faint">{i.id}</span>
-            <span className="faint">{ago(i.stoppedAt ?? i.createdAt)}</span>
+            <span className="faint">
+              {i.status === "stopped" && stopReasonLabel(i.stopReason) ? `${stopReasonLabel(i.stopReason)}, ` : ""}
+              {ago(i.stoppedAt ?? i.createdAt)}
+            </span>
           </li>
         ))}
       </ul>
@@ -182,7 +344,7 @@ function RecentList({ instances }: { instances: Instance[] }) {
 }
 
 function QuickLaunch({ labs, error }: { labs: LabSummary[] | undefined; error: unknown }) {
-  const { launch, pending, error: launchError } = useLaunch();
+  const { launch, pending, error: launchError, clearError } = useLaunch();
   const ready = (labs ?? []).filter((l) => l.launchable);
   const notReady = (labs ?? []).filter((l) => !l.launchable);
   return (
@@ -193,9 +355,9 @@ function QuickLaunch({ labs, error }: { labs: LabSummary[] | undefined; error: u
           <a href={href.labs()}>Catalogue</a>
         </span>
       </div>
-      {launchError && (
+      {!!launchError && (
         <div className="panel-b">
-          <ErrorBanner error={<InlineMd text={launchError} />} />
+          <LaunchError error={launchError} onDismiss={clearError} />
         </div>
       )}
       {!labs && !error && <p className="panel-b muted">Loading labs…</p>}
@@ -276,8 +438,24 @@ function SystemPanel({ system }: { system: SystemInfo | undefined }) {
           </dd>
           <dt>Instance subnets</dt>
           <dd className="mono">{system.subnetPool}</dd>
-          <dt>Active instances</dt>
-          <dd>{system.instances?.active ?? 0}</dd>
+          {system.ttl && (
+            <>
+              <dt>Time to live</dt>
+              <dd>
+                at most {formatMinutes(system.ttl.maxMinutes)}; Extend adds {formatMinutes(system.ttl.extendMinutes)};
+                warning {formatMinutes(system.ttl.warnMinutes)} before expiry
+              </dd>
+            </>
+          )}
+          {system.reaper && (
+            <>
+              <dt>Reaper</dt>
+              <dd>
+                every {system.reaper.intervalSeconds} s
+                {system.reaper.lastRunAt ? `, last ran ${ago(system.reaper.lastRunAt)}` : ""}
+              </dd>
+            </>
+          )}
         </dl>
       </div>
     </section>
@@ -286,30 +464,22 @@ function SystemPanel({ system }: { system: SystemInfo | undefined }) {
 
 export function DashboardPage() {
   useTitle("Dashboard");
-  const { system, systemError, refreshSystem } = useSession();
-  const inst = usePolling(
-    (signal) => api.instances(signal),
-    (data) => ((data ?? []).some((i) => i.status === "starting" || i.status === "stopping") ? 2000 : 5000),
-    [],
-  );
-  const labs = usePolling((signal) => api.labs(signal), (_d, err) => (err ? 10_000 : null), []);
+  const { system, systemError } = useSession();
+  const inst = useInstances();
+  const labs = useLabs();
+  const reconcile = useReconcile();
 
   const all = inst.data ?? [];
   const active = all.filter((i) => ACTIVE.has(i.status));
   const finished = all.filter((i) => !ACTIVE.has(i.status)).slice(0, 5);
   const running = active.filter((i) => i.status === "running").length;
-  const activeKey = active.map((i) => `${i.id}:${i.status}`).join(",");
-  // Refresh the system strip (ports, active count) when the active instances or their states change.
-  const loaded = inst.data !== undefined;
-  useEffect(() => {
-    if (loaded) refreshSystem();
-  }, [loaded, activeKey, refreshSystem]);
+  const changing = active.filter((i) => TRANSITIONAL.has(i.status)).length;
 
   const summary = !inst.data
     ? "Loading instances…"
     : active.length === 0
       ? "Nothing is running."
-      : `${running} running${active.length > running ? `, ${active.length - running} changing state` : ""}.`;
+      : `${running} running${changing ? `, ${changing} changing state` : ""}.`;
 
   return (
     <Shell active="dashboard" crumbs={[{ label: "Dashboard" }]}>
@@ -326,18 +496,12 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <SystemStrip system={system} error={systemError} />
-      {!!inst.error && (
+      <Alerts system={system} error={systemError} reconcile={reconcile.data} />
+      <CapacityPanel system={system} />
+      {!!inst.error && !inst.data && (
         <ErrorBanner>
           Instances unavailable: {errorMessage(inst.error)}{" "}
-          <button
-            className="btn btn-sm"
-            type="button"
-            onClick={() => {
-              inst.refresh();
-              refreshSystem();
-            }}
-          >
+          <button className="btn btn-sm" type="button" onClick={() => void inst.refetch()}>
             Retry
           </button>
         </ErrorBanner>
@@ -348,10 +512,12 @@ export function DashboardPage() {
           <section className="panel" aria-labelledby="run-h">
             <div className="panel-h">
               <h2 id="run-h">Running now</h2>
+              <span className="aside">
+                <a href={href.instances()}>All instances</a>
+              </span>
             </div>
             {inst.data ? <RunningTable instances={active} /> : <p className="panel-b muted">Loading…</p>}
           </section>
-          <LaterNote>Time left, Extend and the orphan check arrive in slice 1B.</LaterNote>
           <RecentList instances={finished} />
         </div>
         <div className="stack gap-16">

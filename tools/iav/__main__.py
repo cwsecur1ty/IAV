@@ -1,43 +1,67 @@
 """iav — host-side commands for running IAV locally (stdlib only; Python 3.10+).
 
-    python tools/iav up                 build the control-plane images and start the stack
+Stack:
+    python tools/iav up [--no-build]     preflight, build the control-plane images and start the stack
     python tools/iav down [--stop-instances]
-    python tools/iav status
-    python tools/iav setup-code         show the one-time first-run code (never logged by the API)
-    python tools/iav labs build [ID…]   build lab images with the local Docker (nothing is pushed)
+    python tools/iav status               stack containers, plus instances when you're signed in
+    python tools/iav doctor               every preflight check, with PASS / WARN / FAIL
+    python tools/iav setup-code           show the one-time first-run code (never logged by the API)
+    python tools/iav labs build [ID…]     build lab images with the local Docker (nothing is pushed)
     python tools/iav logs [SERVICE]
 
-On Windows use the wrapper: .\\iav.ps1 <command>. Settings come from defaults below, overridden by
+Instances (through the API with a token, like the UI):
+    python tools/iav login | logout
+    python tools/iav instances [--all]
+    python tools/iav launch LAB [--variant V] [--ttl MINUTES]
+    python tools/iav stop|reset|extend ID [--minutes N]
+
+On Windows use the wrapper: .\\iav.ps1 <command>. Settings come from the defaults below, overridden by
 KEY=VALUE lines in `iav.local.env` at the repo root (git-ignored) or by the environment.
 """
 
 from __future__ import annotations
 
 import argparse
+import getpass
 import ipaddress
+import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = REPO / "deploy" / "compose.yaml"
 LABS_DIR = REPO / "labs"
+TOKEN_FILE = Path.home() / ".iav" / "token"
 
 DEFAULTS = {
     "IAV_BIND": "127.0.0.1",
     "IAV_UI_PORT": "8470",
     "IAV_LABS_HTTP_PORT": "80",
-    "IAV_PORT_FIRST": "49200",
-    "IAV_PORT_LAST": "49299",
+    # Below Windows' dynamic range (49152-65535), where Hyper-V reserves blocks at boot (decision D1-2).
+    "IAV_PORT_FIRST": "41200",
+    "IAV_PORT_LAST": "41299",
     "IAV_LAB_DOMAIN": "iav.localhost",
     "IAV_SUBNET_CONTROL": "10.212.0.0/16",
     "IAV_SUBNET_POOL": "10.213.0.0/16",
     "IAV_SUBNET_PREFIX": "24",
+    "IAV_MAX_INSTANCES": "6",
+    "IAV_MEM_HEADROOM_MIB": "512",
+    "IAV_TTL_MAX": "8h",
+    "IAV_TTL_EXTEND": "1h",
+    "IAV_DATA_VOLUME": "iav-data",
+    # Dev only (D1-5): extra allowed origins for the Vite dev server. Never set by default.
+    "IAV_DEV_ORIGINS": "",
 }
 LAB_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")
+INSTANCE_RE = re.compile(r"^[a-z2-7]{6}$")
 
 
 def fail(msg: str, code: int = 1) -> None:
@@ -72,7 +96,7 @@ def read_local_env() -> dict[str, str]:
     return values
 
 
-def settings() -> dict[str, str]:
+def settings(quiet: bool = False) -> dict[str, str]:
     s = dict(DEFAULTS)
     s.update(read_local_env())
     s.update({k: v for k, v in os.environ.items() if k in DEFAULTS})
@@ -83,6 +107,7 @@ def settings() -> dict[str, str]:
         first, last = int(s["IAV_PORT_FIRST"]), int(s["IAV_PORT_LAST"])
         ui, labs = int(s["IAV_UI_PORT"]), int(s["IAV_LABS_HTTP_PORT"])
         prefix = int(s["IAV_SUBNET_PREFIX"])
+        int(s["IAV_MAX_INSTANCES"]), int(s["IAV_MEM_HEADROOM_MIB"])
     except ValueError as exc:
         fail(f"bad setting: {exc}")
         raise AssertionError
@@ -98,7 +123,9 @@ def settings() -> dict[str, str]:
         fail("IAV_UI_PORT must not be 80 (decision D0-4)")
     if not pool.prefixlen < prefix <= 29:
         fail("IAV_SUBNET_PREFIX must be longer than the pool's prefix and at most 29")
-    if s["IAV_BIND"] != "127.0.0.1":
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,62}", s["IAV_DATA_VOLUME"]):
+        fail("IAV_DATA_VOLUME must be a plain Docker volume name")
+    if not quiet and s["IAV_BIND"] != "127.0.0.1":
         print("iav: WARNING: IAV_BIND is not 127.0.0.1 — IAV and every lab will be reachable from other hosts.",
               file=sys.stderr)
     base = int(control.network_address)
@@ -119,11 +146,11 @@ def settings() -> dict[str, str]:
 
 
 def run(argv: list[str], env: dict[str, str] | None = None, check: bool = True,
-        capture: bool = False) -> subprocess.CompletedProcess:
+        capture: bool = False, timeout: int | None = None) -> subprocess.CompletedProcess:
     full_env = dict(os.environ)
     if env:
         full_env.update(env)
-    proc = subprocess.run(argv, env=full_env, text=True, capture_output=capture)
+    proc = subprocess.run(argv, env=full_env, text=True, capture_output=capture, timeout=timeout)
     if check and proc.returncode != 0:
         if capture and proc.stderr:
             print(proc.stderr, file=sys.stderr, end="")
@@ -133,7 +160,7 @@ def run(argv: list[str], env: dict[str, str] | None = None, check: bool = True,
 
 def compose(*args: str, capture: bool = False, check: bool = True) -> subprocess.CompletedProcess:
     # No default attestations: an unchanged control-plane image keeps its digest across `iav up` runs.
-    env = {**settings(), "BUILDX_NO_DEFAULT_ATTESTATIONS": "1"}
+    env = {**settings(quiet=True), "BUILDX_NO_DEFAULT_ATTESTATIONS": "1"}
     return run([docker_exe(), "compose", "-f", str(COMPOSE_FILE), *args], env=env, capture=capture, check=check)
 
 
@@ -143,8 +170,185 @@ def instance_projects() -> list[str]:
     return sorted({p for p in out.split() if p})
 
 
+# --- preflight (D1-2 port check, 1B address-range check) -----------------------------------------------
+def powershell_json(command: str) -> list[dict]:
+    proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                           f"{command} | ConvertTo-Json -Compress"], capture_output=True, text=True, timeout=60)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return []
+    data = json.loads(proc.stdout)
+    return data if isinstance(data, list) else [data]
+
+
+def windows_excluded_ranges() -> list[tuple[int, int, bool]]:
+    """(start, end, administered) from `netsh interface ipv4 show excludedportrange protocol=tcp`."""
+    proc = subprocess.run(["netsh", "interface", "ipv4", "show", "excludedportrange", "protocol=tcp"],
+                          capture_output=True, text=True, timeout=30)
+    return parse_excluded_ranges(proc.stdout)
+
+
+def parse_excluded_ranges(text: str) -> list[tuple[int, int, bool]]:
+    out = []
+    for line in text.splitlines():
+        m = re.match(r"^\s*(\d+)\s+(\d+)\s*(\*)?\s*$", line)
+        if m:
+            out.append((int(m.group(1)), int(m.group(2)), bool(m.group(3))))
+    return out
+
+
+def iav_published_ports() -> set[int]:
+    """Host ports the running iav-edge already publishes (re-running `iav up` must not flag them)."""
+    proc = subprocess.run([docker_exe(), "port", "iav-edge"], capture_output=True, text=True, timeout=30)
+    ports = set()
+    for line in proc.stdout.splitlines():
+        m = re.search(r":(\d+)\s*$", line)
+        if m:
+            ports.add(int(m.group(1)))
+    return ports
+
+
+def listening_ports() -> dict[int, str]:
+    """port → who listens, for every TCP listener on the host."""
+    if os.name == "nt":
+        rows = powershell_json("Get-NetTCPConnection -State Listen | Select-Object LocalAddress,LocalPort,"
+                               "@{n='Process';e={(Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName}}")
+        return {int(r["LocalPort"]): f"{r.get('Process') or 'unknown process'} on {r['LocalAddress']}" for r in rows}
+    return {}
+
+
+def port_free_posix(bind: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind((bind, port))
+            return True
+        except OSError:
+            return False
+
+
+def host_routes() -> list[tuple[str, str]]:
+    """(prefix, where) for every IPv4 route on the host."""
+    if os.name == "nt":
+        rows = powershell_json("Get-NetRoute -AddressFamily IPv4 | Select-Object DestinationPrefix,InterfaceAlias,NextHop")
+        return [(r["DestinationPrefix"], f"interface {r.get('InterfaceAlias')!r} via {r.get('NextHop')}") for r in rows]
+    if shutil.which("ip"):
+        proc = subprocess.run(["ip", "-4", "route", "show", "table", "all"], capture_output=True, text=True, timeout=30)
+        out = []
+        for line in proc.stdout.splitlines():
+            parts = line.split()
+            if not parts or parts[0] in ("broadcast", "local", "unreachable", "prohibit", "blackhole"):
+                continue
+            prefix = "0.0.0.0/0" if parts[0] == "default" else parts[0]
+            dev = parts[parts.index("dev") + 1] if "dev" in parts else "?"
+            out.append((prefix, f"device {dev}"))
+        return out
+    return []
+
+
+def docker_subnets() -> set[str]:
+    proc = subprocess.run([docker_exe(), "network", "ls", "-q"], capture_output=True, text=True, timeout=30)
+    ids = proc.stdout.split()
+    if not ids:
+        return set()
+    proc = subprocess.run([docker_exe(), "network", "inspect", "--format", "{{json .IPAM.Config}}", *ids],
+                          capture_output=True, text=True, timeout=30)
+    subnets = set()
+    for line in proc.stdout.splitlines():
+        for cfg in json.loads(line or "null") or []:
+            if cfg.get("Subnet"):
+                subnets.add(cfg["Subnet"])
+    return subnets
+
+
+def route_conflicts(routes: list[tuple[str, str]], ranges: dict[str, str], ignore: set[str]) -> list[str]:
+    problems = []
+    for prefix, where in routes:
+        try:
+            net = ipaddress.IPv4Network(prefix, strict=False)
+        except ValueError:
+            continue
+        if net.prefixlen == 0 or net.is_loopback or net.is_multicast or str(net) in ignore \
+                or net == ipaddress.IPv4Network("255.255.255.255/32"):
+            continue
+        for setting, value in ranges.items():
+            if net.overlaps(ipaddress.IPv4Network(value)):
+                problems.append(f"host route {net} ({where}) overlaps {setting}={value}")
+    return problems
+
+
+def preflight(s: dict[str, str]) -> list[tuple[str, str, str]]:
+    """[(status, check, message)] with status PASS / WARN / FAIL."""
+    results: list[tuple[str, str, str]] = []
+    first, last = int(s["IAV_PORT_FIRST"]), int(s["IAV_PORT_LAST"])
+    ui, labs = int(s["IAV_UI_PORT"]), int(s["IAV_LABS_HTTP_PORT"])
+    wanted = {ui: "IAV_UI_PORT", labs: "IAV_LABS_HTTP_PORT",
+              **{p: f"IAV_PORT_FIRST..IAV_PORT_LAST ({first}-{last})" for p in range(first, last + 1)}}
+
+    # 1. Windows excluded port ranges (Hyper-V / WinNAT reservations; D1-2)
+    if os.name == "nt":
+        bad = []
+        for start, end, admin in windows_excluded_ranges():
+            hit = sorted({name for p, name in wanted.items() if start <= p <= end})
+            if hit:
+                bad.append(f"excluded range {start}-{end}{' (administered)' if admin else ''} overlaps {', '.join(hit)}")
+        if bad:
+            results.append(("FAIL", "ports", "; ".join(bad) + ". Windows won't let anything bind there "
+                            "(netsh interface ipv4 show excludedportrange protocol=tcp). Move the range in "
+                            "iav.local.env, e.g. IAV_PORT_FIRST/IAV_PORT_LAST."))
+        else:
+            results.append(("PASS", "ports", "no Windows excluded port range overlaps the UI, lab HTTP or TCP ports"))
+
+    # 2. Ports something else already listens on (ports the running iav-edge publishes are ours)
+    ours = iav_published_ports()
+    if os.name == "nt":
+        listeners = listening_ports()
+        busy = {p: who for p, who in listeners.items() if p in wanted and p not in ours}
+    else:
+        busy = {p: "another process" for p in wanted if p not in ours and not port_free_posix(s["IAV_BIND"], p)}
+    if busy:
+        detail = ", ".join(f"{p} ({wanted[p]}) is used by {who}" for p, who in sorted(busy.items())[:5])
+        more = f" and {len(busy) - 5} more" if len(busy) > 5 else ""
+        results.append(("FAIL", "listeners", f"{detail}{more}. Stop that program or move IAV's ports in iav.local.env."))
+    else:
+        results.append(("PASS", "listeners", "nothing else listens on IAV's ports"))
+
+    # 3. Host and VPN routes vs the control and instance ranges
+    routes = host_routes()
+    if not routes:
+        results.append(("WARN", "routes", "couldn't read the host's routes (Get-NetRoute / ip route); not checked"))
+    else:
+        problems = route_conflicts(routes, {"IAV_SUBNET_CONTROL": s["IAV_SUBNET_CONTROL"],
+                                            "IAV_SUBNET_POOL": s["IAV_SUBNET_POOL"]}, ignore=docker_subnets())
+        if problems:
+            results.append(("FAIL", "routes", "; ".join(problems[:5]) + ". Traffic to those addresses would "
+                            "go to IAV instead (or the reverse). Choose other ranges in iav.local.env "
+                            "(IAV_SUBNET_CONTROL, IAV_SUBNET_POOL)."))
+        else:
+            results.append(("PASS", "routes", f"no host or VPN route overlaps {s['IAV_SUBNET_CONTROL']} or "
+                                              f"{s['IAV_SUBNET_POOL']} ({len(routes)} routes checked)"))
+
+    # 4. Dev origins (D1-5)
+    if s["IAV_DEV_ORIGINS"].strip():
+        results.append(("WARN", "dev-origins", f"IAV_DEV_ORIGINS={s['IAV_DEV_ORIGINS']} — the API also accepts "
+                                               "requests from the Vite dev server. Development only."))
+    return results
+
+
+def print_results(results: list[tuple[str, str, str]]) -> None:
+    for status, name, msg in results:
+        print(f"  {status:<4}  {name:<12} {msg}")
+
+
+# --- stack commands ------------------------------------------------------------------------------------
 def cmd_up(args: argparse.Namespace) -> None:
     s = settings()
+    print("preflight:")
+    results = preflight(s)
+    print_results(results)
+    if any(status == "FAIL" for status, _, _ in results):
+        fail("preflight failed; nothing was started")
+    if s["IAV_DEV_ORIGINS"].strip():
+        print(f"\niav: WARNING: development mode — IAV_DEV_ORIGINS={s['IAV_DEV_ORIGINS']}. Never run this way "
+              "outside development.", file=sys.stderr)
     if not args.no_build:
         compose("--profile", "images", "build")
     compose("up", "-d", "--wait", "--remove-orphans")
@@ -167,7 +371,41 @@ def cmd_down(args: argparse.Namespace) -> None:
 def cmd_status(_args: argparse.Namespace) -> None:
     compose("ps")
     projects = instance_projects()
-    print(f"\nlab instances: {', '.join(projects) if projects else 'none'}")
+    print(f"\nlab instance projects in Docker: {', '.join(projects) if projects else 'none'}")
+    token = read_token()
+    if token:
+        try:
+            show_instances(api("GET", "/api/instances", token=token), active_only=True)
+        except SystemExit:
+            print("(signed-in view unavailable — run `iav login` again)")
+
+
+def cmd_doctor(_args: argparse.Namespace) -> None:
+    s = settings()
+    results = preflight(s)
+    proc = subprocess.run([docker_exe(), "version", "--format", "{{.Server.Version}}"], capture_output=True,
+                          text=True, timeout=30)
+    results.insert(0, ("PASS", "docker", f"engine {proc.stdout.strip()}") if proc.returncode == 0
+                   else ("FAIL", "docker", "can't reach the Docker engine — is Docker Desktop running?"))
+    for image in ("localhost/iav-edge:dev", "localhost/iav-api:dev", "localhost/iav-sidecar:dev"):
+        ok = subprocess.run([docker_exe(), "image", "inspect", image], capture_output=True, timeout=30).returncode == 0
+        results.append(("PASS", "image", f"{image} is built") if ok
+                       else ("WARN", "image", f"{image} isn't built yet — `iav up` builds it"))
+    for lab_dir in sorted(p for p in LABS_DIR.iterdir() if (p / "lab.yaml").exists()):
+        lab_id, version = lab_meta(lab_dir)
+        for service in lab_services(lab_dir):
+            tag = f"localhost/iav-lab-{lab_id}-{service}:{version}"
+            ok = subprocess.run([docker_exe(), "image", "inspect", tag], capture_output=True, timeout=30).returncode == 0
+            results.append(("PASS", "lab image", f"{tag} is built") if ok
+                           else ("WARN", "lab image", f"{tag} isn't built — run `iav labs build {lab_id}`"))
+    running = subprocess.run([docker_exe(), "ps", "--filter", "name=^iav-(edge|api|socket-proxy)$", "--format",
+                              "{{.Names}} {{.Status}}"], capture_output=True, text=True, timeout=30).stdout.split("\n")
+    running = [r for r in running if r.strip()]
+    results.append(("PASS", "stack", "; ".join(running)) if len(running) == 3
+                   else ("WARN", "stack", f"{len(running)}/3 control-plane containers running — `iav up` starts them"))
+    print_results(results)
+    if any(status == "FAIL" for status, _, _ in results):
+        sys.exit(1)
 
 
 def cmd_setup_code(_args: argparse.Namespace) -> None:
@@ -188,6 +426,11 @@ def lab_meta(lab_dir: Path) -> tuple[str, str]:
     return lab_id.group(1), version.group(1)
 
 
+def lab_services(lab_dir: Path) -> list[str]:
+    src = lab_dir / "src"
+    return sorted(p.name for p in src.iterdir() if (p / "Dockerfile").exists()) if src.exists() else []
+
+
 def cmd_labs_build(args: argparse.Namespace) -> None:
     wanted = args.ids or sorted(p.name for p in LABS_DIR.iterdir() if (p / "lab.yaml").exists())
     for lab_name in wanted:
@@ -197,8 +440,7 @@ def cmd_labs_build(args: argparse.Namespace) -> None:
         if not (lab_dir / "lab.yaml").exists():
             fail(f"no such lab: {lab_name}")
         lab_id, version = lab_meta(lab_dir)
-        src = lab_dir / "src"
-        services = sorted(p.name for p in src.iterdir() if (p / "Dockerfile").exists()) if src.exists() else []
+        services = lab_services(lab_dir)
         if not services:
             print(f"{lab_id}: no src/<service>/Dockerfile — nothing to build")
             continue
@@ -209,26 +451,175 @@ def cmd_labs_build(args: argparse.Namespace) -> None:
             run([docker_exe(), "build", "--pull=false", "--provenance=false", "-t", tag,
                  "--label", f"org.opencontainers.image.title=iav-lab-{lab_id}-{service}",
                  "--label", f"org.opencontainers.image.version={version}",
-                 str(src / service)])
+                 str(lab_dir / "src" / service)])
             digest = run([docker_exe(), "image", "inspect", "--format", "{{.Id}}", tag], capture=True).stdout.strip()
             print(f"  {tag}  {digest}")
     print("\nNothing was pushed. The API pins each image's digest when it launches an instance.")
 
 
 def cmd_logs(args: argparse.Namespace) -> None:
-    compose("logs", "--tail", str(args.tail), *( [args.service] if args.service else [] ))
+    compose("logs", "--tail", str(args.tail), *([args.service] if args.service else []))
+
+
+# --- API client (the CLI is a client like the UI: bearer token, no cookies) ------------------------------
+def base_url() -> str:
+    s = settings(quiet=True)
+    host = "127.0.0.1" if s["IAV_BIND"] in ("127.0.0.1", "0.0.0.0") else s["IAV_BIND"]
+    return f"http://{host}:{s['IAV_UI_PORT']}"
+
+
+def read_token() -> str | None:
+    try:
+        return TOKEN_FILE.read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
+def write_token(token: str) -> None:
+    TOKEN_FILE.parent.mkdir(mode=0o700, exist_ok=True)
+    fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(token + "\n")
+
+
+def api(method: str, path: str, body: dict | None = None, token: str | None = None) -> dict | list | None:
+    url = base_url()
+    headers = {"Accept": "application/json"}
+    data = None
+    if method != "GET":
+        headers["Content-Type"] = "application/json"
+        headers["Origin"] = url  # the API checks Origin on every state change
+        data = json.dumps(body or {}).encode()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 — our own loopback URL
+            raw = resp.read()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read()).get("detail", exc.reason)
+        except ValueError:
+            detail = exc.reason
+        if exc.code == 401 and token:
+            fail(f"{detail} Your token is missing or expired: run `iav login`.")
+        fail(f"{method} {path}: HTTP {exc.code}: {detail}")
+    except urllib.error.URLError as exc:
+        fail(f"can't reach IAV at {url} ({exc.reason}) — is it up? (`iav up`)")
+    raise AssertionError
+
+
+def need_token() -> str:
+    token = read_token()
+    if not token:
+        fail("not signed in — run `iav login` first")
+    return token
+
+
+def cmd_login(args: argparse.Namespace) -> None:
+    username = args.username or input("Username: ").strip()
+    password = sys.stdin.readline().rstrip("\r\n") if args.password_stdin else getpass.getpass("Password: ")
+    result = api("POST", "/api/login", {"username": username, "password": password})
+    write_token(result["token"])
+    print(f"Signed in as {result['user']['username']}. Token saved to {TOKEN_FILE} (expires after 8 h idle).")
+
+
+def cmd_logout(_args: argparse.Namespace) -> None:
+    token = read_token()
+    if token:
+        try:
+            api("POST", "/api/logout", {}, token=token)
+        except SystemExit:
+            pass
+        TOKEN_FILE.unlink(missing_ok=True)
+    print("Signed out.")
+
+
+def fmt_left(expires: str | None) -> str:
+    if not expires:
+        return "-"
+    secs = int(time.mktime(time.strptime(expires, "%Y-%m-%dT%H:%M:%SZ")) - time.mktime(time.gmtime()))
+    if secs <= 0:
+        return "expired"
+    return f"{secs // 3600}h{(secs % 3600) // 60:02d}m"
+
+
+def show_instances(items, active_only: bool) -> None:
+    rows = [i for i in items if not active_only or i["status"] in ("starting", "running", "resetting", "stopping")]
+    if not rows:
+        print("no instances" + (" running" if active_only else ""))
+        return
+    print(f"{'ID':<8} {'STATUS':<10} {'LAB':<20} {'VARIANT':<11} {'LEFT':<8} ACCESS")
+    for i in rows:
+        access = ", ".join(a["tcp"] + f" ({a['service']})" for a in i.get("access", [])) or "-"
+        left = fmt_left(i.get("expiresAt")) if i["status"] in ("running", "resetting") else "-"
+        print(f"{i['id']:<8} {i['status']:<10} {i['lab']:<20} {i['variant']:<11} {left:<8} {access}")
+
+
+def cmd_instances(args: argparse.Namespace) -> None:
+    show_instances(api("GET", "/api/instances", token=need_token()), active_only=not args.all)
+
+
+def wait_for(token: str, iid: str, until: tuple[str, ...], timeout: int = 300, start: dict | None = None) -> dict:
+    """Poll until the instance reaches a status in `until`, printing each step as it finishes (steps already
+    finished in `start`, e.g. the launch steps before a stop, aren't printed again)."""
+    deadline = time.monotonic() + timeout
+    shown: set[str] = {f"{s['id']}:{s['state']}" for s in (start or {}).get("steps", [])
+                       if s["state"] in ("done", "failed")}
+    while True:
+        inst = api("GET", f"/api/instances/{iid}", token=token)
+        for step in inst.get("steps", []):
+            key = f"{step['id']}:{step['state']}"
+            if step["state"] in ("done", "failed") and key not in shown:
+                shown.add(key)
+                print(f"  {step['state']:<6} {step['label']}: {step.get('detail') or ''}")
+        if inst["status"] in until or time.monotonic() > deadline:
+            return inst
+        time.sleep(1)
+
+
+def cmd_launch(args: argparse.Namespace) -> None:
+    if not LAB_ID_RE.fullmatch(args.lab):
+        fail(f"bad lab id: {args.lab}")
+    token = need_token()
+    body = {"lab": args.lab, **({"variant": args.variant} if args.variant else {}),
+            **({"ttlMinutes": args.ttl} if args.ttl else {})}
+    inst = api("POST", "/api/instances", body, token=token)
+    print(f"launching {inst['id']} ({inst['lab']}, {inst['variant']})")
+    inst = wait_for(token, inst["id"], ("running", "failed"))
+    if inst["status"] != "running":
+        fail(f"{inst['id']} {inst['status']}: {inst.get('error')}")
+    show_instances([inst], active_only=False)
+
+
+def instance_cmd(action: str):
+    def handler(args: argparse.Namespace) -> None:
+        if not INSTANCE_RE.fullmatch(args.id):
+            fail(f"bad instance id: {args.id}")
+        token = need_token()
+        body = {"minutes": args.minutes} if action == "extend" and args.minutes else {}
+        inst = api("POST", f"/api/instances/{args.id}/{action}", body, token=token)
+        if action == "stop":
+            inst = wait_for(token, args.id, ("stopped", "failed"), start=inst)
+        elif action == "reset":
+            inst = wait_for(token, args.id, ("running", "failed"), start=inst)
+        print(f"{inst['id']}: {inst['status']}" + (f", expires {inst['expiresAt']} ({fmt_left(inst['expiresAt'])} "
+                                                    "left)" if inst.get("expiresAt") and inst["status"] == "running" else ""))
+    return handler
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="iav", description="Run IAV locally.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("up", help="build images and start the stack")
+    p = sub.add_parser("up", help="preflight, build images and start the stack")
     p.add_argument("--no-build", action="store_true", help="start without rebuilding images")
     p.set_defaults(fn=cmd_up)
     p = sub.add_parser("down", help="stop the stack (keeps data)")
     p.add_argument("--stop-instances", action="store_true", help="also remove running lab instances")
     p.set_defaults(fn=cmd_down)
     sub.add_parser("status", help="show stack and instance state").set_defaults(fn=cmd_status)
+    sub.add_parser("doctor", help="run every preflight check").set_defaults(fn=cmd_doctor)
     sub.add_parser("setup-code", help="show the one-time setup code").set_defaults(fn=cmd_setup_code)
     p = sub.add_parser("labs", help="lab image commands")
     labs_sub = p.add_subparsers(dest="labs_cmd", required=True)
@@ -239,6 +630,26 @@ def main() -> None:
     p.add_argument("service", nargs="?", choices=["edge", "api", "socket-proxy"])
     p.add_argument("--tail", type=int, default=200)
     p.set_defaults(fn=cmd_logs)
+    p = sub.add_parser("login", help="sign in and save a token for the instance commands")
+    p.add_argument("--username")
+    p.add_argument("--password-stdin", action="store_true", help="read the password from stdin (for scripts)")
+    p.set_defaults(fn=cmd_login)
+    sub.add_parser("logout", help="revoke and forget the saved token").set_defaults(fn=cmd_logout)
+    p = sub.add_parser("instances", help="list instances")
+    p.add_argument("--all", action="store_true", help="include stopped and failed instances")
+    p.set_defaults(fn=cmd_instances)
+    p = sub.add_parser("launch", help="launch a lab and wait until it's ready")
+    p.add_argument("lab")
+    p.add_argument("--variant")
+    p.add_argument("--ttl", type=int, help="time to live in minutes (default: the lab's)")
+    p.set_defaults(fn=cmd_launch)
+    for action, text in (("stop", "stop an instance"), ("reset", "reset an instance (same addresses and ports)"),
+                         ("extend", "extend an instance's time to live")):
+        p = sub.add_parser(action, help=text)
+        p.add_argument("id")
+        if action == "extend":
+            p.add_argument("--minutes", type=int)
+        p.set_defaults(fn=instance_cmd(action))
     args = parser.parse_args()
     args.fn(args)
 

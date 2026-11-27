@@ -1,0 +1,30 @@
+rule: L-M06
+stage: M
+title: file injection needs a writable root
+severity: error
+pass:
+- manifest:
+    flags:
+    - id: fixture
+      points: 100
+      location: Somewhere
+      inject:
+        service: web
+        file: /run/iav/flags/fixture
+    services:
+    - name: web
+      port: 8080
+      protocol: http
+      expose: proxy
+      security:
+        readOnly: false
+        reason: flag file injection fixture
+fail:
+- manifest:
+    flags:
+    - id: fixture
+      points: 100
+      location: Somewhere
+      inject:
+        service: web
+        file: /run/iav/flags/fixture

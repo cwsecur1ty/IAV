@@ -35,11 +35,22 @@ class Routes:
         # The Host rule is the first DNS-rebinding check; the API checks Host again (security.py).
         self._write("_ui.yml", {
             "http": {
-                "routers": {"iav-ui": {
-                    "entryPoints": ["ui"],
-                    "rule": "Host(`127.0.0.1`) || Host(`localhost`)",
-                    "service": "iav-ui",
-                }},
+                "routers": {
+                    "iav-ui": {
+                        "entryPoints": ["ui"],
+                        "rule": "Host(`127.0.0.1`) || Host(`localhost`)",
+                        "service": "iav-ui",
+                    },
+                    # The event stream's URL carries a single-use ticket: never in Traefik's access log
+                    # (CLAUDE.md: never log tickets). The API's own access log strips query strings.
+                    "iav-ui-events": {
+                        "entryPoints": ["ui"],
+                        "rule": "(Host(`127.0.0.1`) || Host(`localhost`)) && Path(`/api/events`)",
+                        "priority": 1000,
+                        "service": "iav-ui",
+                        "observability": {"accessLogs": False},
+                    },
+                },
                 "services": {"iav-ui": {"loadBalancer": {"servers": [{"url": self.s.api_upstream}]}}},
             }
         })
