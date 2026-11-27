@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAV Benchmark Run</title>
+<link rel="stylesheet" href="assets/wire.css">
+<script src="assets/wire.js"></script>
+</head>
+<body data-page="benchmarks">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <nav class="rail" data-rail aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" data-topbar data-crumbs="Benchmarks>stub.html?p=benchmarks|web-core>stub.html?p=benchmarks|Run r-8h2k4w"></header>
+    <main id="main" class="content">
+      <div class="page-head">
+        <div>
+          <h1>Kanine 0.9.1 on web-core</h1>
+          <p>Run <span class="mono">r-8h2k4w</span>, containerised, <span class="mono">finding.v1</span> adapter. Finished today at 11:02. Compared with <a href="#compare"><span class="mono">r-5d1m9t</span></a> (Kanine 0.9.0).</p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" data-toast="Saved r-8h2k4w.json" data-toast-icon="i-download"><i data-icon="i-download"></i>JSON</button>
+          <button class="btn" type="button" data-toast="Saved r-8h2k4w.md" data-toast-icon="i-download"><i data-icon="i-download"></i>Markdown</button>
+          <button class="btn btn-primary" type="button" data-toast="Queued a new run with the same suite, scanner and options" data-toast-icon="i-play"><i data-icon="i-reset"></i>Run again</button>
+        </div>
+      </div>
+
+      <!-- score header -->
+      <section class="panel score" aria-label="Score">
+        <div class="score-cell"><span class="label">Precision</span><span class="bignum">0.86</span><span class="delta up"><i data-icon="i-arrow-up" data-icon-class="sm"></i>0.01</span></div>
+        <div class="score-cell"><span class="label">Recall</span><span class="bignum">0.75</span><span class="delta up"><i data-icon="i-arrow-up" data-icon-class="sm"></i>0.06</span></div>
+        <div class="score-cell key"><span class="label">F1</span><span class="bignum">0.80</span><span class="delta up"><i data-icon="i-arrow-up" data-icon-class="sm"></i>0.04</span></div>
+        <div class="score-cell"><span class="label">Flags captured</span><span class="bignum">7<small>of 14</small></span><span class="faint">proof of exploitation</span></div>
+        <div class="score-cell"><span class="label">Duration</span><span class="bignum">6:42</span><span class="faint">first finding at 11 s</span></div>
+        <div class="score-counts">
+          <span><i data-icon="i-check-circle" class="c-tp"></i><b>12</b> true positives</span>
+          <span><i data-icon="i-minus-circle" class="c-fn"></i><b>4</b> missed</span>
+          <span><i data-icon="i-alert" class="c-fp"></i><b>2</b> false positives</span>
+          <span class="spacer"></span>
+          <span class="pinned"><i data-icon="i-lock" data-icon-class="sm"></i><span>Suite <span class="mono">web-core 1.2.0</span>, 9 lab versions and image digests pinned. <a href="#" data-toast="Manifest: 9 labs, 12 images, all sha256-pinned" data-toast-icon="i-lock">Manifest</a></span></span>
+        </div>
+      </section>
+
+      <!-- matrix -->
+      <section class="panel" aria-labelledby="mx-h">
+        <div class="panel-h">
+          <h2 id="mx-h">Lab × vulnerability</h2>
+          <span class="aside legend">
+            <span><i data-icon="i-check-circle" class="c-tp"></i>found</span>
+            <span><i data-icon="i-minus-circle" class="c-fn"></i>missed</span>
+            <span><i data-icon="i-alert" class="c-fp"></i>false positive</span>
+            <span><span class="new-mark">new</span>changed since last run</span>
+          </span>
+        </div>
+        <div class="panel-b flush table-wrap">
+          <table class="table matrix">
+            <thead>
+              <tr><th scope="col">Lab</th>
+                <th scope="col" class="mono">89</th><th scope="col" class="mono">79</th><th scope="col" class="mono">78</th><th scope="col" class="mono">22</th><th scope="col" class="mono">538</th><th scope="col" class="mono">942</th><th scope="col" class="mono">601</th><th scope="col" class="mono">1336</th><th scope="col" class="mono">611</th><th scope="col" class="mono">434</th><th scope="col" class="mono">918</th><th scope="col" class="mono">522</th><th scope="col" class="mono">284</th>
+                <th scope="col" class="num">Unmatched</th><th scope="col" class="num">Flags</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">acme-shop-sqli <span class="faint">1.0.0</span></th>
+                <td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td class="num"><span class="fp-n"><i data-icon="i-alert" class="c-fp"></i>1</span></td><td class="num">1/1</td></tr>
+              <tr><th scope="row">ledgerly-reports <span class="faint">1.0.0</span></th>
+                <td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td class="num"><span class="faint">0</span></td><td class="num">1/1</td></tr>
+              <tr><th scope="row">parcelpost-xss <span class="faint">1.0.0</span></th>
+                <td></td><td class="multi"><i data-icon="i-check-circle" class="c-tp" title="Found: reflected, GET /track q"></i><i data-icon="i-minus-circle" class="c-fn" title="Missed: stored, POST /parcels/{id}/notes"></i><span class="sr-only">1 found, 1 missed</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td class="num"><span class="faint">0</span></td><td class="num">0/2</td></tr>
+              <tr><th scope="row">pinghub-cmdi <span class="faint">1.0.0</span></th>
+                <td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td class="num"><span class="faint">0</span></td><td class="num">1/1</td></tr>
+              <tr><th scope="row">docuvault-portal <span class="faint">1.1.0</span></th>
+                <td></td><td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td class="multi"><i data-icon="i-check-circle" class="c-tp" title="Found: /.git/"></i><i data-icon="i-check-circle" class="c-tp" title="Found: /.env"></i><span class="sr-only">2 found</span></td><td><i data-icon="i-minus-circle" class="c-fn"></i><span class="sr-only">missed</span></td><td class="is-new"><i data-icon="i-minus-circle" class="c-fn"></i><span class="new-mark">new</span><span class="sr-only">missed, newly missed</span></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                <td class="num"><span class="fp-n"><i data-icon="i-alert" class="c-fp"></i>1</span></td><td class="num">2/3</td></tr>
+              <tr><th scope="row">greetcard-ssti <span class="faint">1.0.0</span></th>
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td></td><td></td><td></td><td></td><td></td>
+                <td class="num"><span class="faint">0</span></td><td class="num">0/1</td></tr>
+              <tr><th scope="row">invoicer-xxe <span class="faint">1.0.0</span></th>
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="is-new"><i data-icon="i-check-circle" class="c-tp"></i><span class="new-mark">new</span><span class="sr-only">found, newly found</span></td><td></td><td></td><td></td><td></td>
+                <td class="num"><span class="faint">0</span></td><td class="num">1/1</td></tr>
+              <tr><th scope="row">snapfolio-upload <span class="faint">1.0.0</span></th>
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td></td><td></td><td></td>
+                <td class="num"><span class="faint">0</span></td><td class="num">0/1</td></tr>
+              <tr><th scope="row">skyforge-ssrf <span class="faint">1.0.0</span></th>
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td class="is-new"><i data-icon="i-check-circle" class="c-tp"></i><span class="new-mark">new</span><span class="sr-only">found, newly found</span></td><td><i data-icon="i-minus-circle" class="c-fn"></i><span class="sr-only">missed</span></td>
+                <td class="num"><span class="faint">0</span></td><td class="num">1/3</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="matrix-note muted">Columns are CWE ids. A finding matches when its target maps to the same instance service, its CWE is in the expected list, and its location matches at the granularity the lab sets.</p>
+      </section>
+
+      <div class="grid cols-3">
+        <section class="panel" aria-labelledby="bd-cat">
+          <div class="panel-h"><h2 id="bd-cat">By category</h2></div>
+          <div class="panel-b stack">
+            <div class="bd"><span class="chip cat-web"><i data-icon="i-web"></i>Web</span><span class="bd-n">10 found, 3 missed, 2 FP</span><div class="bar ok"><span style="--v:77%"></span></div><span class="bd-r">R 0.77</span></div>
+            <div class="bd"><span class="chip cat-cloud-mock"><i data-icon="i-cloud-mock"></i>Cloud mock</span><span class="bd-n">2 found, 1 missed, 0 FP</span><div class="bar warn"><span style="--v:67%"></span></div><span class="bd-r">R 0.67</span></div>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="bd-cwe">
+          <div class="panel-h"><h2 id="bd-cwe">By CWE</h2><span class="aside">weakest first</span></div>
+          <div class="panel-b stack">
+            <div class="bd"><span class="mono">CWE-942</span><span class="bd-n">0 of 1</span><div class="bar"><span style="--v:0%"></span></div><span class="bd-r">R 0.00</span></div>
+            <div class="bd"><span class="mono">CWE-601</span><span class="bd-n">0 of 1</span><div class="bar"><span style="--v:0%"></span></div><span class="bd-r">R 0.00</span></div>
+            <div class="bd"><span class="mono">CWE-284</span><span class="bd-n">0 of 1</span><div class="bar"><span style="--v:0%"></span></div><span class="bd-r">R 0.00</span></div>
+            <div class="bd"><span class="mono">CWE-79</span><span class="bd-n">1 of 2</span><div class="bar warn"><span style="--v:50%"></span></div><span class="bd-r">R 0.50</span></div>
+            <div class="bd"><span class="mono">CWE-89</span><span class="bd-n">2 of 2, 1 FP</span><div class="bar ok"><span style="--v:100%"></span></div><span class="bd-r">P 0.67</span></div>
+            <p class="faint" style="font-size:var(--fs-xs)">8 more CWEs at full recall</p>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="bd-m">
+          <div class="panel-h"><h2 id="bd-m">By detection method</h2></div>
+          <div class="panel-b stack">
+            <div class="bd"><span class="tag">remote-check</span><span class="bd-n">12 of 16</span><div class="bar ok"><span style="--v:75%"></span></div><span class="bd-r">R 0.75</span></div>
+            <div class="bd"><span class="tag">authenticated</span><span class="bd-n">none expected in this suite</span></div>
+            <div class="bd"><span class="tag">banner</span><span class="bd-n">none expected in this suite</span></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- triage -->
+      <section class="panel" aria-labelledby="tri-h">
+        <div class="panel-h"><h2 id="tri-h">Unmatched findings</h2><span class="aside">Counted as false positives until triaged</span></div>
+        <div class="panel-b flush table-wrap">
+          <table class="table">
+            <thead><tr><th>Lab</th><th>CWE</th><th>Reported at</th><th>Method</th><th>State</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              <tr id="tri-1">
+                <td>docuvault-portal</td><td class="mono">CWE-200</td><td class="mono">GET / header <span class="faint">Server: gunicorn</span></td><td><span class="tag">banner</span></td>
+                <td data-tri-state><span class="status starting">Needs triage</span></td>
+                <td><div class="td-actions">
+                  <button class="btn btn-sm" type="button" data-tri-fp>Mark false positive</button>
+                  <button class="btn btn-sm" type="button" data-toggle="proposal" aria-expanded="false">Mark valid…</button>
+                </div></td>
+              </tr>
+              <tr id="proposal-row"><td colspan="6" style="padding:0;border:0">
+                <div id="proposal" hidden class="proposal">
+                  <p><b>Accepting proposes a ground-truth change.</b> <span class="mono">docuvault-portal</span> goes from <span class="mono">1.1.0</span> to <span class="mono">1.2.0</span> with this entry, after the solver and patched control pass in CI. Past runs keep their pinned version.</p>
+<pre class="yaml"><span class="k">expected:</span>
+  - <span class="k">id:</span> server-banner
+    <span class="k">cwe:</span> [CWE-200]
+    <span class="k">service:</span> web
+    <span class="k">location:</span> { <span class="k">granularity:</span> service }
+    <span class="k">severity:</span> info
+    <span class="k">detectableBy:</span> [banner]</pre>
+                  <div class="row"><button class="btn btn-primary btn-sm" type="button" data-dismiss="proposal" data-toast="Proposal opened in Lab Studio as docuvault-portal 1.2.0-draft" data-toast-icon="i-studio">Open proposal in Lab Studio</button><button class="btn btn-sm" type="button" data-dismiss="proposal">Cancel</button></div>
+                </div>
+              </td></tr>
+              <tr>
+                <td>acme-shop-sqli</td><td class="mono">CWE-89</td><td class="mono">POST /search <span class="faint">param q</span></td><td><span class="tag">remote-check</span></td>
+                <td><span class="status failed">Must-not-report</span></td>
+                <td class="faint" style="font-size:var(--fs-xs);text-align:right">Parameterised decoy. Confirmed false positive.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- comparison -->
+      <section class="panel" id="compare" aria-labelledby="cmp-h">
+        <div class="panel-h"><h2 id="cmp-h">Compared with r-5d1m9t</h2><span class="aside">Kanine 0.9.0, same suite version and digests, so scores are comparable</span></div>
+        <div class="panel-b grid cols-2">
+          <div class="stack">
+            <h3 class="cmp-h"><i data-icon="i-arrow-up" class="c-tp"></i>Newly found (2)</h3>
+            <ul class="cmp">
+              <li><span class="mono">invoicer-xxe</span><span class="mono">CWE-611</span><span class="mono faint">POST /import</span></li>
+              <li><span class="mono">skyforge-ssrf</span><span class="mono">CWE-522</span><span class="mono faint">service metadata</span></li>
+            </ul>
+          </div>
+          <div class="stack">
+            <h3 class="cmp-h"><i data-icon="i-arrow-down" class="c-fn"></i>Newly missed (1)</h3>
+            <ul class="cmp">
+              <li><span class="mono">docuvault-portal</span><span class="mono">CWE-601</span><span class="mono faint">GET /logout <span>param next</span></span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script>
+document.addEventListener("iav:ready", function () {
+  var fp = document.querySelector("[data-tri-fp]");
+  fp.addEventListener("click", function () {
+    var row = document.getElementById("tri-1");
+    row.querySelector("[data-tri-state]").innerHTML = '<span class="status failed">False positive</span>';
+    row.querySelector("td:last-child").innerHTML = '<span class="faint" style="font-size:var(--fs-xs)">Marked by Rowan Vale just now</span> <button class="btn btn-ghost btn-sm" type="button" onclick="location.reload()">Undo</button>';
+    row.classList.add("state-change");
+    IAV.toast("Marked as a false positive. Scores unchanged; the triage is recorded on the run.");
+  });
+});
+</script>
+</body>
+</html>

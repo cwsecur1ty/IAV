@@ -1,0 +1,198 @@
+# Benchmark mode
+
+Status: **Phase 0 design.** Phase 3 builds it. Ground-truth fields are defined in
+[lab-format.md](lab-format.md) §7; this doc defines how findings are matched and scored, the scanner
+adapters, the CLI/CI interface, and how IAV could become the accuracy lab for Kanine and Sero.
+
+Inputs read for this design (read-only): `%USERPROFILE%\Tooling\docs\contracts\finding.v1.md`,
+`finding.v1.schema.json`, `docs\lab.md` (Tooling's accuracy-lab design, approved as D-LAB-4/D-LAB-2 on
+2026-11-26) and `docs\roadmap.md`.
+
+---
+
+## 1. Run lifecycle
+
+```
+New run ─► pin (suite → labs@version, image digests, variants) ─► launch instances (benchmark network)
+        ─► targets file ─► scanner (containerised | external) ─► ingest via adapter ─► normalise
+        ─► match ─► score ─► report ─► triage ─► (optional) re-score against a newer ground truth
+```
+
+- A **run** records: suite, scanner name + version, adapter, mode, IAV version, every lab's ID, version,
+  variant and image digests, start/end times, and the ground-truth snapshot it was scored against
+  (Principle 7).
+- Suites launch the `vulnerable` variant of each lab by default; `--with-controls` also launches every
+  `patched` control, which turns its `expected[]` into decoys (lab-format §5). Controls are where
+  banner-only detection gets caught out.
+
+## 2. Targets and networks
+
+| Mode | What the scanner sees | Target → service mapping |
+|---|---|---|
+| **Containerised** | IAV runs the scanner image on an internal **benchmark network** `iav-bench-<run>`. Every *exposed* lab service joins it with a static IP from `192.0.2.0/24` (RFC 5737) and the name `<lab>-<svc>.lab.example.com` (RFC 2606). Back-tier services (e.g. a database reachable only from the app) stay on their private instance networks | IP / name → (instance, service) from the run's address table |
+| **External** | Every exposed service — **HTTP included** — is published on `127.0.0.1:<port>`, because host tools on Windows can't resolve `*.localhost` (spike e). IAV writes `targets.json` / `targets.txt` and waits for an upload or an API push | `127.0.0.1:<port>` → (instance, service); `<inst>-<svc>.iav.localhost` also accepted |
+
+The address and name conventions are chosen to match **Tooling's existing scope rules** (Kanine's proposed
+CLAUDE.md allows `*.lab.example.com` and `192.0.2.0/24`), so containerised Kanine runs need no Tooling change.
+Labs must not depend on the `Host` header, because external mode reaches them as `127.0.0.1:<port>`.
+
+## 3. Normalised finding
+
+Every adapter produces this internal shape (a subset of `finding.v1` plus what matching needs):
+
+| Field | Source | Used for |
+|---|---|---|
+| `target` {host, port, url} | finding.v1 `asset` | target → service |
+| `cwe[]` | **not in finding.v1 today** (see §6.3) | key match |
+| `cves[]`, `ruleId` | finding.v1 `cves`, `ruleId` | alternative keys |
+| `location` {method, path, param} | parsed from `asset.url`; `param` **not in finding.v1 today** | location match |
+| `method`, `confidence`, `severity` | finding.v1 | breakdowns, tolerate rules, calibration |
+| `evidenceText` | `evidence[].summary` + `content` | flag detection |
+| `firstSeen` | finding.v1 `firstSeen` | time to first finding |
+| `raw` | the original record | triage view |
+
+## 4. Matching
+
+The spec's rule, made precise. For each normalised finding `f` (findings with severity `info` are excluded by
+default):
+
+1. **Target.** Resolve `f.target` to (lab, service). If it resolves to nothing, `f` is **out-of-scope**
+   (reported separately, never an FP — e.g. a scanner poking Traefik itself).
+2. **Key.** Candidates are the lab's `expected[]` entries `E` for that service where
+   `f.cwe ∩ E.cwe ≠ ∅` (the spec's rule). **Extension (proposed):** `f.cves ∩ E.cves ≠ ∅` or
+   `f.ruleId ∈ E.ruleIds[tool]` also count, because infra findings are CVE-keyed and Tooling's approved matcher
+   keys on `(host, port, ruleId or CVE)`. `--strict-cwe` restores the spec's CWE-only rule.
+3. **Location**, at the granularity `E` sets:
+   - service-level → always true;
+   - path-level → normalised `f` path (query stripped, percent-decoded, duplicate and trailing slashes
+     removed) equals `E.path`, where `{name}` in `E.path` matches exactly one segment;
+   - param-level → path matches **and** `f.param ∈ E.param`. If `f` carries no parameter at all, it's a
+     **coarse match**: counted as a TP but flagged and counted separately (`--strict-location` makes it a
+     non-match). A finding naming a *different* parameter is not a match.
+4. **Assignment.** If `f` matches several entries, it is assigned to the most specific one (param > path >
+   service). Further findings matching an already-matched `E` are **duplicates** (neither TP nor FP).
+5. **Unmatched findings** are checked in order:
+   `mustNotReport` (incl. control-variant decoys) → **FP (decoy)**, confirmed, can't be triaged as valid ·
+   `tolerate` with method listed and confidence ≤ `maxConfidence` → **tolerated** (not scored); above it →
+   **FP (decoy)** · `allow` → **allowed** (not scored) · otherwise → **FP (untriaged)**.
+6. **FN** = every `E` with no assigned finding.
+
+## 5. Scoring
+
+| Metric | Definition |
+|---|---|
+| TP / FN | Matched / unmatched `expected[]` entries (unique) |
+| FP | FP (decoy) + FP (untriaged). Reports also show precision on decoys only, so untriaged noise is visible separately |
+| Precision, recall, F1 | Usual definitions over TP/FP/FN |
+| Breakdowns | By **lab category**, by **CWE** (TP/FN by the entry's first CWE, FP by the reported CWE), by **detection method** (TP/FP by the finding's `method`; FN counted under every method in `E.detectableBy`), by lab, by severity, and a **(tool × method)** table matching Tooling's lab report |
+| Confidence calibration | Precision per reported confidence (`confirmed` should be ~1.0). This is how the lab rewards honest labels |
+| Flags captured | Every `IAV{[0-9a-f]{32}}` in `evidenceText`, checked against the HMAC-derived flags of the run's instances. Proof of confirmed exploitation, needing no contract change |
+| Time to first finding | First TP's `firstSeen` minus scanner start; plus duration and findings/minute |
+| Comparison | vs the previous run of the same suite + scanner: newly found (FN→TP), newly missed (TP→FN), new FPs, resolved FPs. Labs whose version changed are marked "ground truth changed" and excluded from the deltas unless re-scored |
+
+**Triage.** An FP (untriaged) can be marked *false positive* (stays FP; optionally proposed as a new decoy with
+`regression:`), or *valid*, which proposes an `expected[]` entry and a **MINOR** version bump of the lab
+(spec). The run keeps its original score and can be re-scored against the new version, shown as
+"re-scored against acme-shop-sqli@1.1.0".
+
+## 6. Scanner adapters
+
+### 6.1 Mapping table
+
+| Adapter | Target | CWE | CVE / rule | Location | Severity / confidence / method | Evidence |
+|---|---|---|---|---|---|---|
+| **finding.v1** (Kanine, Sero) | `asset.host/port/url` | **missing** → fallback rule→CWE map shipped in IAV per tool until the contract adds `cwe` | `cves`, `ruleId` | path from `asset.url`; **param missing** → coarse | as-is | `evidence[]` |
+| **SARIF 2.1.0** | `locations[].physicalLocation.artifactLocation.uri` or `webRequest.target` | rule `relationships` to a CWE taxonomy, or tags like `external/cwe/cwe-89` | `ruleId` | `webRequest` {method, target, parameters} | `properties.security-severity` → bands, else `level` (error/warning/note → high/medium/low); method from adapter option (default `remote-check`) | `message`, `webResponse` |
+| **Nuclei JSONL** | `host`, `port`, `matched-at` | `info.classification.cwe-id` | `info.classification.cve-id`, `nuclei:<template-id>` | from `matched-at`; fuzzing templates give the param | `info.severity`; method `banner` for tech/version-detect templates, else `remote-check` (mirrors Tooling finding.v1 §5) | `extracted-results`, `request`, `response` |
+| **ZAP JSON** (traditional-json) | `site[].@name`/`@port` | `cweid` | `zap:<pluginid>` | each `instances[]` {uri, method, param} → one finding | `riskcode` 0–3 → info…high; `confidence` 1/2/3/4 → possible/probable/confirmed/confirmed | `instances[].evidence`, `otherinfo` |
+| **CSV** (later) | user-defined column map | column | column | columns | columns | column |
+
+Each adapter ships with recorded fixtures and golden tests; adapters never execute anything from the report.
+
+### 6.2 Execution modes
+
+- **Containerised.** A scanner definition (`scanners/<name>.yaml`, linted like a lab but allowed `NET_RAW`)
+  declares: image by digest, command template (`{targets}`, `{out}`), the networks each container joins (so
+  Sero's *server* can sit on a run-private control network while only its *agent* joins the benchmark
+  network — Tooling lab.md §2), read-only data volumes populated from pinned images (Tooling's **frozen feed
+  fixtures**, so no scanner needs the internet), limits, and a run-scoped token for pushing results to the
+  API. No egress, no host mounts.
+- **External.** `iav bench run --external` launches the suite on `127.0.0.1` ports, prints the targets file
+  path and a run token, and waits (with a timeout) for `iav bench submit` or `POST /api/runs/{id}/findings`.
+
+### 6.3 Contract gaps in `finding.v1`
+
+1. **`cwe: []`** — the spec's proposal. Without it the spec's matching rule can't apply to Kanine or Sero,
+   and IAV has to maintain rule→CWE maps for them. *Recommend adding* (Cameron decides, in Tooling).
+2. **A parameter (and HTTP method) field**, e.g. `location: {method, path, parameter}` or just
+   `parameter`. Without it, every param-level ground-truth entry matches only coarsely. Kanine already has
+   the parameter (it's an `fp2`/`fp3` input), so it's cheap to emit. *Recommend adding.*
+3. **Redaction must not strip `IAV{…}`.** finding.v1 redacts secrets in evidence before export; if flags are
+   treated as secrets, the *flags captured* metric is lost. Note for Tooling, no schema change.
+
+## 7. CLI and CI
+
+```powershell
+# containerised, fail the build under thresholds (spec example)
+iav bench run --suite web-core --scanner kanine --fail-under recall=0.8 --out report.json
+
+# finer thresholds and controls
+iav bench run --suite network-services --scanner sero --with-controls `
+  --fail-under "precision=0.95,recall[method=authenticated]=0.9" --max-fp-decoy 0
+
+# external mode: launch, then submit from any tool
+iav bench run --suite web-core --external --wait
+iav bench submit --run r_8k2q --adapter sarif .\scan.sarif
+
+iav bench compare r_8k2p r_8k2q
+iav bench report r_8k2q --format md > report.md
+```
+
+Exit codes: `0` thresholds met · `1` a threshold failed · `2` infrastructure error (launch, scanner crash,
+timeout) · `3` ground truth changed against the baseline run (only when `--baseline` is given).
+
+**GitHub Actions** (Linux): the workflow starts IAV from a pinned release compose file, `iav login
+--token $IAV_TOKEN`, runs `iav bench run …` with the scanner image built in the same job, and uploads
+`report.json` + `report.md` as artifacts. Budget target, inherited from Tooling lab.md §5: a suite under
+4 GB RAM and 15 minutes on `ubuntu-latest`.
+
+**Report formats:** `iav.bench-report.v1` JSON (run metadata, pins, metrics, breakdowns, every finding with
+its classification) and Markdown (score header, tables, FP/FN lists) — the same content as the Run detail
+screen ([wireframe](wireframes/benchmark-run.html)).
+
+## 8. IAV as the accuracy lab for Kanine and Sero
+
+Tooling's `docs/lab.md` designs a bespoke accuracy lab (a compose file, `expected-findings.yaml`,
+`score.py`), and Cameron approved its host list. IAV would replace the *machinery*, not the *content*:
+
+| Tooling lab.md | In IAV |
+|---|---|
+| `lab/compose.yaml`, internal `lab-targets`, `192.0.2.0/24`, `*.lab.example.com` | Benchmark network, same subnet and naming (§2) |
+| Hosts (`deb10-legacy`, `deb10-backported` trap, `ubu1804-legacy`, `alpine312-legacy`, `rocky84-legacy`, `tls-weak`, `ssh-legacy`, Juice Shop, VAmPI) | One `infra-cve`/web lab each, in suite `tooling-accuracy` |
+| Patched controls (`deb12-patched`, …, `vampi-secure`) | Labs with `expected: []` and `mustNotReport: [{anyCve: true, methods: [authenticated]}]`, or `control: true` variants (`vampi` with `vulnerable=0`) |
+| `expect` / `must_not` / `tolerate` / `allow` | `expected` / `mustNotReport` / `tolerate` / `allow` — same semantics, and `regression:` kept |
+| Matching on `(host, port, ruleId or CVE)` | §4 step 2 extension (CVE/ruleId keys) |
+| Frozen feed fixtures mounted read-only | Scanner data volumes from pinned images (§6.2) |
+| Sero server off the target network, agent on it | Per-container networks in the scanner definition (§6.2) |
+| `score.py` → `lab-report.json/md`, (tool × method) table | `iav bench report` (§5, §7) |
+| Windows/WinRM via synthetic fixtures (D-LAB-2) | Unchanged — stays in Tooling; IAV doesn't run Windows |
+| D-LAB-1 (where the lab and its CI live) — open | **Proposal:** labs + platform in the public IAV repo; the scanner CI stays in the private Tooling workspace repo, pins an IAV release and calls `iav bench run`, so no private-repo tokens enter the public repo |
+
+What IAV would still need for Tooling's suite:
+
+- **Authenticated scanning** (Sero dpkg/rpm/apk over SSH) needs scan credentials handed to *scanners* but
+  never to trainees: proposed `services[].scanCredentials` in `iav.lab.v1.1`, generated per run.
+- **Legacy-image pinning** (snapshot.debian.org, vault mirrors) stays Tooling's job (D-LAB-3); IAV only
+  consumes the digests.
+
+**Recommendation:** yes — make IAV the accuracy lab runtime, port Tooling's approved host list into a
+`tooling-accuracy` suite in Phase 3, and add `cwe` (and a parameter field) to `finding.v1`. This is
+Cameron's decision and touches an approved Tooling decision, so nothing in Tooling changes from here.
+
+## 9. Open questions
+
+1. Lenient (proposed) vs strict default for CWE-only matching and param-level coarse matches.
+2. Should FP (untriaged) count in the headline precision (proposed: yes, with decoy-only precision shown next
+   to it)?
+3. Benchmark network subnet: reuse Tooling's `192.0.2.0/24` (proposed) or make it per-run configurable.
+4. Who maintains the interim rule→CWE maps for Kanine/Sero until `finding.v1` carries `cwe`.

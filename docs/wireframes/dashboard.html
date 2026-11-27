@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAV Dashboard</title>
+<link rel="stylesheet" href="assets/wire.css">
+<script src="assets/wire.js"></script>
+</head>
+<body data-page="dashboard">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <nav class="rail" data-rail aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" data-topbar data-crumbs="Dashboard"></header>
+    <main id="main" class="content">
+      <div class="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Three instances running. One of yours expires in under five minutes.</p>
+        </div>
+        <div class="actions">
+          <a class="btn" href="catalogue.html"><i data-icon="i-catalogue"></i>Browse catalogue</a>
+          <button class="btn btn-primary" type="button" data-palette-open><i data-icon="i-play"></i>Launch a lab<kbd style="margin-left:4px;background:transparent;color:inherit;border-color:currentColor;opacity:.7">Ctrl K</kbd></button>
+        </div>
+      </div>
+
+      <!-- alerts: Docker reachability, exposure, orphans -->
+      <section class="alerts" aria-label="Alerts">
+        <div class="alert-row ok"><i data-icon="i-check-circle"></i><span><b>Docker reachable</b> through the socket proxy</span></div>
+        <div class="alert-row ok" data-exposure-alert><i data-icon="i-lock"></i><span><b>Not exposed.</b> Control plane and labs bound to 127.0.0.1</span></div>
+        <div class="alert-row warn"><i data-icon="i-alert"></i><span><b>2 orphaned containers</b> labelled <span class="mono">iav.instance=p2x7rd</span> have no record</span><a class="btn btn-sm" href="stub.html?p=instances">Review</a></div>
+      </section>
+
+      <!-- capacity -->
+      <section class="panel cap" aria-labelledby="cap-h">
+        <h2 id="cap-h" class="sr-only">Host capacity</h2>
+        <div class="meter">
+          <div class="top"><i data-icon="i-gauge"></i><span class="label">CPU</span><span class="val">23<small>%</small></span></div>
+          <div class="bar ok"><span style="--v:23%"></span></div>
+          <div class="foot">of 8 vCPU allocated to Docker</div>
+        </div>
+        <div class="meter">
+          <div class="top"><i data-icon="i-memory"></i><span class="label">Memory</span><span class="val">3.1<small>of 7.7 GiB</small></span></div>
+          <div class="bar ok"><span style="--v:40%"></span></div>
+          <div class="foot">1 GiB kept free as launch headroom</div>
+        </div>
+        <div class="meter">
+          <div class="top"><i data-icon="i-instances"></i><span class="label">Instances</span><span class="val">3<small>of 8</small></span></div>
+          <div class="bar accent"><span style="--v:37.5%"></span></div>
+          <div class="foot">Your quota: 2 of 3 in use</div>
+        </div>
+        <div class="meter">
+          <div class="top"><i data-icon="i-disk"></i><span class="label">Image disk</span><span class="val">0.9<small>of 20 GB</small></span></div>
+          <div class="bar"><span style="--v:4.5%"></span></div>
+          <div class="foot">6 labs and the attack box cached</div>
+        </div>
+      </section>
+
+      <div class="dash-grid">
+        <div class="stack" style="gap:16px">
+          <!-- running now -->
+          <section class="panel" aria-labelledby="run-h">
+            <div class="panel-h"><h2 id="run-h">Running now</h2><span class="aside"><a href="stub.html?p=instances">All instances</a></span></div>
+            <div class="panel-b flush table-wrap">
+              <table class="table">
+                <thead><tr><th>Status</th><th>Lab</th><th>Owner</th><th>Time left</th><th>Access</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                <tbody>
+                  <tr data-ttl-row>
+                    <td><span class="status expiring" data-ttl-status>Expires soon</span></td>
+                    <td><a href="workspace.html">Acme Shop: login bypass</a><div class="mono faint" style="font-size:11px">p7w2nc</div></td>
+                    <td>You</td>
+                    <td class="mono ttl-cell is-warn" data-ttl="252">4:12</td>
+                    <td class="mono" style="font-size:12px">p7w2nc-web.iav.localhost<br>127.0.0.1:49207</td>
+                    <td><div class="td-actions"><button class="btn btn-sm" type="button" data-toast="Extended p7w2nc by 30 minutes" data-toast-icon="i-clock">Extend</button><a class="btn btn-sm" href="workspace.html">Open</a></div></td>
+                  </tr>
+                  <tr data-ttl-row>
+                    <td><span class="status running" data-ttl-status>Running</span></td>
+                    <td><a href="workspace.html">CacheCade: session cache</a><div class="mono faint" style="font-size:11px">k3f9q2</div></td>
+                    <td>You</td>
+                    <td class="mono ttl-cell" data-ttl="6130">1:42:10</td>
+                    <td class="mono" style="font-size:12px">k3f9q2-web.iav.localhost<br>127.0.0.1:49212, :49213</td>
+                    <td><div class="td-actions"><a class="btn btn-sm" href="workspace.html">Open</a></div></td>
+                  </tr>
+                  <tr data-ttl-row>
+                    <td><span class="status running" data-ttl-status>Running</span></td>
+                    <td><a href="workspace.html">Skyforge: link preview</a><div class="mono faint" style="font-size:11px">m4tz8h</div></td>
+                    <td>Imogen Hart</td>
+                    <td class="mono ttl-cell" data-ttl="3510">58:30</td>
+                    <td class="mono" style="font-size:12px">m4tz8h-web.iav.localhost<br>127.0.0.1:49230</td>
+                    <td><div class="td-actions"><a class="btn btn-sm" href="workspace.html">Open</a></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- benchmark scores -->
+          <section class="panel" aria-labelledby="bench-h">
+            <div class="panel-h"><h2 id="bench-h">Latest benchmark scores</h2><span class="aside">F1 over the last 6 runs</span></div>
+            <div class="panel-b flush table-wrap">
+              <table class="table">
+                <thead><tr><th>Scanner</th><th>Suite</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th>Trend</th><th>Finished</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><a href="benchmark-run.html">Kanine <span class="mono faint">0.9.1</span></a></td><td class="mono">web-core</td>
+                    <td class="num">0.86</td><td class="num">0.75</td><td class="num"><b>0.80</b> <span class="delta up"><i data-icon="i-arrow-up" data-icon-class="sm"></i>0.04</span></td>
+                    <td><svg class="spark" viewBox="0 0 120 32" preserveAspectRatio="none" aria-label="F1 trend rising from 0.66 to 0.80"><path class="area" d="M0 30 L0 20 L24 22 L48 16 L72 14 L96 11 L120 7 L120 30Z"/><path class="line" d="M0 20 L24 22 L48 16 L72 14 L96 11 L120 7"/><circle cx="120" cy="7" r="2.5"/></svg></td>
+                    <td class="faint">Today 11:02</td>
+                  </tr>
+                  <tr>
+                    <td><a href="benchmark-run.html">Sero <span class="mono faint">0.4.0</span></a></td><td class="mono">network-services</td>
+                    <td class="num">0.71</td><td class="num">0.64</td><td class="num"><b>0.67</b> <span class="delta down"><i data-icon="i-arrow-down" data-icon-class="sm"></i>0.02</span></td>
+                    <td><svg class="spark" viewBox="0 0 120 32" preserveAspectRatio="none" aria-label="F1 trend flat around 0.68"><path class="area" d="M0 30 L0 14 L24 12 L48 13 L72 11 L96 12 L120 14 L120 30Z"/><path class="line" d="M0 14 L24 12 L48 13 L72 11 L96 12 L120 14"/><circle cx="120" cy="14" r="2.5"/></svg></td>
+                    <td class="faint">Yesterday</td>
+                  </tr>
+                  <tr>
+                    <td><a href="benchmark-run.html">Nuclei <span class="mono faint">3.3.7</span></a></td><td class="mono">web-core</td>
+                    <td class="num">0.92</td><td class="num">0.41</td><td class="num"><b>0.57</b> <span class="delta same">no change</span></td>
+                    <td><svg class="spark" viewBox="0 0 120 32" preserveAspectRatio="none" aria-label="F1 trend flat at 0.57"><path class="area" d="M0 30 L0 18 L60 18 L120 18 L120 30Z"/><path class="line" d="M0 18 L60 18 L120 18"/><circle cx="120" cy="18" r="2.5"/></svg></td>
+                    <td class="faint">20 Nov</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div class="stack" style="gap:16px">
+          <section class="panel" aria-labelledby="recent-h">
+            <div class="panel-h"><h2 id="recent-h">Recent and favourite labs</h2></div>
+            <ul class="lab-list">
+              <li><span class="chip cat-database"><i data-icon="i-database"></i>Database</span><a href="lab-detail.html">CacheCade: session cache</a><span class="badge cached"><i data-icon="i-check-circle"></i><span>Cached</span></span><a class="btn btn-sm btn-launch" href="launch.html?lab=cachecade-redis"><i data-icon="i-play"></i>Launch</a></li>
+              <li><span class="chip cat-web"><i data-icon="i-web"></i>Web</span><a href="lab-detail.html">Acme Shop: login bypass</a><span class="badge cached"><i data-icon="i-check-circle"></i><span>Cached</span></span><a class="btn btn-sm btn-launch" href="launch.html?lab=acme-shop-sqli"><i data-icon="i-play"></i>Launch</a></li>
+              <li><span class="chip cat-api"><i data-icon="i-api"></i>API</span><a href="lab-detail.html">Quokka Rides: token service</a><span class="badge"><i data-icon="i-download"></i>4 MB</span><a class="btn btn-sm btn-launch" href="launch.html?lab=quokka-jwt"><i data-icon="i-play"></i>Launch</a></li>
+            </ul>
+            <div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="display:flex;gap:6px;align-items:center"><i data-icon="i-star"></i>Favourites</h2></div>
+            <ul class="lab-list">
+              <li><span class="chip cat-cloud-mock"><i data-icon="i-cloud-mock"></i>Cloud mock</span><a href="lab-detail.html">Skyforge: link preview</a><span class="badge cached"><i data-icon="i-check-circle"></i><span>Cached</span></span><a class="btn btn-sm btn-launch" href="launch.html?lab=skyforge-ssrf"><i data-icon="i-play"></i>Launch</a></li>
+              <li><span class="chip cat-service"><i data-icon="i-service"></i>Service</span><a href="lab-detail.html">FileFerry: legacy file server</a><span class="badge"><i data-icon="i-download"></i>40 MB</span><a class="btn btn-sm btn-launch" href="launch.html?lab=fileferry-legacy"><i data-icon="i-play"></i>Launch</a></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

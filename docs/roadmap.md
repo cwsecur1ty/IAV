@@ -1,0 +1,242 @@
+# Roadmap
+
+Each phase ends at a **gate**. The build agent (`.claude/agents/iav-dev.md`) stops there with a handover, and
+Cameron approves the gate before the next phase starts. Phases and gates come from [spec.md](spec.md);
+acceptance criteria are added here. Phase order follows decision D0-8 (benchmark mode before the catalogue and
+workspace polish).
+
+## Status
+
+| Phase | State | Gate | Evidence |
+| --- | --- | --- | --- |
+| 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
+| 1. Walking skeleton | **Planned** — slices 1A, 1B, 1C (below) | CI green, solvers pass, screenshots, a connection from another host is refused | — |
+| 2. Benchmark mode | Not started | Cameron reviews the first accuracy reports for Kanine and Sero | — |
+| 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
+| 4. Training | Not started | Demo of a session with 3 trainees | — |
+| 5. Ranges and depth | Not started | Cameron approves | — |
+| 6. Release | Not started | Cameron approves | — |
+
+## Phases and acceptance criteria
+
+### 0. Design and decisions
+
+- [x] `docs/spec.md` saved verbatim.
+- [x] Environment recorded and spike checks a–e run with real evidence (`docs/environment.md` §2–3):
+      a–e pass; b-8 disproved the "edge network without NAT" idea and d-5 showed buildx bypasses `BUILD=0`, so a
+      follow-up spike tested the fixes (v2 edge design, raw-API deny checks, measured grants), which pass.
+- [x] `docs/architecture.md` (updated with spike results), `docs/lab-format.md` + `schemas/lab.v1.json`,
+      `docs/security-model.md`, `docs/catalogue.md`, `docs/benchmark.md`.
+- [x] `docs/ux.md` + `docs/wireframes/` with screenshots in both themes (`docs/wireframes/screenshots/`, 26 PNGs).
+- [x] `schemas/lab.v1.json` validated against both worked examples: PASS, plus 16 negative controls
+      (`docs/environment.md` §4; jsonschema 4.26.0 + PyYAML 6.0.4 in a scratch venv, not in the repo).
+- [x] `CLAUDE.md`, `.claude/agents/iav-dev.md`, this roadmap.
+- [x] Cameron answers the decision list (2026-11-27; see the decision log). D0-13's UX questions are answered
+      separately; Phase 1 builds on the current wireframe direction.
+
+### 1. Walking skeleton
+
+Scope: Compose stack (edge, API with the SPA, socket proxy); login and 127.0.0.1 binding; three labs that can
+be launched, stopped, reset and given a TTL; live status and the Access tab; reaper, linter and solvers in
+GitHub Actions; spike checks a–c and v as automated isolation tests. Built in three slices, each stopping for
+Cameron's review.
+
+**Slice 1A — stack, login, one lab end to end.** `acme-shop-sqli` launched, reached and stopped from the UI.
+
+- [ ] `.\iav.ps1 up` (host CLI → `docker compose -f deploy/compose.yaml up -d --build --wait`) starts
+      `iav-edge`, `iav-api` (serving the SPA) and `iav-socket-proxy`. Only `iav-edge` publishes ports, every one
+      on `127.0.0.1`, and it is the only container on a non-internal network (D0-3). Every control network has
+      an explicit subnet from a configurable range, so the stack uses none of Docker's default pools.
+- [ ] UI on `http://127.0.0.1:<IAV_UI_PORT>` (default 8470, not 80; D0-4). Lab browser URLs
+      `http://<inst>-<svc>.iav.localhost` on `IAV_LABS_HTTP_PORT` (default 80); every exposed service also gets
+      `127.0.0.1:<port>` from `IAV_PORT_RANGE` (default 49200–49299).
+- [ ] Login (D0-4, D0-5): one-time setup code (written to the API's volume, shown by `.\iav.ps1 setup-code`,
+      never logged); scrypt password hash; **no cookies** — the session token lives in `sessionStorage` and
+      is sent as `Authorization: Bearer`; `Host` allowlist and `Origin` check on every state change; login rate
+      limit; CSP, `frame-ancestors 'none'`, COOP/CORP same-origin, `Origin-Agent-Cluster`.
+- [ ] Launch: the lab comes from the repo (baked into the API image; D0-15 rule), `lab.yaml` validates against
+      `schemas/lab.v1.json`, the override is generated with a YAML serializer, compose runs with a scrubbed
+      env, and `up` runs **the exact normalised document the launch linter passed**. Images are local
+      prebuilt images resolved to a digest at launch and recorded on the instance (no `build:`, no pulls).
+- [ ] Launch linter: the containment rules (L-N01…N11, N14, N16, N17) run on every launch from day one,
+      because CLAUDE.md forbids starting containers unlinted; 1B completes the rule set and its fixtures.
+- [ ] Instance networking: each lab network gets an explicit `/24` from `IAV_SUBNET_POOL` (default
+      `10.213.0.0/16`), checked against existing Docker networks; the sidecar gets a static `iav-edge` address.
+- [ ] Sidecar (D0-3 as amended): HAProxy listeners bound to the sidecar's own edge address only; connections
+      accepted only from Traefik's static edge address; `cap_drop: [ALL]`, read-only root, non-root,
+      `no-new-privileges`; publishes nothing.
+- [ ] Stop: `down -v --remove-orphans`, route file removed, port and subnets released.
+- [ ] UI on the current wireframe direction: First run, Sign in, Dashboard (running instances), Catalogue,
+      Lab detail with *Launch*, Launch progress, Workspace with the Access tab and *Stop*.
+- [ ] `iav labs build` (host CLI, uses the local Docker) builds lab images; nothing is pushed.
+- [ ] `acme-shop-sqli` per lab-format §10 (flags are injected from 1B; its solver is written now and run
+      from 1C).
+- [ ] Unit tests (pytest) for auth, the override generator, the launch linter and the allocators.
+- [ ] Review: screenshots of First run, Sign in, Dashboard, Launch, Workspace → Access, the lab through its
+      subdomain and its `127.0.0.1` port, and after Stop; listener and container evidence.
+
+**Slice 1B — three labs, lifecycle, full linter, flags.**
+
+- [ ] `cachecade-redis` and `skyforge-ssrf`, including the two spike items they carry: the link-local
+      metadata subnet (catalogue §1.2 #15) and file-based flag injection via `configs.content` (lab-format §5).
+- [ ] TTL (default/max, *Extend*), 5-minute warning, *Reset*; reaper every 30 s; reconciler shows orphans
+      (labels without a row and vice versa) and containers no IAV label explains — for review, never deleted.
+- [ ] Full linter: every rule in lab-format §4 (stages R, M, N), each with a passing and a failing fixture.
+- [ ] Per-instance HMAC flags (D0-10): derivation, injection, consume-and-scrub in the labs.
+- [ ] Capacity guard: max concurrent instances, free memory, and **network capacity** (free `/24`s in the
+      pool and free sidecar addresses on `iav-edge`), each refusing a launch with a clear message.
+- [ ] Address-range check: the control and instance ranges are compared with host routes and VPN routes
+      (`Get-NetRoute` on Windows, `ip route` on Linux) by `iav doctor` and before `iav up`; overlap refuses
+      to start with a message naming the route.
+- [ ] Port-range check: `iav doctor` warns when `IAV_PORT_RANGE` overlaps a Windows excluded port range
+      (`netsh int ipv4 show excludedportrange`), which Hyper-V reserves at boot inside the dynamic range.
+- [ ] Live status over SSE, opened with a short-lived single-use ticket (D0-4); `EVENTS` grant added.
+- [ ] `iav` CLI: launch, stop, reset, extend and status through the API with a token.
+
+**Slice 1C — CI.**
+
+- [ ] GitHub Actions on `ubuntu-latest`: ruff, `tsc`, pytest (unit + the schema check that replaces
+      environment.md §4's scratch script, with `jsonschema` and `PyYAML` as pinned dev dependencies).
+- [ ] CI builds the lab images and the control-plane images (no registry push until Cameron says) and asserts
+      the API image has **no buildx** plugin.
+- [ ] `iav lab test` (solver, vulnerable + patched control) for all three labs, in the `iav-solver` image on
+      the instance network — never from the host.
+- [ ] Isolation tests a–c + v (labs and sidecars: no egress by IP, DNS or Docker Desktop's HTTP proxy; no host
+      route; no Traefik listener reachable from the edge network) and the **sidecar test** (D0-3): a sidecar
+      can't connect to another sidecar's listener, can't add an address or open a raw socket, so it can't
+      pose as Traefik.
+- [ ] Socket-proxy deny tests that send **raw HTTP and assert 403** (BUILD, SESSION, GRPC, SYSTEM, PLUGINS,
+      SWARM, SECRETS…), never CLI exit codes (spike d-5, m-5).
+- [ ] A connection to the UI and to a lab's TCP port **from another host is refused** (tested from a second
+      device; result recorded with the WSL networking mode — NAT on this machine).
+- [ ] Phase 1 gate screenshots: login, Dashboard, a launch and the Access tab.
+
+### 2. Benchmark mode
+
+- [ ] Suites; adapters for finding.v1, SARIF 2.1.0, Nuclei JSONL and ZAP JSON, each with golden tests.
+- [ ] Matcher and scoring exactly as `docs/benchmark.md` §4–5, with unit tests for every classification
+      (TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated, allowed, out-of-scope, FN).
+- [ ] Containerised and external modes; Run detail screen; comparison with the previous run; triage that
+      proposes a lab version bump; JSON and Markdown export.
+- [ ] `iav bench run|submit|compare|report` with the documented exit codes; a sample GitHub Actions workflow.
+- [ ] **Body-inspecting policy proxy** in front of the socket proxy (D0-15; security-model T-2.4), with a deny
+      test per rule (privileged create, host bind, host namespace, cap outside the allowlist, published port
+      outside `iav-edge`, privileged exec). Until it passes, no lab definition may come from outside the repo.
+- [ ] First runs of Kanine and Sero; Cameron reviews the reports.
+
+### 3. Catalogue and workspace
+
+- [ ] All 15 built-in labs (D0-7), each passing its solver and its control in CI.
+- [ ] Catalogue (grid/table, search, filters), Lab detail sheet, Launch progress (incl. failure state),
+      Instance workspace (attack-box terminal over WebSocket exec, opened with a single-use ticket; logs;
+      topology).
+- [ ] Command palette (`Ctrl+K`) and documented shortcuts; image cache (pre-pull, cached badge, download size).
+- [ ] Both themes; automated axe checks report no WCAG AA violations on the main screens.
+- [ ] Screenshots in both themes, desktop and narrow; a Playwright walkthrough (launch → solve → stop) runs
+      in CI.
+
+### 4. Training
+
+- [ ] Users and roles (admin, instructor, trainee) enforced in the API; spoilers and writeups enforced per role.
+- [ ] Flag submission against HMAC-derived per-instance flags; hints with point costs; progress per user;
+      writeups unlock after a solve or on instructor release.
+- [ ] Sessions: an instructor assigns labs to a group for a time window and sees a live scoreboard.
+- [ ] Lab access gate for multi-user use (security-model T-6.1).
+- [ ] Demo of a session with 3 trainees.
+
+### 5. Ranges and depth
+
+- [ ] Multi-lab ranges with pivoting; Traffic tab (HTTP-aware sidecar logging).
+- [ ] External-pack importer; first packs per catalogue §4; Lab Studio (validation badges, schema-aware
+      editor, *Test lab*) — only once the Phase 2 policy proxy is in place and tested (D0-15 rule).
+- [ ] Hardening: gVisor option where `runsc` exists; allowlisting egress proxy if egress labs are approved
+      (T-5.5).
+
+### 6. Release
+
+- [ ] Final threat model.
+- [ ] Images on a registry with digests (and signatures) — only once Cameron says to push; tagged releases
+      and a CHANGELOG.
+- [ ] Docs, a demo GIF and the README (with the OWASP non-affiliation line if packs ship).
+
+## Phase 0 decisions (decided 2026-11-27)
+
+| ID | Question | Decision |
+|---|---|---|
+| D0-1 | Stack | FastAPI / Python 3.12 (as recommended) |
+| D0-2 | Orchestration | Compose CLI + generated override through the socket proxy, measured grants, **no buildx** in the API image (as recommended) |
+| D0-3 | Access model | v2 as recommended, **plus**: each sidecar's HAProxy listener bound to its own edge-network IP; connections only from Traefik's static edge IP; sidecars `cap_drop: ALL` + read-only root so a compromised sidecar can't pose as Traefik; an isolation test for it |
+| D0-4 | Control-plane origin and auth | **Changed:** lab ports on `127.0.0.1:492xx` share the UI's host, and cookies ignore ports, so **no cookie auth**: per-origin session token (memory or `sessionStorage`) in an `Authorization` header; short-lived single-use tickets for the terminal WebSocket and the SSE stream; UI on a configurable non-default port, not 80. A separate loopback IP for lab ports only if a spike shows it's better |
+| D0-5 | Phase 1 users | Single user with a login (as recommended) |
+| D0-6 | Phase 1 labs | `acme-shop-sqli`, `cachecade-redis`, `skyforge-ssrf` (as recommended) |
+| D0-7 | Built-in catalogue | **All 15**, including `fileferry-legacy` (the only network-service lab). Propose an infra suite for Sero (catalogue.md §2.1); Windows/WinRM targets stay outside IAV as VMs |
+| D0-8 | Phase order | Swap Phases 2 and 3 (as recommended) |
+| D0-9 | Tooling | Yes: IAV becomes the accuracy-lab runtime; propose `cwe: []` and a parameter field for `finding.v1` (as recommended) |
+| D0-10 | HMAC flags in Phase 1 | Yes (as recommended) |
+| D0-11 | Labs needing egress | Disabled until Phase 5 (as recommended) |
+| D0-12 | OWASP tags | Edition-qualified (as recommended) |
+| D0-13 | Wireframe direction | Cameron reviews the wireframes and answers ux.md's questions separately; Phase 1 builds on the current direction |
+| D0-14 | External packs | Order per catalogue.md §4; reject NodeGoat, DVWS-node, RESTaurant, vAPI (as recommended) |
+| D0-15 | Body-inspecting policy proxy | Phase 2, **plus a hard rule**: no lab definition from outside the repo (Lab Studio, pack import, uploads) until the proxy is in place and tested |
+
+## Open questions (Phase 1)
+
+| ID | Question | Rec |
+|---|---|---|
+| D1-1 | D0-15 says "Phase 2"; after the D0-8 swap, Phase 2 is benchmark mode and the terminal moved to Phase 3. | Keep it in the **new Phase 2** (earlier than the terminal; benchmark mode's containerised scanners also create containers). Placed there for now |
+| D1-2 | The lab TCP range 49200–49299 is inside Windows' dynamic port range (49152–65535), where Hyper-V/WinNAT reserve 100-port blocks at boot (today: 49869–49968, 50060–50159, … — none overlap). A reservation landing on the range would stop `iav-edge` from starting. | Move the default below 49152 (e.g. 41200–41299) before docs and screenshots multiply; keep it configurable. 1A keeps 49200–49299 until you decide; 1B adds the `iav doctor` warning either way |
+| D1-3 | Local image names until a registry exists (D0-2 follow-up: no push until Cameron says). | `localhost/iav-lab-<lab>-<svc>:<version>` for labs and `localhost/iav-<component>:dev` for the control plane: `localhost/` can never resolve to Docker Hub, so an accidental pull can't fetch a squatted image. `iav lab pin` switches to registry digests when publishing is approved |
+| D1-4 | Separate loopback IP for lab ports (D0-4's option). | **Not spiked; not recommended now.** With no cookies, the token in per-origin `sessionStorage` and COOP/CORP/`Origin-Agent-Cluster` headers, a second IP adds little, and macOS has only `127.0.0.1` without a manual `lo0` alias. Revisit if a lab ever needs cookies scoped away from the UI |
+
+## Decision log
+
+Newest first. Each entry is dated and says who decided.
+
+- 2026-11-27 (Cameron): Phase 1 is built in three slices — 1A stack + login + `acme-shop-sqli` end to end
+  from the UI; 1B the other two labs, TTLs, reaper, linter, HMAC flags; 1C GitHub Actions CI (solvers,
+  isolation and socket-proxy deny tests, the schema-check pytest). Stop for review after 1A with screenshots.
+- 2026-11-27 (Cameron): labs ship as prebuilt images pinned by digest (the API can't build). Add a host-side
+  dev command (`iav labs build`) that uses the local Docker, and a CI job that builds the lab images. **Don't
+  push to any registry until Cameron says.**
+- 2026-11-27 (Cameron): Docker's default address pools cap user networks (verified: 29 on this machine,
+  environment.md §6). Allocate an explicit subnet per instance from a configurable private range, check the
+  range against host routes and VPNs, and make the capacity guard count networks (Phase 1).
+- 2026-11-27 (Cameron): D0-15 — the body-inspecting policy proxy lands in Phase 2. Hard rule (CLAUDE.md): no
+  lab definition may come from outside the repo (Lab Studio, pack import, uploads) until the proxy is in place
+  and tested.
+- 2026-11-27 (Cameron): D0-13 — Cameron reviews the wireframes and answers ux.md's open questions separately;
+  Phase 1 builds on the current direction.
+- 2026-11-27 (Cameron): D0-7 — keep all 15 labs, including `fileferry-legacy` (the only network-service
+  lab). Propose an infra suite for Sero: an outdated-distro host with SSH credentials for authenticated
+  package checks, old OpenSSH and nginx banners, a weak TLS endpoint, and fully patched control hosts.
+  Windows/WinRM targets stay outside IAV as VMs.
+- 2026-11-27 (Cameron): D0-4 — no cookie auth: cookies ignore ports, so with lab HTTP on `127.0.0.1:492xx`
+  the browser would send an IAV session cookie to every lab, and SameSite doesn't help (same site). The
+  session token stays per-origin (memory or `sessionStorage`) and goes in an `Authorization` header;
+  short-lived single-use tickets for the terminal WebSocket and the SSE stream; the UI on a configurable
+  non-default port, not 80. A separate loopback IP for lab ports only after a spike shows it's better.
+- 2026-11-27 (Cameron): D0-3 — v2 access model accepted, plus: bind each sidecar's HAProxy listener to its
+  edge-network IP only, accept connections only from Traefik's static edge IP, and run sidecars with
+  `cap_drop: ALL` and a read-only root filesystem so a compromised sidecar can't spoof Traefik's IP; add an
+  isolation test for this. CLAUDE.md gains the invariants "only `iav-edge` publishes ports" and "the API image
+  has no buildx".
+- 2026-11-27 (Cameron): accepted as recommended — D0-1 (FastAPI/Python 3.12), D0-2 (Compose CLI + generated
+  override via the socket proxy, measured grants, no buildx), D0-5 (single user with a login), D0-6
+  (`acme-shop-sqli`, `cachecade-redis`, `skyforge-ssrf`), D0-8 (swap Phases 2 and 3), D0-9 (IAV becomes the
+  accuracy-lab runtime; propose `cwe` and a parameter field for `finding.v1`), D0-10 (HMAC flags in Phase 1),
+  D0-11 (egress labs disabled until Phase 5), D0-12 (edition-qualified OWASP tags), D0-14 (packs order; reject
+  the four "neither" packs).
+- 2026-11-27 (Cameron): Phase 1 turns the Phase 0 schema check into a pytest that CI runs (Phase 1 criteria).
+- 2026-11-27 (Cameron): edit `docs/spec.md` to quote the draft `lab.yaml`'s `name:` value
+  (`"Acme Shop: login bypass"`), which wasn't valid YAML unquoted. First approved change to the spec; the
+  spec header and CLAUDE.md now say the spec changes only through approved, logged edits.
+- 2026-11-27 (Cameron): install `jsonschema` and `PyYAML` into a throwaway venv in Claude's scratch folder
+  for the Phase 0 schema check, and record their versions; don't add them to the repo yet.
+- 2026-11-26 (Cameron): install Docker Desktop (WSL2 backend) on the workstation now; the Phase 0 docs
+  continue meanwhile and the networking spike runs once `docker info` works.
+- 2026-11-26 (Cameron): clone `cwsecur1ty/IAV` into `%USERPROFILE%\IAV`; no push, no remote changes.
+- 2026-11-26 (Cameron): flesh out IAV into a Docker-based web platform that spins up isolated, intentionally
+  vulnerable mini-environments for benchmarking and training. Examples: mini CTFs, fake web apps, databases.
+  It needs a strong UI/UX, and a Claude Code agent builds it.
+- 2026-04-05 (Cameron): created the repo, for purposefully vulnerable web apps hosted locally to test
+  self-developed security tools. MIT licence.

@@ -1,0 +1,8 @@
+# THROWAWAY SPIKE. Plays the part of a lab author's compose.yaml: one HTTP service, nothing else.
+# Everything security-relevant comes from override.yaml (what the API would generate).
+services:
+  web:
+    image: busybox:1.37
+    command: ["sh", "-c", "echo \"instance $${INST}\" > /www/index.html && exec httpd -f -p 8080 -h /www"]
+    environment:
+      INST: ${INST:?set INST}

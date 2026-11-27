@@ -1,0 +1,53 @@
+# THROWAWAY SPIKE (Phase 0 follow-up). Not product code.
+# Variant v2 of the control-plane stand-in, written after the first run showed that an edge network with
+# masquerade off still has egress on Docker Desktop (b-8, c-i5, c-i6):
+#   - the edge network is `internal: true`, so sidecars have no egress and no host route at all;
+#   - Traefik is the only container on a non-internal network (front) and publishes every host port,
+#     HTTP (80) and the per-instance TCP ports (TCP routers with HostSNI(`*`));
+#   - Traefik's entrypoints bind to its FRONT address only, so nothing on the edge network can connect to it.
+name: iavspike-core2
+
+networks:
+  front:
+    name: iavspike-front2
+    ipam:
+      config: [{ subnet: 172.29.250.0/24 }]
+  edge:
+    name: iavspike-edge2
+    internal: true
+    ipam:
+      config: [{ subnet: 172.29.251.0/24 }]
+
+services:
+  traefik:
+    image: traefik:v3
+    command:
+      - --entryPoints.web.address=172.29.250.10:80
+      - --entryPoints.tcp49213.address=172.29.250.10:49213
+      - --entryPoints.tcp49214.address=172.29.250.10:49214
+      - --providers.file.directory=/dyn
+      - --providers.file.watch=true
+      - --accessLog=true
+      - --log.level=INFO
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:49213-49214:49213-49214"
+    networks:
+      front: { ipv4_address: 172.29.250.10 }
+      edge: { ipv4_address: 172.29.251.10 }
+    volumes:
+      - ./dynamic:/dyn:ro
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+  api-stub:
+    image: busybox:1.37
+    command: ["sh", "-c", "echo 'iav api stub' > /www/index.html && exec httpd -f -p 8000 -h /www"]
+    tmpfs: [/www]
+    user: "65534:65534"
+    networks: [front]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

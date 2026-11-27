@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAV Lab Detail</title>
+<link rel="stylesheet" href="assets/wire.css">
+<script src="assets/wire.js"></script>
+<script src="assets/fixtures.js"></script>
+<script src="assets/catalogue.js"></script>
+</head>
+<body data-page="catalogue" data-open-lab="acme-shop-sqli">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <nav class="rail" data-rail aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" data-topbar data-crumbs="Catalogue>catalogue.html|Acme Shop: login bypass"></header>
+    <main id="main" class="content">
+      <div class="page-head">
+        <div>
+          <h1>Catalogue</h1>
+          <p>Fifteen built-in labs. Six are cached on this host and start in seconds; the rest need a one-time download.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" data-toast="Pulling 9 labs (564 MB). Progress shows in Settings → Image cache." data-toast-icon="i-download"><i data-icon="i-download"></i>Pull the rest (564 MB)</button>
+        </div>
+      </div>
+
+      <div class="cat-layout">
+        <aside class="filters" aria-label="Filters">
+          <div class="f-head"><h2>Filters</h2><button class="btn btn-ghost btn-sm" type="button" data-clear-filters>Clear</button></div>
+
+          <fieldset>
+            <legend>Category</legend>
+            <label><input type="checkbox" data-f-cat="web"><span class="chip cat-web"><i data-icon="i-web"></i>Web</span><span class="n">8</span></label>
+            <label><input type="checkbox" data-f-cat="api"><span class="chip cat-api"><i data-icon="i-api"></i>API</span><span class="n">3</span></label>
+            <label><input type="checkbox" data-f-cat="database"><span class="chip cat-database"><i data-icon="i-database"></i>Database</span><span class="n">2</span></label>
+            <label><input type="checkbox" data-f-cat="service"><span class="chip cat-service"><i data-icon="i-service"></i>Service</span><span class="n">1</span></label>
+            <label><input type="checkbox" data-f-cat="cloud-mock"><span class="chip cat-cloud-mock"><i data-icon="i-cloud-mock"></i>Cloud mock</span><span class="n">1</span></label>
+            <label class="is-empty" title="Arrives with external packs in Phase 5"><input type="checkbox" disabled><span class="chip cat-infra-cve"><i data-icon="i-infra-cve"></i>Infra CVE</span><span class="n">0</span></label>
+            <label class="is-empty" title="Ranges arrive in Phase 5"><input type="checkbox" disabled><span class="chip cat-multi-host"><i data-icon="i-multi-host"></i>Multi-host</span><span class="n">0</span></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Difficulty</legend>
+            <label><input type="checkbox" data-f-diff="easy"><span class="diff" data-level="1"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>Easy</span><span class="n">4</span></label>
+            <label><input type="checkbox" data-f-diff="medium"><span class="diff" data-level="2"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>Medium</span><span class="n">10</span></label>
+            <label><input type="checkbox" data-f-diff="hard"><span class="diff" data-level="3"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>Hard</span><span class="n">1</span></label>
+            <label class="is-empty"><input type="checkbox" disabled><span class="diff" data-level="4"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>Insane</span><span class="n">0</span></label>
+          </fieldset>
+
+          <div class="field">
+            <label for="f-cwe">OWASP or CWE</label>
+            <input id="f-cwe" type="text" class="mono" placeholder="CWE-89, A05:2025, API1:2023" list="cwe-list" data-f-cwe>
+            <datalist id="cwe-list"><option value="CWE-89"><option value="CWE-79"><option value="CWE-78"><option value="CWE-22"><option value="CWE-918"><option value="CWE-306"><option value="A05:2025"><option value="A07:2025"><option value="API1:2023"></datalist>
+          </div>
+
+          <div class="field">
+            <label for="f-src">Source</label>
+            <select id="f-src" data-f-source>
+              <option value="">Any source</option>
+              <option value="builtin">Built-in (15)</option>
+              <option value="vulhub" disabled>vulhub pack (Phase 5)</option>
+              <option value="juice-shop" disabled>OWASP Juice Shop (Phase 5)</option>
+            </select>
+          </div>
+
+          <fieldset>
+            <legend>Show only</legend>
+            <label class="switch"><input type="checkbox" data-f-bench> Benchmark-ready</label>
+            <label class="switch"><input type="checkbox" data-f-solver> Has solver</label>
+            <label class="switch"><input type="checkbox" data-f-cached> Cached on this host</label>
+          </fieldset>
+        </aside>
+
+        <section aria-labelledby="results-h" class="cat-main">
+          <h2 id="results-h" class="sr-only">Labs</h2>
+          <div class="cat-toolbar">
+            <div class="input-icon" style="flex:1;max-width:420px">
+              <i data-icon="i-search"></i>
+              <input type="search" placeholder="Search by name, id or CWE" aria-label="Search labs" data-search>
+            </div>
+            <kbd class="hide-narrow" title="Press / to search">/</kbd>
+            <span class="spacer"></span>
+            <span class="muted" id="cat-count" aria-live="polite" style="font-size:var(--fs-sm)"></span>
+            <div class="seg" role="group" aria-label="View">
+              <button type="button" data-view="grid" aria-pressed="true"><i data-icon="i-grid"></i>Grid</button>
+              <button type="button" data-view="table" aria-pressed="false"><i data-icon="i-list"></i>Table</button>
+            </div>
+          </div>
+          <div id="cat-results"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="sel-bar" id="sel-bar" role="region" aria-label="Selection" hidden>
+  <b data-sel-count></b>
+  <span class="muted" data-sel-mem></span>
+  <span class="spacer"></span>
+  <button class="btn" type="button" data-toast="Range launch arrives in Phase 5. Selected labs would share one network." data-toast-icon="i-layers"><i data-icon="i-layers"></i>Launch as range</button>
+  <button class="btn" type="button" data-toast="Added to suite web-core (draft, 2 labs)"><i data-icon="i-plus"></i>Add to suite</button>
+  <button class="btn btn-ghost" type="button" data-clear-sel>Clear</button>
+</div>
+</body>
+</html>

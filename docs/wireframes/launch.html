@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAV Launch Progress</title>
+<link rel="stylesheet" href="assets/wire.css">
+<script src="assets/wire.js"></script>
+</head>
+<body data-page="instances">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <nav class="rail" data-rail aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" data-topbar data-crumbs="Instances>stub.html?p=instances|k3f9q2|Launching"></header>
+    <main id="main" class="content">
+      <div class="page-head">
+        <div>
+          <h1 id="l-title">Launching CacheCade: session cache</h1>
+          <p>Instance <span class="mono">k3f9q2</span>, compose project <span class="mono">iav-k3f9q2</span>. Elapsed <b class="mono" id="elapsed">0:00</b></p>
+        </div>
+        <div class="actions">
+          <a class="btn btn-ghost btn-sm" href="launch.html?hold=1#failed" id="demo-fail">Show the failure state</a>
+          <a class="btn btn-ghost btn-sm" href="launch.html?hold=1" id="demo-ok" hidden>Show the success path</a>
+          <button class="btn" type="button" id="cancel" data-toast="Launch cancelled. Containers and network removed." data-toast-icon="i-x">Cancel launch</button>
+        </div>
+      </div>
+
+      <ol class="stepper" id="stepper" aria-label="Launch steps">
+        <li data-step="pull"><span class="dot" aria-hidden="true"></span><b>Pull</b><span class="sub" data-sub>2 lab images, cached</span><span class="sr-only" data-sr>pending</span></li>
+        <li data-step="network"><span class="dot" aria-hidden="true"></span><b>Network</b><span class="sub" data-sub>internal, no egress</span><span class="sr-only" data-sr>pending</span></li>
+        <li data-step="start"><span class="dot" aria-hidden="true"></span><b>Start</b><span class="sub" data-sub>5 containers</span><span class="sr-only" data-sr>pending</span></li>
+        <li data-step="healthy"><span class="dot" aria-hidden="true"></span><b>Healthy</b><span class="sub" data-sub>health checks</span><span class="sr-only" data-sr>pending</span></li>
+        <li data-step="ready"><span class="dot" aria-hidden="true"></span><b>Ready</b><span class="sub" data-sub>opens the workspace</span><span class="sr-only" data-sr>pending</span></li>
+      </ol>
+
+      <div class="banner danger" id="fail-banner" hidden role="alert">
+        <i data-icon="i-x-circle"></i>
+        <div><b>web did not become healthy within 60 seconds.</b> Its health check on <span class="mono">GET /healthz</span> kept returning 500. The last log lines are below. Nothing else was affected, and the other containers are still up for inspection.</div>
+        <div class="actions">
+          <button class="btn" type="button" data-toggle="compose" aria-expanded="false"><i data-icon="i-code"></i>View compose</button>
+          <button class="btn btn-primary" type="button" id="retry"><i data-icon="i-reset"></i>Retry</button>
+        </div>
+      </div>
+
+      <div class="launch-grid">
+        <section class="panel" aria-labelledby="log-h">
+          <div class="panel-h"><h2 id="log-h">Live log</h2><span class="aside" id="log-aside">following <span class="mono">docker compose up</span></span></div>
+          <div class="log launch-log" id="llog" role="log" aria-live="polite"></div>
+        </section>
+
+        <aside class="stack" style="gap:16px">
+          <section class="panel">
+            <div class="panel-h"><h2>What you asked for</h2></div>
+            <div class="panel-b">
+              <dl class="kv">
+                <dt>Lab</dt><dd>CacheCade: session cache <span class="mono faint">v1.0.0</span></dd>
+                <dt>Variant</dt><dd>Vulnerable</dd>
+                <dt>Time to live</dt><dd>2 hours</dd>
+                <dt>Access</dt><dd>Browser URL and 127.0.0.1 ports</dd>
+                <dt>Attack box</dt><dd>On</dd>
+                <dt>Egress</dt><dd><span class="contained"><i data-icon="i-lock"></i>Off</span></dd>
+                <dt>Limits</dt><dd>0.25 CPU, 128 MiB, 64 PIDs per service</dd>
+              </dl>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-b stack" style="font-size:var(--fs-sm)">
+              <p><b>Before anything started</b>, IAV merged the lab's compose file with its own override and linted the result: no privileged mode, no host mounts, all capabilities dropped, limits set.</p>
+              <p class="muted">When every service is healthy you land in the workspace automatically.</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <section class="panel" id="compose" hidden aria-labelledby="compose-h">
+        <div class="panel-h"><h2 id="compose-h">Generated override, after <span class="mono">docker compose config</span></h2><span class="aside">excerpt, service web</span></div>
+        <div class="panel-b">
+<pre class="yaml"><span class="k">services:</span>
+  <span class="k">web:</span>
+    <span class="k">image:</span> ghcr.io/cwsecur1ty/iav-lab-cachecade-web@sha256:9e04…c2b1
+    <span class="k">labels:</span> { iav.instance: k3f9q2, iav.lab: cachecade-redis, iav.lab.version: 1.0.0, iav.owner: u_7h2k }
+    <span class="k">networks:</span> [default]
+    <span class="k">cap_drop:</span> [ALL]
+    <span class="k">security_opt:</span> ["no-new-privileges:true"]
+    <span class="k">read_only:</span> true
+    <span class="k">tmpfs:</span> ["/tmp:size=16m"]
+    <span class="k">cpus:</span> 0.25
+    <span class="k">mem_limit:</span> 128m
+    <span class="k">pids_limit:</span> 64
+    <span class="k">restart:</span> "no"
+    <span class="k">environment:</span> { IAV_FLAG_ADMIN_SESSION: "<span class="c"># injected at start, not shown</span>" }
+<span class="k">networks:</span>
+  <span class="k">default:</span> { internal: true, labels: { iav.instance: k3f9q2 } }</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+document.addEventListener("iav:ready", function () {
+  var params = new URLSearchParams(location.search);
+  var hold = params.has("hold");
+  var failMode = location.hash === "#failed";
+  var steps = ["pull", "network", "start", "healthy", "ready"];
+  var t0 = Date.now(), timer, done = false;
+  var lines = [
+    [0.2, "pull", "", "web Pulled: ghcr.io/cwsecur1ty/iav-lab-cachecade-web@sha256:9e04…c2b1 (cached)"],
+    [0.4, "pull", "", "cache, metrics Pulled: ghcr.io/cwsecur1ty/iav-lab-cachecade-redis@sha256:51aa…07fe (cached)"],
+    [0.6, "lint", "", "lint passed: 5 services, 0 findings"],
+    [1.0, "network", "", "Network iav-k3f9q2_default Created (internal)"],
+    [1.5, "start", "", "Container iav-k3f9q2-cache-1 Started"],
+    [1.6, "start", "", "Container iav-k3f9q2-metrics-1 Started"],
+    [1.9, "start", "", "Container iav-k3f9q2-web-1 Started"],
+    [2.1, "start", "", "Container iav-k3f9q2-iav-sidecar-1 Started"],
+    [2.3, "start", "", "Container iav-k3f9q2-attackbox-1 Started"],
+    [2.6, "healthy", "", "cache healthy (PING answered)"],
+    [2.7, "healthy", "", "metrics healthy (PING with password)"],
+    [3.6, "healthy", "", "web waiting: GET /healthz 503 (warming up)"],
+    [5.2, "healthy", "", "web healthy: GET /healthz 200"],
+    [5.6, "ready", "", "sidecar: k3f9q2-web.iav.localhost, 127.0.0.1:49212 → web, 127.0.0.1:49213 → cache"],
+    [6.0, "ready", "", "Instance k3f9q2 ready in 6.0 s"]
+  ];
+  var failLines = [
+    [3.6, "healthy", "warn", "web waiting: GET /healthz 500"],
+    [3.8, "healthy", "err", "web | Traceback (most recent call last):"],
+    [3.9, "healthy", "err", "web |   redis.exceptions.ConnectionError: Error -3 connecting to cache:6379"],
+    [4.6, "healthy", "err", "web unhealthy after 60 s (12 checks failed)"]
+  ];
+  var plan = failMode ? lines.slice(0, 11).concat(failLines) : lines;
+  var stepAt = failMode ? { pull: 0.6, network: 1.0, start: 2.3, healthy: 4.6 } : { pull: 0.6, network: 1.0, start: 2.3, healthy: 5.2, ready: 6.0 };
+  var log = document.getElementById("llog"), shown = 0;
+  function set(step, state) {
+    var li = document.querySelector('[data-step="' + step + '"]');
+    li.className = state; li.querySelector("[data-sr]").textContent = state;
+    if (state === "active") li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+  }
+  function tick() {
+    var s = (Date.now() - t0) / 1000;
+    document.getElementById("elapsed").textContent = IAV.fmt(Math.floor(s));
+    while (shown < plan.length && plan[shown][0] <= s) {
+      var l = plan[shown++], d = document.createElement("div");
+      d.innerHTML = '<span class="t">+' + l[0].toFixed(1) + 's</span><span class="src">' + l[1] + '</span><span class="' + (l[2] ? "lvl-" + l[2] : "") + '"></span>';
+      d.lastChild.textContent = l[3]; log.appendChild(d); log.scrollTop = log.scrollHeight;
+    }
+    var activeSet = false;
+    steps.forEach(function (st) {
+      if (stepAt[st] !== undefined && s >= stepAt[st]) {
+        if (failMode && st === "healthy") set(st, "failed"); else set(st, "done");
+      } else if (!activeSet && !(failMode && s >= stepAt.healthy)) { set(st, "active"); activeSet = true; }
+      else set(st, "pending");
+    });
+    if (failMode && s >= stepAt.healthy && !done) {
+      done = true; clearInterval(timer);
+      document.getElementById("fail-banner").hidden = false;
+      document.getElementById("l-title").textContent = "Launch failed: CacheCade: session cache";
+      document.getElementById("log-aside").textContent = "last lines before the failure";
+      document.getElementById("cancel").innerHTML = IAV.icon("i-stop") + "Stop and clean up";
+    }
+    if (!failMode && s >= 6.0 && !done) {
+      done = true; clearInterval(timer);
+      document.getElementById("l-title").textContent = "Ready: CacheCade: session cache";
+      var msg = document.createElement("div"); msg.className = "banner info"; msg.setAttribute("role", "status");
+      msg.innerHTML = IAV.icon("i-check-circle") + '<div><b>All services healthy.</b> ' + (hold ? "Redirect paused for this wireframe." : "Opening the workspace in 2 seconds.") + '</div><div class="actions"><a class="btn btn-primary" href="workspace.html">Open workspace</a></div>';
+      document.getElementById("stepper").after(msg);
+      if (!hold) setTimeout(function () { location.href = "workspace.html"; }, 2000);
+    }
+  }
+  if (failMode) { document.getElementById("demo-fail").hidden = true; document.getElementById("demo-ok").hidden = false; }
+  document.getElementById("retry").addEventListener("click", function () { location.href = "launch.html" + (hold ? "?hold=1" : ""); });
+  window.addEventListener("hashchange", function () { location.reload(); });
+  timer = setInterval(tick, 100); tick();
+});
+</script>
+</body>
+</html>

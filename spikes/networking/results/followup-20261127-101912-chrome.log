@@ -1,0 +1,11 @@
+﻿# Chrome 158 check on variant v2, 2026-11-27 10:20
+Chrome -> http://a-web.iav.localhost/ : page text 'instance a'
+Chrome -> http://b-web.iav.localhost/ : page text 'instance b'
+Chrome -> http://127.0.0.1:49213/ : page text 'instance a' (Traefik TCP router)
+> docker logs --tail 8 iavspike-core2-traefik-1 (access log)
+    172.29.250.1 - - [27/Nov/2026:10:19:24 +0000] "GET / HTTP/1.1" 200 11 "-" "-" 1 "a-web@file" "http://a.sidecar:8080" 2ms
+    172.29.250.1 - - [27/Nov/2026:10:19:24 +0000] "GET / HTTP/1.1" 200 13 "-" "-" 2 "api@file" "http://api-stub:8000" 1ms
+    172.29.250.1 - - [27/Nov/2026:10:20:30 +0000] "GET / HTTP/1.1" 200 11 "-" "-" 5 "a-web@file" "http://a.sidecar:8080" 1ms
+    172.29.250.1 - - [27/Nov/2026:10:20:30 +0000] "GET /favicon.ico HTTP/1.1" 404 124 "-" "-" 6 "a-web@file" "http://a.sidecar:8080" 1ms
+    172.29.250.1 - - [27/Nov/2026:10:20:40 +0000] "GET / HTTP/1.1" 200 11 "-" "-" 7 "b-web@file" "http://b.sidecar:8080" 2ms
+    172.29.250.1 - - [27/Nov/2026:10:20:40 +0000] "GET /favicon.ico HTTP/1.1" 404 124 "-" "-" 8 "b-web@file" "http://b.sidecar:8080" 1ms

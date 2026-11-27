@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAV Instance Workspace</title>
+<link rel="stylesheet" href="assets/wire.css">
+<script src="assets/wire.js"></script>
+</head>
+<body data-page="instances">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <nav class="rail" data-rail aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" data-topbar data-crumbs="Instances>stub.html?p=instances|k3f9q2"></header>
+    <main id="main" class="ws-main">
+
+      <!-- ===== instance header ===== -->
+      <section class="ws-head" aria-labelledby="ws-title">
+        <div class="ws-id">
+          <div class="row">
+            <span class="chip cat-database"><i data-icon="i-database"></i>Database</span>
+            <span class="status running" id="ws-status">Running</span>
+            <span class="tag mono" title="Instance id">k3f9q2</span>
+            <span class="tag">Vulnerable variant</span>
+            <span class="contained" title="Internal network iav-k3f9q2_default, no route to the internet"><i data-icon="i-lock"></i>Contained, no egress</span>
+          </div>
+          <h1 id="ws-title">CacheCade: session cache</h1>
+          <p class="muted ws-sub">Started 18 minutes ago by you from <span class="mono">cachecade-redis</span> <span class="mono">v1.0.0</span></p>
+        </div>
+
+        <div class="ws-ttl" data-ttl="6130" data-ttl-total="7200" role="timer" aria-label="Time left before this instance is stopped">
+          <svg class="ttl-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18"/></svg>
+          <div><b data-ttl-text>1:42:10</b><span class="muted">left of 2 h</span></div>
+        </div>
+
+        <div class="ws-actions">
+          <div class="split pop-anchor">
+            <button class="btn" type="button" data-extend><i data-icon="i-clock"></i>Extend 30 min</button>
+            <button class="btn" type="button" aria-label="More extend options" aria-haspopup="menu" aria-expanded="false" data-menu-target="m-extend"><i data-icon="i-chev-down"></i></button>
+            <div class="menu" id="m-extend" role="menu" hidden style="top:calc(100% + 4px);right:0">
+              <button role="menuitem" type="button" data-extend-by="3600">Extend 1 hour</button>
+              <button role="menuitem" type="button" data-extend-by="7200">Extend 2 hours</button>
+              <hr><div class="hint">Maximum lifetime is 8 hours (admin setting).</div>
+            </div>
+          </div>
+          <div class="pop-anchor">
+            <button class="btn" type="button" data-toggle="c-reset" aria-expanded="false" aria-label="Reset"><i data-icon="i-reset"></i><span class="hide-narrow">Reset</span></button>
+            <div class="confirm" id="c-reset" hidden role="dialog" aria-labelledby="c-reset-h">
+              <b id="c-reset-h">Reset k3f9q2?</b>
+              <p class="muted">Containers restart from the lab image, so anything you changed inside the lab is lost. Captured flags, revealed hints and the timer are kept. Flags stay the same because they are tied to this instance.</p>
+              <div class="row"><button class="btn" type="button" data-dismiss="c-reset">Cancel</button><button class="btn btn-primary" type="button" data-dismiss="c-reset" data-toast="Resetting k3f9q2: 4 containers restarting" data-toast-icon="i-reset">Reset instance</button></div>
+            </div>
+          </div>
+          <div class="pop-anchor">
+            <button class="btn btn-danger" type="button" data-toggle="c-stop" aria-expanded="false" aria-label="Stop"><i data-icon="i-stop"></i><span class="hide-narrow">Stop</span></button>
+            <div class="confirm" id="c-stop" hidden role="dialog" aria-labelledby="c-stop-h">
+              <b id="c-stop-h">Stop and remove k3f9q2?</b>
+              <p class="muted">Its containers, network and volumes are deleted. Your captured flags and progress are kept, and you can launch the lab again at any time.</p>
+              <div class="row"><button class="btn" type="button" data-dismiss="c-stop">Keep running</button><button class="btn btn-danger-solid" type="button" data-dismiss="c-stop" data-toast="Stopping k3f9q2" data-toast-icon="i-stop">Stop instance</button></div>
+            </div>
+          </div>
+          <div class="pop-anchor">
+            <button class="btn btn-icon" type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" data-menu-target="m-more"><i data-icon="i-more"></i></button>
+            <div class="menu" id="m-more" role="menu" hidden style="top:calc(100% + 4px);right:0">
+              <button role="menuitem" type="button" data-toast="Exported logs to k3f9q2-logs.zip" data-toast-icon="i-download"><i data-icon="i-download"></i>Export logs</button>
+              <button role="menuitem" type="button" data-toast="Compose view opens in a side sheet (not wireframed)" data-toast-icon="i-code"><i data-icon="i-code"></i>View compose</button>
+              <button role="menuitem" type="button" data-copy="k3f9q2"><i data-icon="i-copy"></i>Copy instance id</button>
+              <hr>
+              <button role="menuitem" type="button" class="danger" data-toast="Delete asks first: removes the instance and its progress record" data-toast-icon="i-trash"><i data-icon="i-trash"></i>Delete instance and record…</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== body ===== -->
+      <div class="ws" id="ws">
+        <aside class="ws-panel" aria-label="Mission">
+          <div class="ws-panel-h">
+            <h2>Mission</h2>
+            <span class="faint ws-score">50 of 200 pts</span>
+            <button class="btn btn-ghost btn-icon btn-sm" type="button" data-panel-toggle aria-expanded="true" aria-controls="ws-panel-body" title="Collapse panel ([)"><i data-icon="i-sidebar"></i><span class="sr-only">Collapse mission panel</span></button>
+          </div>
+          <div class="ws-collapsed-strip" aria-hidden="true">
+            <i data-icon="i-info"></i><i data-icon="i-flag"></i><span class="mono">1/2</span><i data-icon="i-hint"></i>
+          </div>
+          <div class="ws-panel-b" id="ws-panel-body">
+            <section>
+              <h3>Briefing</h3>
+              <p>CacheCade's dashboard stores logged-in sessions in Redis. Find out what the cache gives away.</p>
+            </section>
+
+            <section>
+              <h3>Objectives</h3>
+              <ul class="checklist">
+                <li><label><input type="checkbox" checked> Read the secret the developers left in the cache</label></li>
+                <li><label><input type="checkbox"> Become the dashboard administrator</label></li>
+              </ul>
+            </section>
+
+            <section aria-labelledby="flags-h">
+              <div class="row"><h3 id="flags-h">Flags</h3><span class="spacer"></span><span class="faint" style="font-size:var(--fs-xs)">1 of 2 captured</span></div>
+              <ul class="flags">
+                <li class="is-captured">
+                  <i data-icon="i-check-circle"></i>
+                  <div><b>Cache secret</b><span class="mono faint">IAV{7c2e…91d0}</span></div>
+                  <span class="pts">50 pts<small>Captured 12:41</small></span>
+                </li>
+                <li>
+                  <i data-icon="i-minus-circle"></i>
+                  <div><b>Admin session</b><span class="faint">Shown on /admin of the dashboard</span></div>
+                  <span class="pts">150 pts<small>Not yet</small></span>
+                </li>
+              </ul>
+              <form class="flag-form" id="flag-form" autocomplete="off">
+                <label for="flag-in" class="sr-only">Submit a flag</label>
+                <input id="flag-in" type="text" class="mono" placeholder="IAV{…}" spellcheck="false">
+                <button class="btn" type="submit"><i data-icon="i-flag"></i>Submit</button>
+              </form>
+              <p class="flag-msg" id="flag-msg" role="status" aria-live="polite"></p>
+            </section>
+
+            <section aria-labelledby="hints-h">
+              <div class="row"><h3 id="hints-h">Hints</h3><span class="spacer"></span><span class="faint" style="font-size:var(--fs-xs)">10 pts spent</span></div>
+              <ol class="hints">
+                <li class="is-revealed">
+                  <div class="row"><b>Hint 1</b><span class="tag">−10 pts</span></div>
+                  <p>Which port did the Access tab give you, and what usually listens there?</p>
+                </li>
+                <li>
+                  <div class="row"><b>Hint 2</b><span class="spacer"></span>
+                    <div class="pop-anchor">
+                      <button class="btn btn-sm" type="button" data-toggle="c-hint2" aria-expanded="false"><i data-icon="i-eye"></i>Reveal for 30 pts</button>
+                      <div class="confirm" id="c-hint2" hidden role="dialog" aria-labelledby="c-hint2-h" style="width:260px">
+                        <b id="c-hint2-h">Spend 30 points?</b>
+                        <p class="muted">Your best score for this lab drops from 190 to 160. You can't undo a reveal.</p>
+                        <div class="row"><button class="btn" type="button" data-dismiss="c-hint2">Cancel</button><button class="btn btn-primary" type="button" data-dismiss="c-hint2" data-reveal-hint>Reveal hint</button></div>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="faint" data-hint2>Costs 30 points. About how the dashboard trusts its sessions.</p>
+                </li>
+              </ol>
+            </section>
+          </div>
+        </aside>
+
+        <section class="ws-tabs panel" aria-label="Instance tools">
+          <div class="tabs" role="tablist" id="ws-tablist" data-numkeys aria-label="Instance tools">
+            <button role="tab" id="tab-access" aria-controls="p-access" aria-selected="true"><i data-icon="i-external"></i>Access<kbd class="hide-narrow">1</kbd></button>
+            <button role="tab" id="tab-terminal" aria-controls="p-terminal" aria-selected="false" tabindex="-1"><i data-icon="i-terminal"></i>Terminal<kbd class="hide-narrow">2</kbd></button>
+            <button role="tab" id="tab-topology" aria-controls="p-topology" aria-selected="false" tabindex="-1"><i data-icon="i-network"></i>Topology<kbd class="hide-narrow">3</kbd></button>
+            <button role="tab" id="tab-logs" aria-controls="p-logs" aria-selected="false" tabindex="-1"><i data-icon="i-log"></i>Logs<kbd class="hide-narrow">4</kbd></button>
+            <button role="tab" id="tab-traffic" aria-controls="p-traffic" aria-selected="false" aria-disabled="true" tabindex="-1" title="HTTP traffic seen at the sidecar arrives in Phase 5"><i data-icon="i-layers"></i>Traffic<span class="later">Later</span></button>
+          </div>
+
+          <!-- Access -->
+          <div role="tabpanel" id="p-access" aria-labelledby="tab-access" class="tabpanel">
+            <p class="muted access-note"><i data-icon="i-lock"></i>Everything below is bound to 127.0.0.1 and reaches only this instance. Point scanners at these addresses and nowhere else.</p>
+
+            <article class="svc">
+              <header class="svc-h">
+                <span class="svc-name"><i data-icon="i-web"></i>web</span>
+                <span class="tag">HTTP</span><span class="tag">browser URL and 127.0.0.1 port</span>
+                <span class="status running">Healthy</span>
+              </header>
+              <dl class="addrs">
+                <dt>In your browser</dt>
+                <dd><code id="a-web">http://k3f9q2-web.iav.localhost</code>
+                  <button class="btn btn-sm" type="button" data-copy="#a-web"><i data-icon="i-copy"></i><span>Copy</span></button>
+                  <a class="btn btn-sm" href="#" onclick="return false" title="Opens in a new tab"><i data-icon="i-external"></i>Open</a></dd>
+                <dt>For tools</dt>
+                <dd><code id="a-web-port">127.0.0.1:49212</code>
+                  <button class="btn btn-sm" type="button" data-copy="#a-web-port"><i data-icon="i-copy"></i><span>Copy</span></button></dd>
+              </dl>
+              <p class="addr-hint"><i data-icon="i-info" data-icon-class="sm"></i><span>The subdomain is for browsers. Command-line tools on Windows can't resolve <span class="mono">*.localhost</span>, so use <span class="mono">127.0.0.1:49212</span> with curl, sqlmap, ffuf or Python.</span></p>
+              <dl class="cmds">
+                <dt>From your machine</dt>
+                <dd><div class="cmd"><span class="pfx">$</span><code id="c1">curl -i http://127.0.0.1:49212/</code><button class="btn btn-ghost btn-icon btn-sm" type="button" data-copy="#c1" aria-label="Copy"><i data-icon="i-copy"></i></button></div>
+                    <div class="cmd"><span class="pfx">$</span><code id="c2">ffuf -u http://127.0.0.1:49212/FUZZ -w common.txt</code><button class="btn btn-ghost btn-icon btn-sm" type="button" data-copy="#c2" aria-label="Copy"><i data-icon="i-copy"></i></button></div></dd>
+                <dt>From the attack box</dt>
+                <dd><div class="cmd"><span class="pfx">$</span><code id="c3">curl -i http://web:8080/</code><button class="btn btn-ghost btn-icon btn-sm" type="button" data-copy="#c3" aria-label="Copy"><i data-icon="i-copy"></i></button></div></dd>
+              </dl>
+            </article>
+
+            <article class="svc">
+              <header class="svc-h">
+                <span class="svc-name"><i data-icon="i-database"></i>cache</span>
+                <span class="tag">TCP</span><span class="tag">127.0.0.1 port</span>
+                <span class="status running">Healthy</span>
+              </header>
+              <dl class="addrs">
+                <dt>For tools</dt>
+                <dd><code id="a-cache">127.0.0.1:49213</code>
+                  <button class="btn btn-sm" type="button" data-copy="#a-cache"><i data-icon="i-copy"></i><span>Copy</span></button></dd>
+              </dl>
+              <dl class="cmds">
+                <dt>From your machine</dt>
+                <dd><div class="cmd"><span class="pfx">$</span><code id="c4">redis-cli -h 127.0.0.1 -p 49213</code><button class="btn btn-ghost btn-icon btn-sm" type="button" data-copy="#c4" aria-label="Copy"><i data-icon="i-copy"></i></button></div>
+                    <div class="cmd"><span class="pfx">$</span><code id="c5">nmap -sV -p 49213 127.0.0.1</code><button class="btn btn-ghost btn-icon btn-sm" type="button" data-copy="#c5" aria-label="Copy"><i data-icon="i-copy"></i></button></div></dd>
+                <dt>From the attack box</dt>
+                <dd><div class="cmd"><span class="pfx">$</span><code id="c6">redis-cli -h cache</code><button class="btn btn-ghost btn-icon btn-sm" type="button" data-copy="#c6" aria-label="Copy"><i data-icon="i-copy"></i></button></div></dd>
+              </dl>
+            </article>
+
+            <article class="svc">
+              <header class="svc-h">
+                <span class="svc-name"><i data-icon="i-database"></i>metrics</span>
+                <span class="tag">TCP</span><span class="tag">attack box only</span>
+                <span class="status running">Healthy</span>
+              </header>
+              <p class="muted" style="font-size:var(--fs-sm)">Not published to your machine. Reach it from the attack box on this instance's network.</p>
+              <dl class="cmds">
+                <dt>From the attack box</dt>
+                <dd><div class="cmd"><span class="pfx">$</span><code id="c7">redis-cli -h metrics</code><button class="btn btn-ghost btn-icon btn-sm" type="button" data-copy="#c7" aria-label="Copy"><i data-icon="i-copy"></i></button></div></dd>
+              </dl>
+            </article>
+
+            <article class="svc svc-box">
+              <header class="svc-h">
+                <span class="svc-name"><i data-icon="i-box"></i>attack box</span>
+                <span class="tag">on this instance's network</span>
+                <span class="status running">Ready</span>
+                <span class="spacer"></span>
+                <button class="btn btn-sm" type="button" data-goto-tab="1"><i data-icon="i-terminal"></i>Open terminal</button>
+              </header>
+              <p class="muted" style="font-size:var(--fs-sm)">Tools: <span class="mono">nmap curl sqlmap ffuf redis-cli psql mysql smbclient python3</span>. No internet access. Services resolve by name: <span class="mono">web</span>, <span class="mono">cache</span> and <span class="mono">metrics</span>.</p>
+            </article>
+          </div>
+
+          <!-- Terminal -->
+          <div role="tabpanel" id="p-terminal" aria-labelledby="tab-terminal" class="tabpanel flush" hidden>
+            <div class="term-bar">
+              <span class="status running">Connected</span>
+              <span class="mono faint">attackbox.iav-k3f9q2</span>
+              <span class="spacer"></span>
+              <button class="btn btn-ghost btn-sm" type="button" data-toast="Cleared the screen (history kept)">Clear</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-toast="Reconnected to attackbox.iav-k3f9q2" data-toast-icon="i-reset"><i data-icon="i-reset"></i>Reconnect</button>
+            </div>
+<pre class="term" aria-label="Attack box terminal (static mock)"><span class="p">trainee@attackbox</span>:<span class="d">~</span>$ nmap -sV web cache metrics
+Starting Nmap 7.95 at 2026-11-26 12:24 UTC
+Nmap scan report for web (10.89.4.3)
+PORT     STATE SERVICE VERSION
+8080/tcp open  http    Gunicorn
+
+Nmap scan report for cache (10.89.4.4)
+PORT     STATE SERVICE VERSION
+6379/tcp open  redis   Redis key-value store
+
+Nmap scan report for metrics (10.89.4.5)
+PORT     STATE SERVICE VERSION
+6379/tcp open  redis   Redis key-value store
+
+<span class="d">Nmap done: 3 IP addresses (3 hosts up) scanned in 7.41 seconds</span>
+<span class="p">trainee@attackbox</span>:<span class="d">~</span>$ redis-cli -h cache ping
+PONG
+<span class="p">trainee@attackbox</span>:<span class="d">~</span>$ redis-cli -h metrics ping
+(error) NOAUTH Authentication required.
+<span class="p">trainee@attackbox</span>:<span class="d">~</span>$ curl -s -o /dev/null -w "%{http_code}\n" https://example.com
+<span class="d">curl: (6) Could not resolve host: example.com</span>
+<span class="p">trainee@attackbox</span>:<span class="d">~</span>$ <span class="cursor"></span></pre>
+          </div>
+
+          <!-- Topology -->
+          <div role="tabpanel" id="p-topology" aria-labelledby="tab-topology" class="tabpanel" hidden>
+            <svg class="topo topo-lg" viewBox="0 0 860 330" role="img" aria-labelledby="topo-t">
+              <title id="topo-t">Your browser and your tools both reach the edge proxy on 127.0.0.1: the browser on port 80, tools on ports 49212 and 49213. The edge proxy forwards to this instance's sidecar, which accepts connections only from the edge proxy and forwards to web and cache inside the internal network iav-k3f9q2_default. metrics is reachable only from the attack box. The internal network has no route to the internet.</title>
+              <rect x="10" y="136" width="120" height="52" rx="6" class="t-node t-ext"/><text x="70" y="158" class="t-l">your machine</text><text x="70" y="175" class="t-s">127.0.0.1</text>
+              <rect x="170" y="136" width="120" height="52" rx="6" class="t-node"/><text x="230" y="158" class="t-l">iav-edge</text><text x="230" y="175" class="t-s">Traefik</text>
+              <path d="M130 162h40M290 162h20" class="t-link"/>
+              <text x="150" y="214" class="t-s">browser :80</text>
+              <text x="150" y="230" class="t-s">tools :49212, :49213</text>
+              <rect x="330" y="18" width="510" height="292" rx="12" class="t-bound"/>
+              <text x="346" y="38" class="t-s t-left">iav-k3f9q2_default  internal: true  egress blocked</text>
+              <rect x="300" y="136" width="110" height="52" rx="6" class="t-node t-side"/><text x="355" y="158" class="t-l">sidecar</text><text x="355" y="175" class="t-s">edge proxy only</text>
+              <rect x="560" y="48" width="200" height="48" rx="6" class="t-node"/><text x="576" y="68" class="t-l t-left">web</text><text x="576" y="84" class="t-s t-left">http:8080, healthy</text>
+              <rect x="560" y="112" width="200" height="48" rx="6" class="t-node"/><text x="576" y="132" class="t-l t-left">cache</text><text x="576" y="148" class="t-s t-left">tcp:6379, healthy</text>
+              <rect x="560" y="176" width="200" height="48" rx="6" class="t-node"/><text x="576" y="196" class="t-l t-left">metrics</text><text x="576" y="212" class="t-s t-left">tcp:6379, attack box only</text>
+              <rect x="560" y="248" width="200" height="48" rx="6" class="t-node t-attack"/><text x="576" y="268" class="t-l t-left">attack box</text><text x="576" y="284" class="t-s t-left">terminal, no egress</text>
+              <path d="M410 154 C 480 154, 490 72, 560 72" class="t-link"/>
+              <path d="M410 170 C 480 170, 500 136, 560 136" class="t-link"/>
+              <path d="M660 248v-24M660 176v-16M660 112v-16" class="t-link t-dash"/>
+              <rect x="760" y="-2" width="96" height="30" rx="6" class="t-node t-ext" transform="translate(0 2)"/><text x="808" y="19" class="t-s">internet</text>
+              <path d="M800 48V30" class="t-link t-dash"/>
+              <path d="M792 31l16 16M808 31l-16 16" class="t-block"/>
+            </svg>
+            <div class="topo-legend">
+              <span><svg width="26" height="10" aria-hidden="true"><path d="M1 5h24" class="t-link" stroke="currentColor"/></svg>forwarded by the sidecar</span>
+              <span><svg width="26" height="10" aria-hidden="true"><path d="M1 5h24" stroke="currentColor" stroke-dasharray="3 3"/></svg>same network or host port</span>
+              <span class="lg-block"><i data-icon="i-x"></i>no route out</span>
+              <span class="mono faint">network iav-k3f9q2_default, 10.89.4.0/24</span>
+            </div>
+          </div>
+
+          <!-- Logs -->
+          <div role="tabpanel" id="p-logs" aria-labelledby="tab-logs" class="tabpanel" hidden>
+            <div id="logs-scope">
+              <div class="spoiler-guard" data-spoiler-guard>
+                <i data-icon="i-eye-off"></i>
+                <b style="color:var(--text)">Logs can give the solution away.</b>
+                <span>Showing them is free but is noted in your progress for this lab. Instructors and benchmark runs always see logs.</span>
+                <button class="btn" type="button" data-reveal="logs-scope"><i data-icon="i-eye"></i>Show logs</button>
+              </div>
+              <div data-spoiler hidden>
+                <div class="log-bar">
+                  <div class="seg" role="group" aria-label="Container">
+                    <button type="button" aria-pressed="true" data-logsrc="all">All</button>
+                    <button type="button" aria-pressed="false" data-logsrc="web">web</button>
+                    <button type="button" aria-pressed="false" data-logsrc="cache">cache</button>
+                    <button type="button" aria-pressed="false" data-logsrc="metrics">metrics</button>
+                    <button type="button" aria-pressed="false" data-logsrc="sidecar">sidecar</button>
+                    <button type="button" aria-pressed="false" data-logsrc="attackbox">attackbox</button>
+                  </div>
+                  <div class="input-icon" style="width:220px"><i data-icon="i-filter"></i><input type="text" placeholder="Filter lines" aria-label="Filter log lines" data-logfilter></div>
+                  <span class="spacer"></span>
+                  <button class="btn btn-sm" type="button" data-logpause aria-pressed="false"><i data-icon="i-pause"></i>Pause</button>
+                </div>
+                <div class="log" id="log" role="log" aria-live="off">
+                  <div data-src="sidecar"><span class="t">12:22:03</span><span class="src">sidecar</span><span>forwarding to web:8080 and cache:6379; accepting connections from iav-edge only</span></div>
+                  <div data-src="cache"><span class="t">12:22:04</span><span class="src">cache</span><span>Ready to accept connections tcp</span></div>
+                  <div data-src="cache"><span class="t">12:22:04</span><span class="src">cache</span><span class="lvl-warn">WARNING no password set, protected-mode off</span></div>
+                  <div data-src="metrics"><span class="t">12:22:04</span><span class="src">metrics</span><span>Ready to accept connections tcp</span></div>
+                  <div data-src="web"><span class="t">12:22:06</span><span class="src">web</span><span>Listening at: http://0.0.0.0:8080</span></div>
+                  <div data-src="web"><span class="t">12:24:41</span><span class="src">web</span><span>10.89.4.2 "GET / HTTP/1.1" 200 3121</span></div>
+                  <div data-src="web"><span class="t">12:24:44</span><span class="src">web</span><span>10.89.4.2 "GET /leaderboard HTTP/1.1" 200 8712</span></div>
+                  <div data-src="sidecar"><span class="t">12:31:12</span><span class="src">sidecar</span><span>accepted iav-edge (host port 49213) → cache:6379</span></div>
+                  <div data-src="cache"><span class="t">12:31:15</span><span class="src">cache</span><span>client 10.89.4.6 cmd=KEYS *</span></div>
+                  <div data-src="web"><span class="t">12:38:02</span><span class="src">web</span><span class="lvl-err">10.89.4.2 "GET /admin HTTP/1.1" 403 211</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="p-traffic" aria-labelledby="tab-traffic" class="tabpanel" hidden>
+            <p class="muted">Traffic arrives in Phase 5. It needs an HTTP-aware sidecar that records requests.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+document.addEventListener("iav:ready", function () {
+  var ttl = document.querySelector("[data-ttl]");
+  function extend(sec) {
+    ttl._left += sec; ttl._total = Math.max(ttl._total, ttl._left);
+    ttl.classList.remove("state-change"); void ttl.offsetWidth; ttl.classList.add("state-change");
+    IAV.toast("Extended k3f9q2 by " + (sec >= 3600 ? sec / 3600 + (sec === 3600 ? " hour" : " hours") : sec / 60 + " minutes"), "i-clock");
+  }
+  document.querySelector("[data-extend]").addEventListener("click", function () { extend(1800); });
+  document.querySelectorAll("[data-extend-by]").forEach(function (b) { b.addEventListener("click", function () { extend(+b.getAttribute("data-extend-by")); }); });
+
+  // collapsible mission panel
+  var ws = document.getElementById("ws"), pt = document.querySelector("[data-panel-toggle]");
+  pt.addEventListener("click", function () {
+    var c = ws.classList.toggle("is-collapsed");
+    pt.setAttribute("aria-expanded", String(!c));
+    pt.querySelector(".sr-only").textContent = c ? "Expand mission panel" : "Collapse mission panel";
+  });
+
+  // jump to terminal from Access
+  document.querySelectorAll("[data-goto-tab]").forEach(function (b) { b.addEventListener("click", function () { document.getElementById("ws-tablist")._select(+b.getAttribute("data-goto-tab")); }); });
+
+  // flag submission
+  var form = document.getElementById("flag-form"), msg = document.getElementById("flag-msg");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = document.getElementById("flag-in").value.trim();
+    if (!v) { msg.className = "flag-msg"; msg.textContent = "Paste a flag in the form IAV{…}."; return; }
+    if (v === "IAV{demo}") { msg.className = "flag-msg ok"; msg.textContent = "Captured Admin session, 150 points."; return; }
+    msg.className = "flag-msg bad";
+    msg.textContent = "Not a flag for this instance. Flags are unique to each instance, so one from another launch or another person won't match.";
+  });
+
+  // hint reveal
+  document.querySelector("[data-reveal-hint]").addEventListener("click", function () {
+    var p = document.querySelector("[data-hint2]");
+    p.className = ""; p.textContent = "Sessions are just keys. Who decides what a session says?";
+    p.closest("li").classList.add("is-revealed");
+    var anchor = p.closest("li").querySelector(".pop-anchor"); anchor.outerHTML = '<span class="tag">−30 pts</span>';
+  });
+
+  // logs: source filter, text filter, pause
+  var cur = "all", q = "", paused = false, pending = 0;
+  function applyLog() {
+    document.querySelectorAll("#log > div").forEach(function (d) {
+      var okSrc = cur === "all" || d.getAttribute("data-src") === cur;
+      var okQ = !q || d.textContent.toLowerCase().indexOf(q) > -1;
+      d.hidden = !(okSrc && okQ);
+    });
+  }
+  document.querySelectorAll("[data-logsrc]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      cur = b.getAttribute("data-logsrc");
+      document.querySelectorAll("[data-logsrc]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      applyLog();
+    });
+  });
+  document.querySelector("[data-logfilter]").addEventListener("input", function (e) { q = e.target.value.toLowerCase(); applyLog(); });
+  var pb = document.querySelector("[data-logpause]");
+  pb.addEventListener("click", function () {
+    paused = !paused; pb.setAttribute("aria-pressed", String(paused));
+    pb.innerHTML = paused ? IAV.icon("i-play") + "Resume" : IAV.icon("i-pause") + "Pause";
+    if (!paused && pending) { IAV.toast(pending + " new lines added"); pending = 0; }
+  });
+  setInterval(function () {
+    var log = document.getElementById("log"); if (!log || log.closest("[hidden]")) return;
+    if (paused) { pending++; pb.innerHTML = IAV.icon("i-play") + "Resume (" + pending + " new)"; return; }
+    var d = document.createElement("div"); d.setAttribute("data-src", "web");
+    var t = new Date(); var ts = t.toTimeString().slice(0, 8);
+    d.innerHTML = '<span class="t">' + ts + '</span><span class="src">web</span><span>10.89.4.2 "GET /leaderboard HTTP/1.1" 200 8712</span>';
+    log.appendChild(d); applyLog(); log.scrollTop = log.scrollHeight;
+  }, 4000);
+});
+</script>
+</body>
+</html>
