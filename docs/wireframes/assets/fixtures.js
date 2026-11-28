@@ -2,7 +2,7 @@
    Reconciled with docs/catalogue.md §1 and docs/lab-format.md §10–11.
    size = estimated compressed download for the lab's own images, excluding the shared
    base (~25 MB) and the sidecar (~8 MB). estMinutes come from lab-format for Acme Shop (15)
-   and CacheCade (20); the rest are wireframe guesses (catalogue.md has none yet).
+   and Joystash (20); the rest are wireframe guesses (catalogue.md has none yet).
    services: [name, port, protocol, expose]   expose: proxy | tcp | none
    flags: [id, name, points]   vulns: [cwe, title, location, detectableBy]   mustNot: [cwe|cve, where, note] */
 window.IAV_LABS = [
@@ -74,11 +74,11 @@ window.IAV_LABS = [
     owasp: ["API1:2023", "API8:2023"], cwe: ["CWE-200", "CWE-639"], flags: [["hidden-mission", "Hidden mission", 150]],
     vulns: [["CWE-200", "GraphQL introspection enabled", "POST /graphql", "remote-check"], ["CWE-639", "IDOR through node(id:)", "POST /graphql (node.id)", "remote-check"]],
     mustNot: [["CWE-639", "mission(id:)", "Owner check"], ["CWE-400", "POST /graphql", "Query cost limit set"]] },
-  { id: "cachecade-redis", name: "CacheCade: session cache", cat: "database", diff: "easy", est: 20, suite: "network-services", starter: true, cached: true,
+  { id: "joystash-redis", name: "Joystash: session cache", cat: "database", diff: "easy", est: 20, suite: "network-services", starter: true, cached: true,
     summary: "A fictional web app keeps its sessions in a Redis instance that anyone on the network can talk to.",
     services: [["web", 8080, "http", "proxy"], ["cache", 6379, "tcp", "tcp"], ["metrics", 6379, "tcp", "none"]], size: 15, res: [0.25, 128, 64],
     owasp: ["A07:2025", "A02:2025"], cwe: ["CWE-306", "CWE-345"], flags: [["cache-secret", "Cache secret", 50], ["admin-session", "Admin session", 150]],
-    brief: "CacheCade's dashboard stores logged-in sessions in Redis. Find out what the cache gives away.",
+    brief: "Joystash's dashboard stores logged-in sessions in Redis. Find out what the cache gives away.",
     objectives: ["Read the secret the developers left in the cache", "Become the dashboard administrator"],
     vulns: [["CWE-306", "Redis accepts commands without authentication", "service: cache", "remote-check"], ["CWE-345", "Session forgery through the writable session store", "web: /admin", "remote-check"]],
     mustNot: [["CWE-306", "service: metrics", "Same Redis version and banner, but requirepass is set"], ["CVE-2025-49844", "service: cache (banner)", "Pinned Redis is a fixed release"]] },
@@ -94,7 +94,7 @@ window.IAV_LABS = [
     owasp: ["A07:2025", "A02:2025"], cwe: ["CWE-284", "CWE-287", "CWE-1391"], flags: [["ftp-drop", "FTP drop", 50], ["smb-share", "SMB share", 100], ["ssh-user", "SSH user", 150]],
     vulns: [["CWE-284", "Anonymous FTP login", "service: ftp", "remote-check"], ["CWE-287", "SMB null session", "service: smb", "remote-check"], ["CWE-1391", "Weak SSH password", "service: ssh", "remote-check"]],
     mustNot: [["CWE-1391", "ssh as root", "Root login disabled"], ["CVE-2024-6387", "service: ssh (banner)", "Pinned OpenSSH is a fixed release"]] },
-  { id: "skyforge-ssrf", name: "Skyforge: link preview", cat: "cloud-mock", diff: "hard", est: 45, suite: "web-core", starter: true, cached: true,
+  { id: "fogwick-ssrf", name: "Fogwick: link preview", cat: "cloud-mock", diff: "hard", est: 45, suite: "web-core", starter: true, cached: true,
     summary: "Link previewer whose SSRF reaches a mock metadata service and a mock object store.",
     services: [["web", 8080, "http", "proxy"], ["metadata", 80, "http", "none"], ["storage", 9000, "http", "none"]], size: 6,
     owasp: ["A01:2025", "A10:2021"], cwe: ["CWE-918", "CWE-522", "CWE-284"], flags: [["metadata", "Metadata", 100], ["private-object", "Private object", 150], ["public-bucket", "Public bucket", 50]],

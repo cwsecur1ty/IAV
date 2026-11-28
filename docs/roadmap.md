@@ -77,7 +77,8 @@ Cameron's review.
 
 **Slice 1B — three labs, lifecycle, full linter, flags.**
 
-- [x] `cachecade-redis` and `skyforge-ssrf`, including the two spike items they carry: the link-local
+- [x] `joystash-redis` and `fogwick-ssrf` (built as `cachecade-redis` and `skyforge-ssrf`; renamed at the
+      first push, S3), including the two spike items they carry: the link-local
       metadata subnet (catalogue §1.2 #15) and file-based flag injection via `configs.content` (lab-format §5).
 - [x] TTL (default/max, *Extend*), 5-minute warning, *Reset*; reaper every 30 s; reconciler shows orphans
       (labels without a row and vice versa) and containers no IAV label explains — for review, never deleted.
@@ -136,8 +137,8 @@ retried as flakes.)
 - [x] Phase 1 gate screenshots: login, Dashboard, a launch and the Access tab (CI artifacts;
       `docs/screenshots/phase-1c/`).
 - [x] gitleaks in CI on the full history and as a pre-commit hook (1B review).
-- [x] Follow-ups from the 1B review: cachecade on Valkey (D1-9) with the scanner identification check recorded;
-      skyforge's ground truth checked for `169.254.169.254` assumptions (D1-8); tmpfs size caps counted in the
+- [x] Follow-ups from the 1B review: joystash (then cachecade) on Valkey (D1-9) with the scanner identification
+      check recorded; fogwick's (then skyforge's) ground truth checked for `169.254.169.254` assumptions (D1-8); tmpfs size caps counted in the
       capacity guard (D1-10).
 - [x] Before the first push (1C review): every screenshot under `docs/` reviewed for machine details (gitleaks
       doesn't read images); the workflow hardened — triggers `pull_request`, `push` to `main` and
@@ -145,6 +146,11 @@ retried as flakes.)
       Dependabot for GitHub Actions (`.github/dependabot.yml`); actionlint and zizmor clean.
 - [x] At the go (2026-11-28): unpushed commits re-authored to the GitHub noreply address (local git config
       set to match); the dashboard wireframe's real scanner replaced by a fictional one (S2).
+- [x] S3 (after the PR was opened): CacheCade → **Joystash** (`joystash-redis` 1.2.0) and Skyforge →
+      **Fogwick** (`fogwick-ssrf` 1.1.0), names web-checked and picked by the agent at Cameron's request
+      (review them in the PR); all 15 lab names web-checked, proposals for four more in the 1C review.
+      The decision tables and log below keep the names as decided; D1-14's Valkey 9.1.4 re-pin now applies
+      to `joystash-redis`.
 
 ### 2. Benchmark mode
 

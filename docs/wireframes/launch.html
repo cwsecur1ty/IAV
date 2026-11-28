@@ -16,7 +16,7 @@
     <main id="main" class="content">
       <div class="page-head">
         <div>
-          <h1 id="l-title">Launching CacheCade: session cache</h1>
+          <h1 id="l-title">Launching Joystash: session cache</h1>
           <p>Instance <span class="mono">k3f9q2</span>, compose project <span class="mono">iav-k3f9q2</span>. Elapsed <b class="mono" id="elapsed">0:00</b></p>
         </div>
         <div class="actions">
@@ -54,7 +54,7 @@
             <div class="panel-h"><h2>What you asked for</h2></div>
             <div class="panel-b">
               <dl class="kv">
-                <dt>Lab</dt><dd>CacheCade: session cache <span class="mono faint">v1.0.0</span></dd>
+                <dt>Lab</dt><dd>Joystash: session cache <span class="mono faint">v1.0.0</span></dd>
                 <dt>Variant</dt><dd>Vulnerable</dd>
                 <dt>Time to live</dt><dd>2 hours</dd>
                 <dt>Access</dt><dd>Browser URL and 127.0.0.1 ports</dd>
@@ -78,8 +78,8 @@
         <div class="panel-b">
 <pre class="yaml"><span class="k">services:</span>
   <span class="k">web:</span>
-    <span class="k">image:</span> ghcr.io/cwsecur1ty/iav-lab-cachecade-web@sha256:9e04…c2b1
-    <span class="k">labels:</span> { iav.instance: k3f9q2, iav.lab: cachecade-redis, iav.lab.version: 1.0.0, iav.owner: u_7h2k }
+    <span class="k">image:</span> ghcr.io/cwsecur1ty/iav-lab-joystash-web@sha256:9e04…c2b1
+    <span class="k">labels:</span> { iav.instance: k3f9q2, iav.lab: joystash-redis, iav.lab.version: 1.0.0, iav.owner: u_7h2k }
     <span class="k">networks:</span> [default]
     <span class="k">cap_drop:</span> [ALL]
     <span class="k">security_opt:</span> ["no-new-privileges:true"]
@@ -106,8 +106,8 @@ document.addEventListener("iav:ready", function () {
   var steps = ["pull", "network", "start", "healthy", "ready"];
   var t0 = Date.now(), timer, done = false;
   var lines = [
-    [0.2, "pull", "", "web Pulled: ghcr.io/cwsecur1ty/iav-lab-cachecade-web@sha256:9e04…c2b1 (cached)"],
-    [0.4, "pull", "", "cache, metrics Pulled: ghcr.io/cwsecur1ty/iav-lab-cachecade-redis@sha256:51aa…07fe (cached)"],
+    [0.2, "pull", "", "web Pulled: ghcr.io/cwsecur1ty/iav-lab-joystash-web@sha256:9e04…c2b1 (cached)"],
+    [0.4, "pull", "", "cache, metrics Pulled: ghcr.io/cwsecur1ty/iav-lab-joystash-redis@sha256:51aa…07fe (cached)"],
     [0.6, "lint", "", "lint passed: 5 services, 0 findings"],
     [1.0, "network", "", "Network iav-k3f9q2_default Created (internal)"],
     [1.5, "start", "", "Container iav-k3f9q2-cache-1 Started"],
@@ -154,13 +154,13 @@ document.addEventListener("iav:ready", function () {
     if (failMode && s >= stepAt.healthy && !done) {
       done = true; clearInterval(timer);
       document.getElementById("fail-banner").hidden = false;
-      document.getElementById("l-title").textContent = "Launch failed: CacheCade: session cache";
+      document.getElementById("l-title").textContent = "Launch failed: Joystash: session cache";
       document.getElementById("log-aside").textContent = "last lines before the failure";
       document.getElementById("cancel").innerHTML = IAV.icon("i-stop") + "Stop and clean up";
     }
     if (!failMode && s >= 6.0 && !done) {
       done = true; clearInterval(timer);
-      document.getElementById("l-title").textContent = "Ready: CacheCade: session cache";
+      document.getElementById("l-title").textContent = "Ready: Joystash: session cache";
       var msg = document.createElement("div"); msg.className = "banner info"; msg.setAttribute("role", "status");
       msg.innerHTML = IAV.icon("i-check-circle") + '<div><b>All services healthy.</b> ' + (hold ? "Redirect paused for this wireframe." : "Opening the workspace in 2 seconds.") + '</div><div class="actions"><a class="btn btn-primary" href="workspace.html">Open workspace</a></div>';
       document.getElementById("stepper").after(msg);

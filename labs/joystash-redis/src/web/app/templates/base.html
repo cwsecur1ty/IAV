@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Joystash{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='joystash.css') }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('index') }}">Joystash</a>
+    <span class="tag">Arcade floor dashboard</span>
+    <nav>
+      {% if user %}{{ user.name }} ({{ user.role }}) · {% if user.role == 'admin' %}<a href="{{ url_for('admin') }}">Manager view</a> · {% endif %}<a href="{{ url_for('logout') }}">Sign out</a>
+      {% else %}<a href="{{ url_for('login') }}">Sign in</a>{% endif %}
+    </nav>
+  </header>
+  <main>{% block body %}{% endblock %}</main>
+  <footer>Joystash is a fictional arcade chain in an IAV training lab. Nothing here is real.</footer>
+</body>
+</html>

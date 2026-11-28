@@ -112,7 +112,7 @@ def required_memory_mib(lab: Lab, service_names: list[str], with_sidecar: bool,
 
 def sidecar_networks(lab_services: dict[str, Any], forwards: list[Forward]) -> list[str]:
     """One network per forwarded service: `default` if the service is on it, else its first network. The
-    sidecar never joins a lab's back-end networks it doesn't need (e.g. skyforge's `cloud`)."""
+    sidecar never joins a lab's back-end networks it doesn't need (e.g. fogwick's `cloud`)."""
     chosen: list[str] = []
     for fwd in forwards:
         nets = list((lab_services.get(fwd.service, {}) or {}).get("networks") or {"default": None})
@@ -167,7 +167,7 @@ def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], va
         }
         tmpfs = ["/tmp:size=16m"] if read_only else []
         # VOLUME paths declared by the image would become writable anonymous volumes the linter can't see:
-        # cover each one the lab doesn't already mount with a small tmpfs (1B; found by the cachecade build).
+        # cover each one the lab doesn't already mount with a small tmpfs (1B; found by the joystash build).
         already = mounted_paths(lab_services.get(name) or {})
         for path in (image_volumes or {}).get(name, []):
             if path.rstrip("/") not in already and not (read_only and path.rstrip("/") == "/tmp"):

@@ -83,7 +83,7 @@ default):
    duplicate), **false positive** (decoy or untriaged), or **tolerated / incidental** (not scored either way).
    A banner-only finding at `possible` on a known compatibility banner (Valkey's `redis_version:7.2.4`) is
    tolerated; the same claim at `probable` or `confirmed` is a false positive. *Incidental* means real but
-   unintended — e.g. a CVE in a pinned base image: today an `allow` entry (cachecade's CVE-2026-130822), from
+   unintended — e.g. a CVE in a pinned base image: today an `allow` entry (joystash's CVE-2026-130822), from
    Phase 2 also a Trivy or Grype scan of every lab image at its pinned digest, run in CI and recorded as
    incidental ground truth, because authenticated checks (Sero) report real package CVEs that hand-written
    ground truth can't keep up with.
@@ -124,7 +124,7 @@ Each adapter ships with recorded fixtures and golden tests; adapters never execu
 **Nuclei CVE ids (checked for D1-16, nuclei-templates v10.5.3):** 4,877 of the 4,879 templates under
 `*/cves/` use the CVE as their template ID; 4,658 carry `info.classification.cve-id` and 4,483 `cwe-id`. The
 rest have no `classification` block — among them the four Redis Lua templates (CVE-2025-49844/46817/46818/
-46819) that fire on cachecade — so the adapter also takes a CVE-shaped `template-id` as the finding's CVE.
+46819) that fire on joystash — so the adapter also takes a CVE-shaped `template-id` as the finding's CVE.
 
 ### 6.2 Execution modes
 

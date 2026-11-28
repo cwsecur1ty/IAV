@@ -33,10 +33,10 @@ Conventions for all built-in labs:
 | 9 | `tasktide-api` | TaskTide API | api | easy | 639, 915 | API1, API3:2023 | api (proxy) | ~4 MB | api-core |
 | 10 | `quokka-jwt` | Quokka Rides: token service | api | medium | 347, 1391 | API2:2023 | api (proxy) | ~4 MB | api-core |
 | 11 | `orbitql-graphql` | OrbitQL | api | medium | 200, 639 | API1, API8:2023 | api (proxy) | ~10 MB | api-core |
-| 12 ★ | `cachecade-redis` | CacheCade: session cache | database | easy | 306, 345 | A07, A02:2025 | web (proxy), cache (tcp), metrics (none) | ~15 MB | network-services |
+| 12 ★ | `joystash-redis` | Joystash: session cache | database | easy | 306, 345 | A07, A02:2025 | web (proxy), cache (tcp), metrics (none) | ~15 MB | network-services |
 | 13 | `harbourline-data` | Harbourline: data tier | database | medium | 1392, 306 | A07, A02:2025 | app (proxy), db (tcp), reports-db (none), search (tcp) | ~105 MB (postgres:16-alpine) | network-services |
 | 14 | `fileferry-legacy` | FileFerry: legacy file server | service | medium | 284, 287, 1391 | A07, A02:2025 | ftp (none), smb (tcp), ssh (tcp) | ~40 MB | network-services |
-| 15 ★ | `skyforge-ssrf` | Skyforge: link preview | cloud-mock | hard | 918, 522, 284 | A01:2025 (A10:2021) | web (proxy), metadata (none), storage (none) | ~6 MB | web-core |
+| 15 ★ | `fogwick-ssrf` | Fogwick: link preview | cloud-mock | hard | 918, 522, 284 | A01:2025 (A10:2021) | web (proxy), metadata (none), storage (none) | ~6 MB | web-core |
 
 **Starter pack** (★ labs + base + sidecar + attack box): ~0.3 GB compressed. **All 15**: ~0.9 GB compressed,
 ~2.5 GB on disk (dominated by the attack box ~250 MB, the XSS bot ~210 MB, PHP ~170 MB, Postgres ~105 MB).
@@ -44,7 +44,7 @@ Conventions for all built-in labs:
 Coverage of the spec's starter directions: every web/API/database/service/cloud item is covered except
 **MongoDB without auth** and **MySQL default credentials** (both moved to the backlog — a `mongo` image alone
 is ~250 MB, and Postgres covers default credentials), and the **public MinIO bucket**, which becomes a mock
-object store inside `skyforge-ssrf` (MinIO's server is AGPL-3.0 and its community distribution has changed;
+object store inside `fogwick-ssrf` (MinIO's server is AGPL-3.0 and its community distribution has changed;
 a 200-line mock is lighter and has no licence question).
 
 ### 1.2 Per-lab ground truth sketch
@@ -130,7 +130,7 @@ files in an executable path. Uploads live on a tmpfs, so a reset wipes web shell
   `POST /graphql` param `node.id` (graphql) · proof flag.
 - Must not: CWE-639 on `mission(id:)` (owner check); CWE-400 "batching/alias DoS" (query cost limit set).
 
-**12. `cachecade-redis` ★** — worked example B in [lab-format.md](lab-format.md#11-worked-example-b--database-cachecade-redis).
+**12. `joystash-redis` ★** — worked example B in [lab-format.md](lab-format.md#11-worked-example-b--database-joystash-redis).
 - Flags: `cache-secret` (50), `admin-session` (150).
 - Find: CWE-306 · service `cache` · remote-check; CWE-345 · `/admin` (session forgery).
 - Must not: CWE-306 on `metrics` (requirepass set, same banner); a fixed Redis CVE by banner.
@@ -174,7 +174,7 @@ only, 200-word wordlist shipped).
 - Access: FTP is attack-box-only (`expose: none`) because passive-mode data ports don't survive a TCP
   forwarder; SMB and SSH are `tcp`. `attackBox: required`.
 
-**15. `skyforge-ssrf` ★** — "Skyforge Cloud" (fictional) link-preview service. SSRF reaches a mock instance
+**15. `fogwick-ssrf` ★** — "Fogwick Cloud" (fictional) link-preview service. SSRF reaches a mock instance
 metadata service, whose temporary credentials open a mock object store; one bucket is also public.
 - Flags: `metadata` (100) — in the mock user-data; `private-object` (150) — read with stolen credentials;
   `public-bucket` (50) — listable without credentials.
@@ -182,7 +182,7 @@ metadata service, whose temporary credentials open a mock object store; one buck
   (credentials served unauthenticated) · proof flag; CWE-284 (CWE-732 accepted) · service `storage` path
   `/public-assets` · proof flag.
 - Must not: CWE-918 on `/api/webhook-test` (scheme + host allow-list, resolved-IP check).
-- As built (1.0.1, D1-8): the metadata service stays on `metadata.skyforge.internal`; the ground truth doesn't
+- As built (1.0.1, D1-8): the metadata service stays on `metadata.fogwick.internal`; the ground truth doesn't
   assume a scanner probes `169.254.169.254` (such payloads get a connection error), and `expected[].notes` say
   the SSRF is provable in-band (loopback, `http://web:8080/`, or the hostname from `/help`) while blind/OOB
   detection waits for Phase 2's callback catcher.
@@ -190,7 +190,7 @@ metadata service, whose temporary credentials open a mock object store; one buck
   `169.254.169.0/24`, so only one instance at a time; 1B builds the fallback hostname (roadmap D1-8).
 - Open: whether the metadata mock gets a link-local address (`169.254.169.254`) on a dedicated internal
   network so generic SSRF payloads work; Docker accepting that subnet on Docker Desktop is a Phase 1 spike
-  item. Fallback: hostname `metadata.skyforge.internal`.
+  item. Fallback: hostname `metadata.fogwick.internal`.
 
 ### 1.3 Backlog (not in the first 15)
 
@@ -280,7 +280,7 @@ images (moot if we never re-host and exclude them).
 Decided by Cameron on 2026-11-27 (roadmap decision log):
 
 1. **All 15 built-in labs**, including `fileferry-legacy` (the only network-service lab) — D0-7.
-2. Phase 1 trio: `acme-shop-sqli`, `cachecade-redis`, `skyforge-ssrf` — D0-6.
+2. Phase 1 trio: `acme-shop-sqli`, `joystash-redis`, `fogwick-ssrf` — D0-6.
 3. External packs order for Phase 5: Juice Shop → VAmPI → curated vulhub → DVWA → DVGA → WebGoat; crAPI,
    Mutillidae and WrongSecrets optional; the four "neither" rows rejected — D0-14. No pack import until the
    policy proxy is in place and tested (D0-15).

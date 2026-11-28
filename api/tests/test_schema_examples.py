@@ -39,7 +39,7 @@ def test_schema_is_valid_draft_2020_12():
     assert SCHEMA["$schema"] == "https://json-schema.org/draft/2020-12/schema"
 
 
-@pytest.mark.parametrize("section,lab_id", [("10", "acme-shop-sqli"), ("11", "cachecade-redis")])
+@pytest.mark.parametrize("section,lab_id", [("10", "acme-shop-sqli"), ("11", "joystash-redis")])
 def test_worked_examples_validate(section, lab_id):
     doc = example(section)
     assert doc["id"] == lab_id

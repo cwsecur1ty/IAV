@@ -1,5 +1,9 @@
 # Phase 1, slice 1B — review
 
+> **Lab renames (S3, 2026-11-28):** `cachecade-redis` (CacheCade) is now `joystash-redis` (Joystash) and
+> `skyforge-ssrf` (Skyforge) is now `fogwick-ssrf` (Fogwick); see [phase-1c-review.md](phase-1c-review.md).
+> This record and its screenshots keep the names used at the time.
+
 Built 2026-11-27 on the workstation in [environment.md](environment.md) (Windows 11, Docker Desktop, Engine
 29.9.3). Scope: [roadmap.md](roadmap.md) → slice 1B (planned at the 1A review). **Reviewed and approved by Cameron on
 2026-11-27** (decisions D1-8…D1-13 and the redactions in the roadmap); committed locally as one commit.

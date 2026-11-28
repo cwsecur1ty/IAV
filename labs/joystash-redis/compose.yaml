@@ -1,0 +1,45 @@
+# Lab authors write ordinary Compose for the services only (lab-format §3.1). The API adds the security
+# defaults, labels, limits, internal network, sidecar, flags and digest pins in a generated override.
+#
+# Built locally by `.\iav.ps1 labs build joystash-redis`. `cache` and `metrics` share one image (built from
+# src/cache/: official valkey/valkey:9.1.3-alpine + a seed step); JOYSTASH_ROLE picks the fixture set.
+# Valkey speaks the Redis protocol (decision D1-9); the Valkey image declares no VOLUME, so no tmpfs over /data.
+services:
+  web:
+    image: localhost/iav-lab-joystash-redis-web:1.2.0
+    user: "10001:10001"
+    environment:
+      JOY_METRICS_PASSWORD: lab-only-9f3c1e7a2b
+    depends_on:
+      cache: { condition: service_healthy }
+      metrics: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2)"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  # INTENTIONALLY VULNERABLE: no requirepass, protected mode off — anyone on the network can run commands.
+  cache:
+    image: localhost/iav-lab-joystash-redis-cache:1.2.0
+    user: "999:1000"
+    command: ["valkey-server", "--protected-mode", "no", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "joystash-health"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  # Decoy (mustNotReport): same image and version, but password-protected.
+  metrics:
+    image: localhost/iav-lab-joystash-redis-cache:1.2.0
+    user: "999:1000"
+    command: ["valkey-server", "--requirepass", "lab-only-9f3c1e7a2b", "--save", "", "--appendonly", "no"]
+    environment:
+      JOYSTASH_ROLE: metrics
+      VALKEYCLI_AUTH: lab-only-9f3c1e7a2b
+    healthcheck:
+      test: ["CMD", "joystash-health"]
+      interval: 3s
+      timeout: 2s
+      retries: 20

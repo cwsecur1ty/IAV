@@ -1,5 +1,9 @@
 # Environment and networking spike
 
+> **Lab renames (S3, 2026-11-28):** `cachecade-redis` (CacheCade) is now `joystash-redis` (Joystash) and
+> `skyforge-ssrf` (Skyforge) is now `fogwick-ssrf` (Fogwick); see [phase-1c-review.md](phase-1c-review.md).
+> The spike records below keep the names used at the time.
+
 Status: **all spike checks run (a–e), schema check done (§4), addressing and ports checked for Phase 1 (§6), slice 1B spikes run (§7).** Docker Desktop wasn't installed when Phase 0
 started (2026-11-26); Cameron installed it on 2026-11-27 and checks a–d ran the same morning, plus a follow-up
 spike that tests fixes for two findings (§3.3). Every result below says which environment it came from.

@@ -241,7 +241,7 @@ Neither scored nor penalised (e.g. "Redis service detected"). Findings with seve
 scoring by default.
 
 Until Phase 2 adds image-scan baselines, `allow[]` also records **incidental** vulnerabilities — real but
-unintended, such as a CVE in a pinned image (cachecade's CVE-2026-130822 until it moves to Valkey 9.1.4;
+unintended, such as a CVE in a pinned image (joystash's CVE-2026-130822 until it moves to Valkey 9.1.4;
 D1-14). An incidental finding is never a false positive, whatever its method or confidence. Phase 2 feeds
 incidental ground truth from a Trivy or Grype scan of every lab image at its pinned digest (roadmap).
 
@@ -395,22 +395,22 @@ print(json.dumps(out)); sys.exit(0 if m else 1)
 
 Against `patched`, the same request fails, no flag is printed, exit 1 — which is the control's PASS.
 
-## 11. Worked example B — database: `cachecade-redis`
+## 11. Worked example B — database: `joystash-redis`
 
-*This is the Phase 0 sketch the schema check validates. The lab as built (`labs/cachecade-redis/`, 1.1.0) runs
+*This is the Phase 0 sketch the schema check validates. The lab as built (`labs/joystash-redis/`, 1.2.0) runs
 Valkey 9.1.3 instead of Redis (D1-9), injects `cache-secret` by env, uses seeded-marker healthchecks and has
 Valkey-specific decoys and tolerances; see catalogue §1.2 #12.*
 
-**`labs/cachecade-redis/lab.yaml`**
+**`labs/joystash-redis/lab.yaml`**
 
 ```yaml
 schema: iav.lab.v1
-id: cachecade-redis
-name: "CacheCade: session cache"
+id: joystash-redis
+name: "Joystash: session cache"
 version: 1.0.0
 summary: A fictional web app keeps its sessions in a Redis instance that anyone on the network can talk to.
 briefing: |
-  CacheCade's dashboard stores logged-in sessions in Redis. Find out what the cache gives away.
+  Joystash's dashboard stores logged-in sessions in Redis. Find out what the cache gives away.
 objectives:
   - { id: loot, text: Read the secret the developers left in the cache, flag: cache-secret }
   - { id: admin, text: Become the dashboard administrator, flag: admin-session }
@@ -421,7 +421,7 @@ tags: [redis, no-auth, session]
 classification: { owasp: ["A07:2025", "A02:2025"] }
 source: { type: builtin, licence: MIT }
 services:
-  - { name: web, port: 8080, protocol: http, expose: proxy, description: CacheCade dashboard }
+  - { name: web, port: 8080, protocol: http, expose: proxy, description: Joystash dashboard }
   - { name: cache, port: 6379, protocol: tcp, expose: tcp, description: Session cache (Redis 7) }
   - { name: metrics, port: 6379, protocol: tcp, expose: none, description: "Metrics cache, password-protected" }
 resources: { cpus: 0.25, memory: 128m, pids: 64 }
@@ -469,21 +469,21 @@ solver: solve/solve.py
 writeup: writeup.md
 ```
 
-**`labs/cachecade-redis/compose.yaml`**
+**`labs/joystash-redis/compose.yaml`**
 
 ```yaml
 services:
   web:
-    image: ghcr.io/cwsecur1ty/iav-lab-cachecade-web@sha256:<pinned>
+    image: ghcr.io/cwsecur1ty/iav-lab-joystash-web@sha256:<pinned>
     user: "10001:10001"
     depends_on: { cache: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"], interval: 5s, retries: 12 }
   cache:
-    image: ghcr.io/cwsecur1ty/iav-lab-cachecade-redis@sha256:<pinned>   # redis:7-alpine + seed script
+    image: ghcr.io/cwsecur1ty/iav-lab-joystash-redis@sha256:<pinned>   # redis:7-alpine + seed script
     command: ["redis-server", "--protected-mode", "no", "--save", "", "--appendonly", "no"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 10 }
   metrics:
-    image: ghcr.io/cwsecur1ty/iav-lab-cachecade-redis@sha256:<pinned>
+    image: ghcr.io/cwsecur1ty/iav-lab-joystash-redis@sha256:<pinned>
     command: ["redis-server", "--requirepass", "lab-only-9f3c1e7a2b", "--save", ""]
     healthcheck: { test: ["CMD", "redis-cli", "-a", "lab-only-9f3c1e7a2b", "--no-auth-warning", "ping"], interval: 3s, retries: 10 }
 ```
@@ -507,10 +507,10 @@ T = json.loads(os.environ["IAV_TARGETS"])
 r = redis.Redis(host=T["cache"]["host"], port=T["cache"]["port"], socket_timeout=5)
 flags, checks = {}, {}
 try:
-    flags["cache-secret"] = r.get("cachecade:dev:secret").decode()
+    flags["cache-secret"] = r.get("joystash:dev:secret").decode()
     sid = uuid.uuid4().hex
     r.set(f"session:{sid}", json.dumps({"user": "admin", "role": "admin"}))
-    page = requests.get(T["web"]["url"] + "/admin", cookies={"cc_session": sid}, timeout=5).text
+    page = requests.get(T["web"]["url"] + "/admin", cookies={"joy_session": sid}, timeout=5).text
     flags["admin-session"] = page.split("FLAG:")[1].split()[0]
 except Exception as e:                       # patched control: AUTH required → no flags
     print(f"solver: {e!r}", file=sys.stderr)

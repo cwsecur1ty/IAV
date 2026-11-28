@@ -3,8 +3,9 @@
 Built 2026-11-27 on the workstation in [environment.md](environment.md) (Windows 11, Docker Desktop, Engine
 29.9.3). Scope: [roadmap.md](roadmap.md) → slice 1C, plus the 1B review follow-ups. **Approved** at Cameron's 1C
 review (2026-11-27) and committed as one local commit, with the follow-ups in
-[After the review](#after-the-review-before-the-first-push). **CI has not run on GitHub** (nothing is pushed);
-every job's commands were run locally, with the results below.
+[After the review](#after-the-review-before-the-first-push). Pushed to `phase-1` on 2026-11-28 (PR #1). **The first
+CI run on GitHub:** secrets and unit green; integration stopped at `iav up`'s preflight, see
+[findings](#first-ci-run-on-github-2026-11-28--findings). The results below are from the workstation.
 
 ## What was done since the 1B review
 
@@ -194,8 +195,10 @@ and the second-device check is recorded.
 ## Decisions
 
 D1-14…D1-19 were decided at the 1C review, and the open items at the go (2026-11-28) — see the roadmap's
-"Phase 1 decisions (1C review)" table and the decision log. Still open: renames for the other lab-name hits
-(proposals in [S3](#s3-lab-renames-after-the-pr-was-opened)) and the second-device result.
+"Phase 1 decisions (1C review)" table and the decision log. Still open: the F1 fix (preflight on Linux) and the
+`IAV_PRIVATE_TERMS` repository secret (F2) — see [findings](#first-ci-run-on-github-2026-11-28--findings); renames
+for the other lab-name hits (proposals in [S3](#s3-lab-renames-after-the-pr-was-opened)); and the second-device
+result.
 
 ## The go (2026-11-28)
 
@@ -219,7 +222,7 @@ go. The other renames are **proposals for Cameron**.
 
 | # | Lab (ID) | What the search found | Verdict |
 |---|---|---|---|
-| 12 | CacheCade (`cachecade-redis`) | LSI/Broadcom **MegaRAID CacheCade**, an SSD caching feature ([Thomas-Krenn](https://www.thomas-krenn.com/en/wiki/MegaRAID_CacheCade_SSD_Cache_overview), [Dell](https://www.dell.com/support/article/SLN156205/fr)). Also a PyPI package `cachecade`, a Flask caching decorator with a Redis backend ([PyPI](https://pypi.org/project/cachecade/)) | **Renamed → Larderbox** (`larderbox-redis`); no product hits |
+| 12 | CacheCade (`cachecade-redis`) | LSI/Broadcom **MegaRAID CacheCade**, an SSD caching feature ([Thomas-Krenn](https://www.thomas-krenn.com/en/wiki/MegaRAID_CacheCade_SSD_Cache_overview), [Dell](https://www.dell.com/support/article/SLN156205/fr)). Also a PyPI package `cachecade`, a Flask caching decorator with a Redis backend ([PyPI](https://pypi.org/project/cachecade/)) | **Renamed → Joystash** (`joystash-redis`); no hits. Keeps the arcade pun (joystick + stash). "Larderbox", checked first, was also clean but doesn't fit an arcade chain |
 | 15 | Skyforge (`skyforge-ssrf`) | **Skyforge**, an MMORPG by Allods Team with Obsidian, published by My.com, 2015, on PC, PS4, Xbox One and Switch ([Wikipedia](https://en.wikipedia.org/wiki/Skyforge), [Steam](https://store.steampowered.com/app/414530)) | **Renamed → Fogwick** (`fogwick-ssrf`); no hits |
 | 10 | Quokka Rides (`quokka-jwt`) | **Quokka** (formerly Kryptowire), a mobile-app security vendor, in the same industry as IAV ([quokka.io](https://quokka.io/company)) | Propose **Numbat Rides** (`numbat-jwt`); no hits |
 | 7 | Invoicer (`invoicer-xxe`) | **Invoicer.ai**, an invoicing SaaS that claims more than 1.1M customers, plus several apps named "Invoicer" ([SourceForge](https://www.sourceforge.net/software/product/Invoicer)) | Propose **Tallycrate** (`tallycrate-xxe`); no hits |
@@ -236,6 +239,80 @@ go. The other renames are **proposals for Cameron**.
 Only 1, 12 and 15 are built so far. The others exist only in the docs, so renaming them is cheap until they
 are built. The `oldtown-distro`, `bannerbay-services` and `weakcipher-tls` labs proposed for `infra-core`
 weren't checked; they aren't among the 15.
+
+**What the rename changed** (a separate commit on `phase-1`, made after the PR was opened):
+
+| | Joystash (`joystash-redis` **1.2.0**, was `cachecade-redis` 1.1.0) | Fogwick (`fogwick-ssrf` **1.1.0**, was `skyforge-ssrf` 1.0.1) |
+|---|---|---|
+| Brand | Joystash, a fictional arcade chain | Fogwick Cloud, a fictional hosting company |
+| Names the lab serves | cookie `joy_session`; env vars `JOY_*`, `JOYSTASH_ROLE`; cache keys `joystash:*` | `metadata.fogwick.internal`, `storage.fogwick.internal`; bucket `fogwick-backups`; header `X-Fogwick-Metadata-Token*`; presign parameters `X-Fog-*`; user-data `FOG_*`; region `fw-north-1`; key prefix `FOGT` |
+| Unchanged | services, ports, flags, variants, the solver's steps, ground-truth entries | the same, plus D1-8: a hostname, never `169.254.169.254` |
+
+- **Versions** are MINOR bumps under lab-format §9 (served names and behaviour change). Image names follow
+  the new IDs, and each CHANGELOG says the lab was renamed.
+- **Files changed:** catalogue, lab-format (worked example B), benchmark, ux, the wireframe fixtures, two
+  comments in `api/`, and the schema test's lab ID.
+- **Records left as they were:** the 1B review, the spike records in environment.md, `spikes/`, the review
+  screenshots, and the roadmap's decision tables and log. Each now carries a one-line note about the rename
+  instead.
+- **Wireframe screenshots:** 18 re-rendered: dashboard ×3, workspace ×7, first run ×2, benchmark run ×2,
+  launch ×3 and the palette. The render was checked first against the committed images from the old
+  sources: 13 states were pixel-identical; the rest differ only in the ticking timer, focus or
+  anti-aliasing. The old-to-new diffs then cover only the renamed text. Catalogue, lab detail and the index
+  don't show the names and are unchanged.
+- **Checks** (2026-11-28, workstation):
+  - ruff clean; pytest **212 passed** (the CI unit job's commands in the pinned Python image).
+  - `iav labs build`, then `iav lab test` on a throwaway data volume with a throwaway account, as in CI:
+    **6/6 PASS**: `acme-shop-sqli` 1.0.0, `fogwick-ssrf` 1.1.0 and `joystash-redis` 1.2.0, each vulnerable
+    (every flag a match) and patched (no flag).
+  - The Fogwick solver's user-data parsing was checked against the metadata service's template: it reads the
+    endpoint and both buckets, not its fallbacks.
+  - Your stack was stopped for the test and restarted afterwards on `iav-data`, now on the current code. The
+    throwaway volume and its token file were removed.
+
+## First CI run on GitHub (2026-11-28) — findings
+
+[PR #1](https://github.com/cwsecur1ty/IAV/pull/1), run `46168658996`, on `ubuntu-latest`, which is now
+**Ubuntu 26.04** (image 20261122.9.1) with Docker Engine **29.4.2** and Compose **v5.1.3**. Not re-run.
+
+| Job | Result |
+|---|---|
+| secrets | ✓ (6 s): gitleaks, 8 commits scanned, no leaks found. **But see F2** |
+| unit | ✓ (37 s): ruff "All checks passed!", **212 passed**, `tsc` and the SPA build OK |
+| integration | ✗ (20 s): the six lab images built; **`iav up` failed in preflight (F1)**, so nothing after it ran |
+
+**F1 — preflight reports port 80 "used by another process" on Linux (blocking; a product bug, not a flake).**
+The step printed `FAIL listeners 80 (IAV_LABS_HTTP_PORT) is used by another process` (the route check
+passed). On Linux, `port_free_posix()` in `tools/iav/__main__.py` returns False for *any* `OSError` from a
+test bind, including `EACCES`. A non-root user, such as the runner's, may not bind ports below 1024. Docker
+publishes port 80 fine, because dockerd runs as root. So the check fails without finding a conflict, and the
+message names the wrong cause. Reproduced locally in `python:3.12-slim` as uid 1001 with
+`net.ipv4.ip_unprivileged_port_start=1024` (the stock Linux value):
+`port_free_posix('127.0.0.1', 80) = False` (raw bind: `PermissionError 13`), while port 8470 returns `True`.
+Docker Desktop on Windows never takes this path (it lists listeners with `Get-NetTCPConnection`). Any Linux
+user who runs `iav up` without root would hit the same false FAIL. *Consequence:* the buildx check,
+`iav setup`, `iav lab test` and the integration tests have **not run on Linux yet**.
+*Proposed fix (needs your go):* tell the errors apart. `EADDRINUSE` stays a FAIL (in use). For `EACCES`, list
+the listeners instead (`ss -ltnH` from iproute2, on the runner) and PASS when nothing listens, noting that
+the port is privileged and Docker publishes it as root. Also make the message say which case it was.
+*Not recommended:* moving `IAV_LABS_HTTP_PORT` off 80 in CI, which would hide the bug from Linux users.
+
+**F2 — CI's gitleaks ran without the private terms.** The step's environment shows `IAV_PRIVATE_TERMS:`
+empty: GitHub would show `***` for a set secret, and the script's "private term(s) added" line is missing.
+The GitHub API lists **no Actions secrets on the repo**: no variables, no environments, and no Dependabot or
+Codespaces secrets either. The secret isn't stored where Actions reads it. Pushing leaked nothing: the
+full-history scan run locally before the push, with the Windows username, the computer name and the Gmail
+local part as terms, found nothing. *To fix (yours):* Settings → Secrets and variables → Actions → **New
+repository secret** `IAV_PRIVATE_TERMS` (comma-separated). *Optional hardening:* make `tools/ci/gitleaks.py`
+print a notice when no terms are set, so this shows in the log rather than passing silently. Fork PRs never
+get secrets, so it shouldn't fail.
+
+**F3 — minor:** the integration job's upload step warns "No files were found with the provided path:
+artifacts/" because the job stopped before anything wrote there. This is expected while F1 blocks; the
+`unit-results` artifact was uploaded.
+
+Also checked: the run's token was `Contents: read, Metadata: read`; Actions' default workflow permissions are
+`read`, and Actions can't approve pull requests.
 
 ## Notes
 

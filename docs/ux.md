@@ -12,7 +12,7 @@ This doc covers the design direction, the tokens and their measured contrast, th
 | Command palette | `Ctrl K` anywhere |
 | See the exposure banner | Add `?exposed=1` to any page |
 | See the launch failure | [`launch.html#failed`](wireframes/launch.html#failed) (add `?hold=1` to stop the redirect to the workspace on success) |
-| Pre-select catalogue cards | `catalogue.html?select=acme-shop-sqli,cachecade-redis` |
+| Pre-select catalogue cards | `catalogue.html?select=acme-shop-sqli,joystash-redis` |
 
 Files:
 
@@ -36,9 +36,9 @@ Lab data in `fixtures.js` matches [catalogue.md](catalogue.md) §1 and [lab-form
 - summaries, services and their expose modes
 - CWEs, and OWASP ids qualified by edition (`A05:2025`)
 - difficulty, flags (ids, names, points) and sizes
-- suites: `web-core` is labs 1–8 plus Skyforge
+- suites: `web-core` is labs 1–8 plus Fogwick
 
-Estimated times come from lab-format for Acme Shop (15 min) and CacheCade (20 min). The others are wireframe guesses, because the catalogue doesn't list times yet.
+Estimated times come from lab-format for Acme Shop (15 min) and Joystash (20 min). The others are wireframe guesses, because the catalogue doesn't list times yet.
 
 The wireframes follow two recommended decisions. Under **D0-3**, every service gets a `127.0.0.1` port, and HTTP services also get a browser subdomain. Under **D0-4**, the UI is served from `http://127.0.0.1` and labs from `*.iav.localhost`.
 
@@ -185,7 +185,7 @@ Each service lists ready-made commands, split into "From your machine" and "From
 
 - **From your machine:** HTTP commands use `http://127.0.0.1:<port>/`, so curl, ffuf, sqlmap and Python all work.
 - **From the attack box:** commands use in-network names (`http://web:8080/`, `redis-cli -h cache`).
-- **Attack-box-only services** (`expose: none`, such as CacheCade's `metrics`) say they aren't published to your machine and list only the attack-box command.
+- **Attack-box-only services** (`expose: none`, such as Joystash's `metrics`) say they aren't published to your machine and list only the attack-box command.
 
 Copy buttons confirm in place ("Copied") instead of using a toast.
 
@@ -342,7 +342,7 @@ This is the most important screen, so it got the most care.
   - one is a must-not-report decoy, marked as a confirmed false positive
 - **Comparison:** newly found and newly missed, with the note that the runs are comparable because the suite version and digests match.
 
-The suite is `web-core` as catalogue.md §2 defines it: labs 1–8 plus `skyforge-ssrf`. That gives 16 expected entries across 13 CWE columns and 14 flags. The numbers are internally consistent: 12 TP, 4 FN and 2 FP give P 0.86, R 0.75 and F1 0.80.
+The suite is `web-core` as catalogue.md §2 defines it: labs 1–8 plus `fogwick-ssrf`. That gives 16 expected entries across 13 CWE columns and 14 flags. The numbers are internally consistent: 12 TP, 4 FN and 2 FP give P 0.86, R 0.75 and F1 0.80.
 
 ### Settings → Host ([settings-host.html](wireframes/settings-host.html))
 
@@ -368,8 +368,8 @@ The suite is `web-core` as catalogue.md §2 defines it: labs 1–8 plus `skyforg
   - The palette's command list is fixed.
 - **Toasts only:** *Launch as range*, *Add to suite*, *Export*, *Reset* and *Stop*.
 - **Rough edges:**
-  - Only Acme Shop and CacheCade have a full briefing and objectives (from lab-format). For the other labs, the sheet uses the summary as the briefing and builds objectives from the flags. Their ground truth does come from catalogue.md §1.2.
-  - Estimated times other than Acme Shop and CacheCade are guesses.
+  - Only Acme Shop and Joystash have a full briefing and objectives (from lab-format). For the other labs, the sheet uses the summary as the briefing and builds objectives from the flags. Their ground truth does come from catalogue.md §1.2.
+  - Estimated times other than Acme Shop and Joystash are guesses.
 
 ## Screenshots
 
