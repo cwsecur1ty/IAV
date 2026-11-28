@@ -1,3 +1,75 @@
+# Phase 1, slice 1C — review
+
+Built 2026-11-27 on the workstation in [environment.md](environment.md) (Windows 11, Docker Desktop, Engine
+29.9.3). Scope: [roadmap.md](roadmap.md) → slice 1C, plus the 1B review follow-ups. **Approved** at Cameron's 1C
+review (2026-11-27) and committed as one local commit, with the follow-ups in
+[After the review](#after-the-review-before-the-first-push). **CI has not run on GitHub** (nothing is pushed);
+every job's commands were run locally, with the results below.
+
+## What was done since the 1B review
+
+| Item | Result |
+|---|---|
+| Decisions D1-8…D1-13 | Recorded in the roadmap (decision table and log); CLAUDE.md gains the D1-11 rule (flags leave environment variables before any hosted or multi-user mode) and the D1-10 tmpfs rule; Phase 2 gains the out-of-band callback catcher (interactsh, MIT per its README), Phase 4 the flags-out-of-env item |
+| Redactions | Both local commits amended with `git filter-branch --index-filter` (byte-exact blob edits; author, dates and messages kept): **Phase 0 `12abf25`, 1A `b6a1dff`** (were `9625748`, `c2d89dc`). User-profile paths → `%USERPROFILE%\` in docs and `C:\Users\<user>\` in spike logs (a second pass caught a JSON-escaped (doubled-backslash) form in one log line); Wi-Fi LAN and WSL subnets → `<wifi-lan-subnet>` / `<wsl-vethernet-subnet>`; the two `/owa` log lines removed (the paragraph now says "two more requests … from another local process"). CPU and RAM details kept. Backup refs deleted; no stash; `origin/main` (`e9b3ae5`) is an ancestor, so a push is a fast-forward |
+| Guard | `.gitleaks.toml` (gitleaks defaults + Windows user paths + Git Bash/WSL user paths + private-LAN addresses outside 10.212/16, 10.213/16 and Docker's documented defaults), `tools/git-hooks/pre-commit` (pinned gitleaks v8.30.1 image on the staged changes, plus a rule for the local username generated at run time so the username is never committed; installed with `git config core.hooksPath tools/git-hooks`), `tools/ci/gitleaks.py` (full history in CI, plus terms from an optional `IAV_PRIVATE_TERMS` secret) |
+| 1B commit | **`c90cfc5`**, made through the hook ("no leaks found") |
+| D1-9 Valkey | cachecade **1.1.0** on `valkey/valkey:9.1.3-alpine` (BSD-3-Clause per its `COPYING`), by the lab agent; scanner identification check recorded (below and catalogue §1.2 #12) |
+| D1-8 skyforge | **1.0.1** (notes only): nothing assumed `169.254.169.254` probing; `expected[].notes` and the writeup say what a scanner needs |
+| D1-10 tmpfs | L-N07 now rejects any tmpfs without a `size` (3 new failing and 2 passing fixture cases); the capacity guard adds every tmpfs (IAV's `/tmp`, tmpfs over image `VOLUME`s, the lab's own, the sidecar's) to the memory limits — conservatively, since tmpfs pages already count against each container's limit |
+
+## What 1C built
+
+| Area | Where | Notes |
+|---|---|---|
+| CI workflow | `.github/workflows/ci.yml` | Three jobs on `ubuntu-latest`: **secrets** (gitleaks, full history), **unit** (ruff, pytest, `tsc`, SPA build), **integration** (lab and control-plane image builds, no-buildx assert, first run with a throwaway account, `iav lab test`, `tests/integration/`, artifacts). Actions pinned by commit SHA (`actions/checkout` v7.0.1, `actions/upload-artifact` v7.0.2); Python and Node run from the repo's pinned images; `permissions: contents: read`; nothing is pushed anywhere |
+| Schema pytest | `api/tests/test_schema_examples.py` | The Phase 0 scratch script as a test: schema is valid Draft 2020-12; §10/§11 examples and every repo lab validate; the 16 negative controls are rejected; every ```` ```yaml ```` block in `docs/*.md` parses |
+| Solver image | `deploy/solver/` | `localhost/iav-solver:dev`: python 3.12-slim (digest-pinned) + requests, redis, psycopg, pymongo, paramiko, PyJWT, lxml, smbprotocol, hash-locked with `uv pip compile --exclude-newer 2026-11-13`; uid 10001; built by `iav up` |
+| `iav lab test` | `tools/iav/` | Per lab: the default and every control variant. Launch through the API → run `solve.py` in the solver image on the instance's attack networks (read-only, `cap_drop ALL`, no egress, 256 MB, labelled `iav.role=solver`) → check each captured value with `iav-api`'s `flags verify` (match / no match only) → lab-format §6 verdicts → stop. `--json` for CI. Also `iav setup` (first run from the terminal, for CI) |
+| Lab detail API | `labs.py`, `docs/api.md` | `attackBox` (mode, networks), `solverChecks`, `solver`, `variants[].keep` |
+| Integration tests | `tests/integration/` | **isolation** a (lab egress: IP, DNS, host, Docker Desktop gateway and proxy, own gateway), b (sidecar egress), c (cross-instance; control plane), v (sidecars can't reach any Traefik listener, Traefik's API, the API or the proxy), D0-3 sidecar (no use of another sidecar's listener, no `ip addr add`, no raw socket, no ping, zero capabilities, read-only root, publishes nothing) and **positive controls**; **socket-proxy deny** (19 raw-HTTP requests → 403, 5 granted → 200, no buildx); **browser** (D1-4 lab-port page; gate screenshots); **exposure** (no IAV port answers on a non-loopback address of the host) |
+| Lint config | `ruff.toml` | E, F, W, B at 120 columns over api/, tools/, labs/, tests/ (spikes excluded); the existing findings fixed |
+| Dev locks | `api/requirements-dev.*`, `tests/integration/requirements.*` | + ruff 0.17.5; pytest 9.2.0, playwright 1.65.1 — Linux hashes (CI); on Windows use a scratch venv |
+
+## Evidence (commands run, real results)
+
+| Check | Result |
+|---|---|
+| `python tools/ci/gitleaks.py` with `IAV_PRIVATE_TERMS=<your username>` (secrets job) | full history: **no leaks found** |
+| Pre-commit hook, staged throwaway files | a bad file → **exit 1**, each line caught by the right rule: Windows path, JSON-escaped path, Git Bash-style user path, 192.168.x, 10.x outside IAV, 172.20.x, the local username; a good file (placeholders, IAV ranges, Docker defaults, the RFC 1918 block names, "Cameron's camera") → **exit 0** |
+| unit job, in `python:3.12-slim` as uid 1001 (as CI runs it) | `ruff check .`: **All checks passed!**; pytest **212 passed** |
+| unit job, `tsc` + build in `node:24-alpine` as uid 1001 with a clean `npm ci` | typecheck exit 0; `vite build` ✓ |
+| `actionlint` 1.7.12 (pinned image) on `ci.yml` | exit 0, no findings |
+| No-buildx step (exact commands) | `cli-plugins: docker-compose`; `docker buildx` → "unknown command" (exit 1) |
+| `iav labs build` (all) | 6 lab images; IDs identical to the lab agent's builds (reproducible) |
+| `iav up` | preflight PASS ×3; labs load with lint 0/0: acme 1.0.0, cachecade 1.1.0, skyforge 1.0.1 |
+| **`iav lab test`** (all labs) | **6/6 PASS** — acme vulnerable `admin-panel: match` / patched none; cachecade vulnerable `cache-secret` + `admin-session: match` / patched none; skyforge vulnerable `metadata` + `private-object` + `public-bucket: match` / patched none. `labtest.json` contains no flag values |
+| Verdict negatives (fake solver results through the real launch and flag check) | wrong value → FAIL (`no match`); flag missing → FAIL; control solver crashed (exit 2) → FAIL; control captured a flag → FAIL |
+| **Integration suite** (Windows host, Chrome 158 via Playwright 1.65.2) | **64 passed** in 107 s: 38 isolation (incl. positive controls), 25 socket-proxy (19 denied → 403, 5 granted → 200, no-buildx), 2 browser, 1 exposure |
+| `iav setup` | on a fresh review volume: "IAV is set up: account … created, signed in" |
+| Gate screenshots | `docs/screenshots/phase-1c/gate-01-login`, `-02-dashboard`, `-03-launch`, `-04-access-tab` |
+
+**Not run:** the workflow on GitHub (nothing pushed); the integration job on a Linux Docker Engine (the
+integration tests ran on Docker Desktop from the Windows host); the second-device LAN check (yours, below).
+
+### Scanner identification (D1-9, run by the lab agent on its lab harness)
+
+| Scanner | Redis 7.2.17 vuln / patched | Valkey 9.1.3 vuln / patched | How |
+|---|---|---|---|
+| Nuclei v3.11.1, nuclei-templates v10.5.3 (12 Redis-protocol templates) | yes (`exposed-redis`, `redis-default-logins`, `redis-info`, 4 CVE templates) / yes (`redis-detect`) | **yes, the same 12** / yes (`redis-detect`) | run |
+| Kanine `service_fingerprint` | yes, version 7.2.17 / yes | **yes**, product Redis, version 7.2.4 / yes | run (from a read-only copy) |
+| Kanine CVE mapping / Nuclei integration | no Redis CVEs | same | static |
+| Sero | no native Redis check; covered through its Nuclei route | same, by inference | static |
+
+Findings worth knowing for Phase 2: Valkey reports a constant `redis_version:7.2.4`, so banner checks map old
+Redis CVEs onto it — Nuclei's CVE-2025-49844/46817/46818/46819 templates fire on Valkey *and fired on the fixed
+Redis 7.2.17*, so the 1.0.0 decoy was already wrong in practice (now decoy above `possible`, tolerated at
+`possible`; D1-15). The templates volume is nuclei-templates **v10.5.3** (published 2026-11-27 05:32 UTC; the
+volume's `.new-additions` list matches that release's notes) — fetched the day it came out, which is fine for
+a throwaway check; Phase 2 pins a release and records it per run (D1-17). Kanine reports "Exposed Redis Service" (high) on the password-protected `metrics` and on the
+patched `cache` from the port alone. Nuclei's JavaScript templates returned 2 of 12 matches once, 12 on every
+later run.
+
 ## After the review (before the first push)
 
 ### Decisions applied
