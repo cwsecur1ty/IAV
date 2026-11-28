@@ -103,7 +103,7 @@ confirmed its premise; say if you'd rather re-decide it.
 |---|---|
 | Top-level `permissions: contents: read` | was already there; no job widens it |
 | Actions pinned to full commit SHAs | `actions/checkout` `3d3c42e5…` = v7.0.1 and `actions/upload-artifact` `cf430e03…` = v7.0.2, re-verified against the tags through the GitHub API; no other `uses:` |
-| Triggers | **`pull_request` only** — removed `push: main` and `workflow_dispatch`; no `pull_request_target`. Consequence: nothing runs on `main` after a merge, and pushing `phase-1` runs nothing until the PR exists. Say if you want `push: main` back for post-merge runs |
+| Triggers | `pull_request`, `push` to `main` and `workflow_dispatch` (restored at the go, 2026-11-28, so `main` gets a result after every merge and the README can show a badge); never `pull_request_target`; the same read-only token for every trigger. Pushing a branch other than `main` runs nothing until its PR exists. `concurrency` cancels only superseded **PR** runs (`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`), so no merge's run on `main` is cancelled by the next one |
 | Dependabot | `.github/dependabot.yml`: `github-actions`, weekly, all actions grouped into one PR, `cooldown.default-days: 14` (matches the two-week pinning rule; security updates aren't delayed) |
 | Also | `persist-credentials: false` on every checkout; images by digest; Python deps `--require-hashes`; no PR-controlled text in `run:` steps; artifacts hold no flag values (`labtest.json` has match/no-match only and masks `IAV{…}` in solver stderr) |
 
@@ -137,16 +137,16 @@ username field — the generic review account name; its password never appears.
 
 | # | Where | What | Proposal |
 |---|---|---|---|
-| S1 | wireframes `workspace-dark-terminal`, `-logs`, `-stop-confirm`, `-topology` (and `docs/wireframes/workspace.html`) | Placeholder addresses `10.89.4.x` / `10.89.4.0/24`, from before IAV's ranges were chosen (allowlisted in `.gitleaks.toml` for that reason) | Leave for the push; replace with `10.213.x` in a normal later commit (Phase 3 rework of those screens) and drop the allowlist entry |
-| S2 | wireframes `dashboard-*` (3) | "Latest benchmark scores" shows invented precision/recall/F1 for **Nuclei 3.3.7** — a real scanner — next to Kanine and Sero | Label the panel as sample data or use a fictional scanner name, before the repo is public if it is going to be |
-| S3 | `labs/cachecade-redis`, `labs/skyforge-ssrf` (names on screenshots and in text) | **CacheCade** is also the name of an LSI/Broadcom MegaRAID caching product; **Skyforge** is the title of a published online game (reviewers' knowledge, not checked online) | A naming question for you: keep (fictional brands with "nothing here is real" footers, no trade dress) or rename both before the first public push, while no benchmark run references the lab IDs |
-| S4 | 1A screenshots, first-run and settings wireframes | Show the old `49200–49299` tool-port range (now 41200–41299, D1-2) | Historical, leave |
+| S1 | wireframes `workspace-dark-terminal`, `-logs`, `-stop-confirm`, `-topology` (and `docs/wireframes/workspace.html`) | Placeholder addresses `10.89.4.x` / `10.89.4.0/24`, from before IAV's ranges were chosen (allowlisted in `.gitleaks.toml` for that reason) | Leave for the push; replace with `10.213.x` in a normal later commit (Phase 3 rework of those screens) and drop the allowlist entry. **Decided (go): later, as proposed** |
+| S2 | wireframes `dashboard-*` (3) | "Latest benchmark scores" shows invented precision/recall/F1 for **Nuclei 3.3.7** — a real scanner — next to Kanine and Sero | Label the panel as sample data or use a fictional scanner name, before the repo is public if it is going to be. **Done at the go:** the row is now the fictional **Examplescan 1.4.2** (no web hits for the name); the three PNGs re-rendered — the same render of the unchanged page matched the old PNGs pixel for pixel first. No other real product sits next to invented scores in the wireframes (the workspace mock's `nmap`/`sqlmap`/`ffuf` are the attack box's tools, not scored; Kanine and Sero are yours) |
+| S3 | `labs/cachecade-redis`, `labs/skyforge-ssrf` (names on screenshots and in text) | **CacheCade** is also the name of an LSI/Broadcom MegaRAID caching product; **Skyforge** is the title of a published online game (reviewers' knowledge, not checked online) | A naming question for you: keep (fictional brands with "nothing here is real" footers, no trade dress) or rename both before the first public push, while no benchmark run references the lab IDs. **Decided (go): rename both**, web-check all 15 names — see [S3](#s3-lab-renames-after-the-pr-was-opened) |
+| S4 | 1A screenshots, first-run and settings wireframes | Show the old `49200–49299` tool-port range (now 41200–41299, D1-2) | Historical, leave. **Decided (go): leave** |
 | S5 | dashboards (1A/1B/1C) | Docker Engine 29.9.3 and ~6 GiB free memory; local clock times | You kept CPU/RAM details; leave |
 
 Not part of the screenshots but checked at the same time: the author e-mail on the local commits is the
 same personal address already on the two commits that are on GitHub (`9584cf5`, `e9b3ae5`), so pushing adds
 no new exposure. Using GitHub's noreply address instead would mean another amend of all three local commits —
-only if you want it.
+only if you want it. **Done at the go** — see [The go](#the-go-2026-11-28).
 
 ## The second-device check (yours)
 
@@ -161,7 +161,8 @@ the guard would refuse it). The same-host half is automated (`test_exposure.py`)
 failures are findings.*
 
 **What goes up:** branch `main` as it is after the 1C commit — `9584cf5` and `e9b3ae5` (already on GitHub),
-then `12abf25` Phase 0, `b6a1dff` 1A, `c90cfc5` 1B and the 1C commit. Nothing else: there are no other local
+then Phase 0, 1A, 1B and 1C (`9e89ec0`, `a3d1a81`, `7461bde`, `17bd0a4` after the noreply rewrite) and the
+commits made at the go. Nothing else: there are no other local
 refs or stashes, and git-ignored files (`iav.local.*`, `artifacts/`, `node_modules/`, `web/dist/`,
 `.git/gitleaks.local.toml`) aren't tracked. No images are pushed anywhere; CI builds them on the runner only.
 
@@ -174,7 +175,8 @@ refs or stashes, and git-ignored files (`iav.local.*`, `artifacts/`, `node_modul
    approval for workflows from outside collaborators. If the repo is public, remember that the spike logs,
    screenshots and docs become public with the history.
 3. On your go: `git push origin main:refs/heads/phase-1` — a new branch, not `main` — and open a pull request
-   into `main`. CI triggers on `pull_request` only, so the PR is what starts all three jobs; `main` is untouched.
+   into `main`. Pushing `phase-1` itself runs nothing (`push` runs only on `main`); the PR starts all three
+   jobs; `main` is untouched.
 4. If anything fails, the first failures come to you as **findings** (job, step, log excerpt, the Docker
    Desktop vs Linux Engine difference it points to) — not re-runs. Fixes then land as ordinary commits on
    `phase-1`; nothing is force-pushed, on any branch.
@@ -191,8 +193,49 @@ and the second-device check is recorded.
 
 ## Decisions
 
-D1-14…D1-19 were decided at the 1C review — see the roadmap's "Phase 1 decisions (1C review)" table and the
-decision log. Still open: S2 and S3 above, whether to bring back `push: main` in CI, and the second-device result.
+D1-14…D1-19 were decided at the 1C review, and the open items at the go (2026-11-28) — see the roadmap's
+"Phase 1 decisions (1C review)" table and the decision log. Still open: renames for the other lab-name hits
+(proposals in [S3](#s3-lab-renames-after-the-pr-was-opened)) and the second-device result.
+
+## The go (2026-11-28)
+
+Cameron's go for the first push, with three changes first:
+
+| # | Change | Result |
+|---|---|---|
+| 1 | Author identity | The four unpushed commits rewritten so author **and** committer are Cameron's GitHub noreply address (`<id>+<login>@users.noreply.github.com`, taken from the GitHub account `gh` is signed in as, which owns the repo — the message had a placeholder). Only the e-mail inside the author/committer lines and the parent pointers changed: names, dates, time zones, messages and **trees are byte-identical** (checked per commit). `12abf25`→`9e89ec0`, `b6a1dff`→`a3d1a81`, `c90cfc5`→`7461bde`, `7d4401a`→`17bd0a4`; `9584cf5` and `e9b3ae5` untouched. The repo's local git config now has `user.email` = that address and `user.name` = `Cameron` (the name already on the commits; without it git would fall back to the Windows account name) |
+| 2 | CI triggers | `push: branches: [main]` and `workflow_dispatch` restored next to `pull_request`, same read-only permissions; only PR runs are cancelled by newer pushes. actionlint 1.7.12 exit 0; zizmor 1.32.0 regular/pedantic "No findings" (1 suppressed), auditor: the same `secrets-outside-env` as before |
+| 3 | S2 | Done (table above) |
+| — | Found while editing this file | The 1C-review update to this document (a script) dropped everything above "After the review" — the title, what 1C built and all the evidence — and that truncated file went into the 1C commit. Restored from the full copy read just before the script ran (session transcript), with the script's edits re-applied; the part from "After the review" on matched the committed file byte for byte. Restored in its own commit rather than folded into 1C, so the rewrite above changed identities only |
+
+Then: the full-history gitleaks scan rerun, `git push origin main:refs/heads/phase-1`, the PR into `main`, and the
+first CI run reported as findings (below).
+
+## S3: lab renames (after the PR was opened)
+
+Web check, 2026-11-28: one web search per name, plus one per candidate name. "Notable" means a known product,
+company or game, not every small app that shares a name. CacheCade and Skyforge are renamed, as decided at the
+go. The other renames are **proposals for Cameron**.
+
+| # | Lab (ID) | What the search found | Verdict |
+|---|---|---|---|
+| 12 | CacheCade (`cachecade-redis`) | LSI/Broadcom **MegaRAID CacheCade**, an SSD caching feature ([Thomas-Krenn](https://www.thomas-krenn.com/en/wiki/MegaRAID_CacheCade_SSD_Cache_overview), [Dell](https://www.dell.com/support/article/SLN156205/fr)). Also a PyPI package `cachecade`, a Flask caching decorator with a Redis backend ([PyPI](https://pypi.org/project/cachecade/)) | **Renamed → Larderbox** (`larderbox-redis`); no product hits |
+| 15 | Skyforge (`skyforge-ssrf`) | **Skyforge**, an MMORPG by Allods Team with Obsidian, published by My.com, 2015, on PC, PS4, Xbox One and Switch ([Wikipedia](https://en.wikipedia.org/wiki/Skyforge), [Steam](https://store.steampowered.com/app/414530)) | **Renamed → Fogwick** (`fogwick-ssrf`); no hits |
+| 10 | Quokka Rides (`quokka-jwt`) | **Quokka** (formerly Kryptowire), a mobile-app security vendor, in the same industry as IAV ([quokka.io](https://quokka.io/company)) | Propose **Numbat Rides** (`numbat-jwt`); no hits |
+| 7 | Invoicer (`invoicer-xxe`) | **Invoicer.ai**, an invoicing SaaS that claims more than 1.1M customers, plus several apps named "Invoicer" ([SourceForge](https://www.sourceforge.net/software/product/Invoicer)) | Propose **Tallycrate** (`tallycrate-xxe`); no hits |
+| 11 | OrbitQL (`orbitql-graphql`) | The exact name of the query language of the open-source Orbit-RS project ([docs](https://turingworks.github.io/orbit-rs/content/server/ORBITQL_COMPLETE_DOCUMENTATION.html)). The project is small, but in the same domain | Propose **OrreryQL** (`orreryql-graphql`); no hits |
+| 5 | DocuVault (`docuvault-portal`) | No exact hit, but one letter away from **Docsvault**, a document-management product sold since 2003, in the same domain ([Capterra](https://www.capterra.com/p/125213/Docsvault/)) | Propose **Folderwell** (`folderwell-portal`) or keep; no hits |
+| 2 | Ledgerly | Several small finance apps, such as an iOS net-worth tracker and some expense trackers ([App Store](https://apps.apple.com/app/id6773573490)) | Keep (none is notable) |
+| 14 | FileFerry | A 2026 Shopify app and two small open-source file-transfer tools ([Shopify](https://apps.shopify.com/fileferry), [GitHub](https://github.com/ColumPaget/fileferry)) | Keep (all small, though in the same domain) |
+| 9 | TaskTide | Small iOS task apps and a CodeCanyon template ([App Store](https://apps.apple.com/us/app/tasktide-taskmanagement/id6754100917)) | Keep |
+| 8 | Snapfolio | A portfolio builder on Product Hunt with 5 followers ([Product Hunt](https://www.producthunt.com/products/snapfolio)) | Keep |
+| 3 | ParcelPost | No product by that name. "Parcel post" is also a generic postal term | Keep |
+| 1 | Acme Shop | "Acme" is the stock placeholder name; only small demos and templates use it | Keep |
+| 4, 6, 13 | PingHub, GreetCard, Harbourline | No exact hits. The closest is Harborline Interactive, an indie developer | Keep |
+
+Only 1, 12 and 15 are built so far. The others exist only in the docs, so renaming them is cheap until they
+are built. The `oldtown-distro`, `bannerbay-services` and `weakcipher-tls` labs proposed for `infra-core`
+weren't checked; they aren't among the 15.
 
 ## Notes
 

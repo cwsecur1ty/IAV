@@ -1,21 +1,26 @@
 # IAV CI (roadmap Phase 1, slice 1C). Runs on ubuntu-latest; every tool runs from a pinned image or from the
 # repo's own scripts. Nothing is pushed to any registry: images are built and used on the runner only.
 #
-# Hardening (1C review): `pull_request` is the only trigger — never `pull_request_target`, which would run
-# with the base repo's secrets and a write token on a fork's code. The token is read-only, every action is
+# Hardening (1C review): triggers are `pull_request`, `push` to main (a result after every merge, for the
+# README badge) and `workflow_dispatch` — never `pull_request_target`, which would run with the base repo's
+# secrets and a write token on a fork's code. The token is read-only for every trigger, every action is
 # pinned to a full commit SHA (Dependabot proposes updates, .github/dependabot.yml), checkout never persists
 # credentials, and no step interpolates PR-controlled text (titles, branch names) into a shell.
 name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a PR cancels that PR's older run; runs on main are never cancelled, so every merge gets a result.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PY_IMAGE: python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b

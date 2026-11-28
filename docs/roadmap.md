@@ -10,7 +10,7 @@ workspace polish).
 | Phase | State | Gate | Evidence |
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
-| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push pending** — Cameron sets the `IAV_PRIVATE_TERMS` secret and read-only Actions, then gives the go | CI green, solvers pass, screenshots, a connection from another host is refused | — |
+| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)) | CI green, solvers pass, screenshots, a connection from another host is refused | — |
 | 2. Benchmark mode | Not started | Cameron reviews the first accuracy reports for Kanine and Sero | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
@@ -140,9 +140,11 @@ retried as flakes.)
       skyforge's ground truth checked for `169.254.169.254` assumptions (D1-8); tmpfs size caps counted in the
       capacity guard (D1-10).
 - [x] Before the first push (1C review): every screenshot under `docs/` reviewed for machine details (gitleaks
-      doesn't read images); the workflow hardened — `pull_request` is the only trigger (never
-      `pull_request_target`), read-only token, actions pinned to full commit SHAs, Dependabot for GitHub
-      Actions (`.github/dependabot.yml`); actionlint and zizmor clean.
+      doesn't read images); the workflow hardened — triggers `pull_request`, `push` to `main` and
+      `workflow_dispatch` (never `pull_request_target`), read-only token, actions pinned to full commit SHAs,
+      Dependabot for GitHub Actions (`.github/dependabot.yml`); actionlint and zizmor clean.
+- [x] At the go (2026-11-28): unpushed commits re-authored to the GitHub noreply address (local git config
+      set to match); the dashboard wireframe's real scanner replaced by a fictional one (S2).
 
 ### 2. Benchmark mode
 
@@ -264,6 +266,18 @@ retried as flakes.)
 ## Decision log
 
 Newest first. Each entry is dated and says who decided.
+
+- 2026-11-28 (Cameron, first-push go): go for D1-18 with three changes first — (1) rewrite the four unpushed
+  commits (Phase 0, 1A, 1B, 1C) so author and committer are Cameron's GitHub noreply address, keeping dates and
+  messages, leaving the two commits already on origin alone, and set the same address in the repo's local git
+  config; rerun the full-history gitleaks scan; (2) restore `push: branches: [main]` and `workflow_dispatch`
+  with the same read-only permissions, so `main` gets a CI result after every merge (README badge); (3) S2: no
+  real product names next to invented scores in wireframe fixture data — a fictional scanner instead. Then push
+  `main` to a new `phase-1` branch, open the PR into `main` and report the first CI run as findings. After the
+  PR: S3 — rename CacheCade and Skyforge, web-check all 15 lab names for collisions with notable tech products
+  or games and propose renames for other hits; commit the renames to `phase-1` before the merge and rerun
+  `iav lab test`. S1 later, as proposed; S4 left as is. `IAV_PRIVATE_TERMS` secret added and Actions set to
+  read-only by Cameron.
 
 - 2026-11-27 (Cameron, 1C review): outside IAV, every git command uses `git --no-optional-locks`, so it never
   writes `.git/index` (CLAUDE.md).
