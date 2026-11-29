@@ -1,0 +1,11 @@
+rule: L-M01
+stage: M
+title: lab.yaml validates against schemas/lab.v1.json
+severity: error
+pass:
+- {}
+fail:
+- manifest:
+    difficulty: trivial
+- manifest:
+    id: Bad_ID

@@ -1,0 +1,11 @@
+rule: L-M05
+stage: M
+title: egress is a warning
+severity: warn
+pass:
+- {}
+fail:
+- manifest:
+    network:
+      egress: true
+      egressReason: Needs to reach a fictional update server

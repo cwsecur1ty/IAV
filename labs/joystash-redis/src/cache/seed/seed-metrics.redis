@@ -1,0 +1,5 @@
+SET metrics:dashboard:views 0
+HSET metrics:daily:2026-11-24 visitors 1102 plays 3980 tokens_sold 9120
+HSET metrics:daily:2026-11-25 visitors 1288 plays 4211 tokens_sold 9830
+HSET metrics:daily:2026-11-26 visitors 1347 plays 4502 tokens_sold 10244
+SET metrics:retention:days 30

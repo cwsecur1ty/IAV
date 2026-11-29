@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Acme Shop{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='shop.css') }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('index') }}">Acme Shop</a>
+    <form class="search" action="{{ url_for('search') }}" method="get">
+      <input type="search" name="q" placeholder="Search products" value="{{ query or '' }}" aria-label="Search products">
+      <button type="submit">Search</button>
+    </form>
+    <nav>
+      {% if user %}<a href="{{ url_for('admin') }}">Staff portal</a> · <a href="{{ url_for('logout') }}">Sign out</a>
+      {% else %}<a href="{{ url_for('login') }}">Staff login</a>{% endif %}
+    </nav>
+  </header>
+  <main>{% block body %}{% endblock %}</main>
+  <footer>Acme Shop is a fictional retailer in an IAV training lab. Nothing here is real.</footer>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# THROWAWAY SPIKE. In the product the API writes one file per instance into this directory.
+http:
+  routers:
+    api:
+      rule: "Host(`iav.localhost`)"
+      entryPoints: [web]
+      service: api
+    a-web:
+      rule: "Host(`a-web.iav.localhost`)"
+      entryPoints: [web]
+      service: a-web
+    b-web:
+      rule: "Host(`b-web.iav.localhost`)"
+      entryPoints: [web]
+      service: b-web
+  services:
+    api:
+      loadBalancer:
+        servers:
+          - url: "http://api-stub:8000"
+    a-web:
+      loadBalancer:
+        servers:
+          - url: "http://a.sidecar:8080"   # network alias set by the generated override
+    b-web:
+      loadBalancer:
+        servers:
+          - url: "http://b.sidecar:8080"

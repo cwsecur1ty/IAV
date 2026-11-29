@@ -1,0 +1,10 @@
+# iav-solver: the image every lab solver runs in (lab-format §6). Client libraries only; no egress at run time.
+requests
+redis
+psycopg
+psycopg-binary
+pymongo
+paramiko
+PyJWT
+lxml
+smbprotocol

@@ -1,0 +1,22 @@
+rule: L-R01
+stage: R
+title: include/extends only inside the lab directory; never remote
+severity: error
+pass:
+- include:
+  - common.yaml
+- services:
+    web:
+      extends:
+        file: common.yaml
+        service: base
+fail:
+- include:
+  - https://example.com/compose.yaml
+- include:
+  - ../outside.yaml
+- services:
+    web:
+      extends:
+        file: /etc/compose.yaml
+        service: x

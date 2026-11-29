@@ -1,0 +1,18 @@
+rule: L-N08
+stage: N
+title: published ports
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      ports:
+      - target: 8080
+        published: '8080'
+- services:
+    iav-sidecar:
+      ports:
+      - target: 9000
+        published: '41200'
+        host_ip: 127.0.0.1

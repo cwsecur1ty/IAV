@@ -1,0 +1,10 @@
+# Build context for api/Dockerfile is the repo root: send only what the image needs.
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+.git
+docs
+spikes
+web/dist
+api/tests
+iav.local.env

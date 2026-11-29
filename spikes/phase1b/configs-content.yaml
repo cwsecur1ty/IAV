@@ -1,0 +1,31 @@
+# Spike 1B-a: file-based flag injection with Compose `configs.content`, run by the API's compose CLI
+# against the socket proxy (remote engine). Three services: read-only root, read-only root + tmpfs at the
+# target directory, writable root.
+name: spike-cfg
+services:
+  ro:
+    image: localhost/iav-sidecar:dev
+    entrypoint: ["sh", "-c", "ls -l /run/iav/flags/; cat /run/iav/flags/demo; echo; sleep 3600"]
+    read_only: true
+    user: "99:99"
+    configs: [{ source: demo, target: /run/iav/flags/demo, mode: 0400, uid: "99", gid: "99" }]
+    networks: [n]
+  ro_tmpfs:
+    image: localhost/iav-sidecar:dev
+    entrypoint: ["sh", "-c", "ls -l /run/iav/flags/; cat /run/iav/flags/demo; echo; sleep 3600"]
+    read_only: true
+    user: "99:99"
+    tmpfs: ["/run/iav/flags:size=64k,uid=99,gid=99,mode=0700"]
+    configs: [{ source: demo, target: /run/iav/flags/demo, mode: 0400, uid: "99", gid: "99" }]
+    networks: [n]
+  rw:
+    image: localhost/iav-sidecar:dev
+    entrypoint: ["sh", "-c", "ls -l /run/iav/flags/; cat /run/iav/flags/demo; echo; sleep 3600"]
+    user: "99:99"
+    configs: [{ source: demo, target: /run/iav/flags/demo, mode: 0400, uid: "99", gid: "99" }]
+    networks: [n]
+configs:
+  demo:
+    content: "IAV{spike-not-a-real-flag}"
+networks:
+  n: { internal: true, ipam: { config: [{ subnet: 10.213.250.0/24 }] } }

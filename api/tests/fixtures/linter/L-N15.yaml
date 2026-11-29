@@ -1,0 +1,15 @@
+rule: L-N15
+stage: N
+title: file-based configs/secrets
+severity: error
+pass:
+- configs:
+    c:
+      content: inline
+fail:
+- configs:
+    c:
+      file: /etc/passwd
+- secrets:
+    s:
+      file: ./key

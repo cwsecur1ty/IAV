@@ -1,0 +1,16 @@
+# Dependabot (1C review): version updates for the GitHub Actions used in .github/workflows/. Actions stay
+# pinned to full commit SHAs; Dependabot rewrites the SHA and its `# vX.Y.Z` comment together. The 14-day
+# cooldown matches the project's rule of pinning releases at least two weeks old (security updates are not
+# delayed by it).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 5

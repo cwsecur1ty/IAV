@@ -1,0 +1,1362 @@
+﻿# IAV networking spike - 20261127-100923 - EDGE_MASQ=false
+# Host: Microsoft Windows NT 10.0.26300.0; PowerShell 5.1.26100.9818
+
+### docker version
+> docker version
+    Client:
+     Version:           29.9.3
+     API version:       1.56
+     Go version:        go1.26.10
+     Git commit:        5457199
+     Built:             Tue Nov  3 21:46:10 2026
+     OS/Arch:           windows/amd64
+     Context:           desktop-linux
+    
+    Server: Docker Desktop 4.100.1 (247138)
+     Engine:
+      Version:          29.9.3
+      API version:      1.56 (minimum version 1.40)
+      Go version:       go1.26.10
+      Git commit:       70efc0e
+      Built:            Tue Nov  3 21:41:42 2026
+      OS/Arch:          linux/amd64
+      Experimental:     false
+     containerd:
+      Version:          v2.4.2
+      GitCommit:        b7a25261e029d68978bbf290df0a62fc819b3c51
+     runc:
+      Version:          1.5.3
+      GitCommit:        v1.5.3-0-g46365c62
+     docker-init:
+      Version:          0.19.0
+      GitCommit:        de40ad0
+    [exit 0]
+
+### docker compose version
+> docker compose version
+    Docker Compose version v5.7.1
+    [exit 0]
+
+### docker info (selected)
+> docker info --format ServerVersion={{.ServerVersion}} OS={{.OperatingSystem}} Kernel={{.KernelVersion}} NCPU={{.NCPU}} MemTotal={{.MemTotal}} Cgroup={{.CgroupVersion}} DefaultRuntime={{.DefaultRuntime}} Runtimes={{json .Runtimes}} SecurityOptions={{json .SecurityOptions}} Storage={{.Driver}}
+    ServerVersion=29.9.3 OS=Docker Desktop Kernel=6.18.33.2-microsoft-standard-WSL2 NCPU=20 MemTotal=7990837248 Cgroup=2 DefaultRuntime=runc Runtimes={"io.containerd.runc.v2":{"path":"runc","status":{"org.opencontainers.runtime-spec.features":"{\"ociVersionMin\":\"1.0.0\",\"ociVersionMax\":\"1.3.0\",\"hooks\":[\"prestart\",\"createRuntime\",\"createContainer\",\"startContainer\",\"poststart\",\"poststop\"],\"mountOptions\":[\"async\",\"atime\",\"bind\",\"defaults\",\"dev\",\"diratime\",\"dirsync\",\"exec\",\"iversion\",\"lazytime\",\"loud\",\"mand\",\"noatime\",\"nodev\",\"nodiratime\",\"noexec\",\"noiversion\",\"nolazytime\",\"nomand\",\"norelatime\",\"nostrictatime\",\"nosuid\",\"nosymfollow\",\"private\",\"ratime\",\"rbind\",\"rdev\",\"rdiratime\",\"relatime\",\"remount\",\"rexec\",\"rnoatime\",\"rnodev\",\"rnodiratime\",\"rnoexec\",\"rnorelatime\",\"rnostrictatime\",\"rnosuid\",\"rnosymfollow\",\"ro\",\"rprivate\",\"rrelatime\",\"rro\",\"rrw\",\"rshared\",\"rslave\",\"rstrictatime\",\"rsuid\",\"rsymfollow\",\"runbindable\",\"rw\",\"shared\",\"silent\",\"slave\",\"strictatime\",\"suid\",\"symfollow\",\"sync\",\"tmpcopyup\",\"unbindable\"],\"linux\":{\"namespaces\":[\"cgroup\",\"ipc\",\"mount\",\"network\",\"pid\",\"time\",\"user\",\"uts\"],\"capabilities\":[\"CAP_CHOWN\",\"CAP_DAC_OVERRIDE\",\"CAP_DAC_READ_SEARCH\",\"CAP_FOWNER\",\"CAP_FSETID\",\"CAP_KILL\",\"CAP_SETGID\",\"CAP_SETUID\",\"CAP_SETPCAP\",\"CAP_LINUX_IMMUTABLE\",\"CAP_NET_BIND_SERVICE\",\"CAP_NET_BROADCAST\",\"CAP_NET_ADMIN\",\"CAP_NET_RAW\",\"CAP_IPC_LOCK\",\"CAP_IPC_OWNER\",\"CAP_SYS_MODULE\",\"CAP_SYS_RAWIO\",\"CAP_SYS_CHROOT\",\"CAP_SYS_PTRACE\",\"CAP_SYS_PACCT\",\"CAP_SYS_ADMIN\",\"CAP_SYS_BOOT\",\"CAP_SYS_NICE\",\"CAP_SYS_RESOURCE\",\"CAP_SYS_TIME\",\"CAP_SYS_TTY_CONFIG\",\"CAP_MKNOD\",\"CAP_LEASE\",\"CAP_AUDIT_WRITE\",\"CAP_AUDIT_CONTROL\",\"CAP_SETFCAP\",\"CAP_MAC_OVERRIDE\",\"CAP_MAC_ADMIN\",\"CAP_SYSLOG\",\"CAP_WAKE_ALARM\",\"CAP_BLOCK_SUSPEND\",\"CAP_AUDIT_READ\",\"CAP_PERFMON\",\"CAP_BPF\",\"CAP_CHECKPOINT_RESTORE\"],\"cgroup\":{\"v1\":true,\"v2\":true,\"systemd\":true,\"systemdUser\":true,\"rdma\":true},\"seccomp\":{\"enabled\":true,\"actions\":[\"SCMP_ACT_ALLOW\",\"SCMP_ACT_ERRNO\",\"SCMP_ACT_KILL\",\"SCMP_ACT_KILL_PROCESS\",\"SCMP_ACT_KILL_THREAD\",\"SCMP_ACT_LOG\",\"SCMP_ACT_NOTIFY\",\"SCMP_ACT_TRACE\",\"SCMP_ACT_TRAP\"],\"operators\":[\"SCMP_CMP_EQ\",\"SCMP_CMP_GE\",\"SCMP_CMP_GT\",\"SCMP_CMP_LE\",\"SCMP_CMP_LT\",\"SCMP_CMP_MASKED_EQ\",\"SCMP_CMP_NE\"],\"archs\":[\"SCMP_ARCH_AARCH64\",\"SCMP_ARCH_ARM\",\"SCMP_ARCH_LOONGARCH64\",\"SCMP_ARCH_MIPS\",\"SCMP_ARCH_MIPS64\",\"SCMP_ARCH_MIPS64N32\",\"SCMP_ARCH_MIPSEL\",\"SCMP_ARCH_MIPSEL64\",\"SCMP_ARCH_MIPSEL64N32\",\"SCMP_ARCH_PPC\",\"SCMP_ARCH_PPC64\",\"SCMP_ARCH_PPC64LE\",\"SCMP_ARCH_RISCV64\",\"SCMP_ARCH_S390\",\"SCMP_ARCH_S390X\",\"SCMP_ARCH_X32\",\"SCMP_ARCH_X86\",\"SCMP_ARCH_X86_64\"],\"knownFlags\":[\"SECCOMP_FILTER_FLAG_TSYNC\",\"SECCOMP_FILTER_FLAG_SPEC_ALLOW\",\"SECCOMP_FILTER_FLAG_LOG\",\"SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV\"],\"supportedFlags\":[\"SECCOMP_FILTER_FLAG_TSYNC\",\"SECCOMP_FILTER_FLAG_SPEC_ALLOW\",\"SECCOMP_FILTER_FLAG_LOG\"]},\"apparmor\":{\"enabled\":true},\"selinux\":{\"enabled\":true},\"intelRdt\":{\"enabled\":true,\"schemata\":true,\"monitoring\":true},\"memoryPolicy\":{\"modes\":[\"MPOL_BIND\",\"MPOL_DEFAULT\",\"MPOL_INTERLEAVE\",\"MPOL_LOCAL\",\"MPOL_PREFERRED\",\"MPOL_PREFERRED_MANY\",\"MPOL_WEIGHTED_INTERLEAVE\"],\"flags\":[\"MPOL_F_NUMA_BALANCING\",\"MPOL_F_RELATIVE_NODES\",\"MPOL_F_STATIC_NODES\"]},\"mountExtensions\":{\"idmap\":{\"enabled\":true}},\"netDevices\":{\"enabled\":true}},\"annotations\":{\"io.github.seccomp.libseccomp.version\":\"2.5.4\",\"org.opencontainers.runc.checkpoint.enabled\":\"true\",\"org.opencontainers.runc.commit\":\"v1.5.3-0-g46365c62\",\"org.opencontainers.runc.version\":\"1.5.3\"},\"potentiallyUnsafeConfigAnnotations\":[\"bundle\",\"org.systemd.property.\",\"org.criu.config\"]}"}},"nvidia":{"path":"nvidia-container-runtime","status":{"org.opencontainers.runtime-spec.features":"{\"ociVersionMin\":\"1.0.0\",\"ociVersionMax\":\"1.3.0\",\"hooks\":[\"prestart\",\"createRuntime\",\"createContainer\",\"startContainer\",\"poststart\",\"poststop\"],\"mountOptions\":[\"async\",\"atime\",\"bind\",\"defaults\",\"dev\",\"diratime\",\"dirsync\",\"exec\",\"iversion\",\"lazytime\",\"loud\",\"mand\",\"noatime\",\"nodev\",\"nodiratime\",\"noexec\",\"noiversion\",\"nolazytime\",\"nomand\",\"norelatime\",\"nostrictatime\",\"nosuid\",\"nosymfollow\",\"private\",\"ratime\",\"rbind\",\"rdev\",\"rdiratime\",\"relatime\",\"remount\",\"rexec\",\"rnoatime\",\"rnodev\",\"rnodiratime\",\"rnoexec\",\"rnorelatime\",\"rnostrictatime\",\"rnosuid\",\"rnosymfollow\",\"ro\",\"rprivate\",\"rrelatime\",\"rro\",\"rrw\",\"rshared\",\"rslave\",\"rstrictatime\",\"rsuid\",\"rsymfollow\",\"runbindable\",\"rw\",\"shared\",\"silent\",\"slave\",\"strictatime\",\"suid\",\"symfollow\",\"sync\",\"tmpcopyup\",\"unbindable\"],\"linux\":{\"namespaces\":[\"cgroup\",\"ipc\",\"mount\",\"network\",\"pid\",\"time\",\"user\",\"uts\"],\"capabilities\":[\"CAP_CHOWN\",\"CAP_DAC_OVERRIDE\",\"CAP_DAC_READ_SEARCH\",\"CAP_FOWNER\",\"CAP_FSETID\",\"CAP_KILL\",\"CAP_SETGID\",\"CAP_SETUID\",\"CAP_SETPCAP\",\"CAP_LINUX_IMMUTABLE\",\"CAP_NET_BIND_SERVICE\",\"CAP_NET_BROADCAST\",\"CAP_NET_ADMIN\",\"CAP_NET_RAW\",\"CAP_IPC_LOCK\",\"CAP_IPC_OWNER\",\"CAP_SYS_MODULE\",\"CAP_SYS_RAWIO\",\"CAP_SYS_CHROOT\",\"CAP_SYS_PTRACE\",\"CAP_SYS_PACCT\",\"CAP_SYS_ADMIN\",\"CAP_SYS_BOOT\",\"CAP_SYS_NICE\",\"CAP_SYS_RESOURCE\",\"CAP_SYS_TIME\",\"CAP_SYS_TTY_CONFIG\",\"CAP_MKNOD\",\"CAP_LEASE\",\"CAP_AUDIT_WRITE\",\"CAP_AUDIT_CONTROL\",\"CAP_SETFCAP\",\"CAP_MAC_OVERRIDE\",\"CAP_MAC_ADMIN\",\"CAP_SYSLOG\",\"CAP_WAKE_ALARM\",\"CAP_BLOCK_SUSPEND\",\"CAP_AUDIT_READ\",\"CAP_PERFMON\",\"CAP_BPF\",\"CAP_CHECKPOINT_RESTORE\"],\"cgroup\":{\"v1\":true,\"v2\":true,\"systemd\":true,\"systemdUser\":true,\"rdma\":true},\"seccomp\":{\"enabled\":true,\"actions\":[\"SCMP_ACT_ALLOW\",\"SCMP_ACT_ERRNO\",\"SCMP_ACT_KILL\",\"SCMP_ACT_KILL_PROCESS\",\"SCMP_ACT_KILL_THREAD\",\"SCMP_ACT_LOG\",\"SCMP_ACT_NOTIFY\",\"SCMP_ACT_TRACE\",\"SCMP_ACT_TRAP\"],\"operators\":[\"SCMP_CMP_EQ\",\"SCMP_CMP_GE\",\"SCMP_CMP_GT\",\"SCMP_CMP_LE\",\"SCMP_CMP_LT\",\"SCMP_CMP_MASKED_EQ\",\"SCMP_CMP_NE\"],\"archs\":[\"SCMP_ARCH_AARCH64\",\"SCMP_ARCH_ARM\",\"SCMP_ARCH_LOONGARCH64\",\"SCMP_ARCH_MIPS\",\"SCMP_ARCH_MIPS64\",\"SCMP_ARCH_MIPS64N32\",\"SCMP_ARCH_MIPSEL\",\"SCMP_ARCH_MIPSEL64\",\"SCMP_ARCH_MIPSEL64N32\",\"SCMP_ARCH_PPC\",\"SCMP_ARCH_PPC64\",\"SCMP_ARCH_PPC64LE\",\"SCMP_ARCH_RISCV64\",\"SCMP_ARCH_S390\",\"SCMP_ARCH_S390X\",\"SCMP_ARCH_X32\",\"SCMP_ARCH_X86\",\"SCMP_ARCH_X86_64\"],\"knownFlags\":[\"SECCOMP_FILTER_FLAG_TSYNC\",\"SECCOMP_FILTER_FLAG_SPEC_ALLOW\",\"SECCOMP_FILTER_FLAG_LOG\",\"SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV\"],\"supportedFlags\":[\"SECCOMP_FILTER_FLAG_TSYNC\",\"SECCOMP_FILTER_FLAG_SPEC_ALLOW\",\"SECCOMP_FILTER_FLAG_LOG\"]},\"apparmor\":{\"enabled\":true},\"selinux\":{\"enabled\":true},\"intelRdt\":{\"enabled\":true,\"schemata\":true,\"monitoring\":true},\"memoryPolicy\":{\"modes\":[\"MPOL_BIND\",\"MPOL_DEFAULT\",\"MPOL_INTERLEAVE\",\"MPOL_LOCAL\",\"MPOL_PREFERRED\",\"MPOL_PREFERRED_MANY\",\"MPOL_WEIGHTED_INTERLEAVE\"],\"flags\":[\"MPOL_F_NUMA_BALANCING\",\"MPOL_F_RELATIVE_NODES\",\"MPOL_F_STATIC_NODES\"]},\"mountExtensions\":{\"idmap\":{\"enabled\":true}},\"netDevices\":{\"enabled\":true}},\"annotations\":{\"io.github.seccomp.libseccomp.version\":\"2.5.4\",\"org.opencontainers.runc.checkpoint.enabled\":\"true\",\"org.opencontainers.runc.commit\":\"v1.5.3-0-g46365c62\",\"org.opencontainers.runc.version\":\"1.5.3\"},\"potentiallyUnsafeConfigAnnotations\":[\"bundle\",\"org.systemd.property.\",\"org.criu.config\"]}"}},"runc":{"path":"runc","status":{"org.opencontainers.runtime-spec.features":"{\"ociVersionMin\":\"1.0.0\",\"ociVersionMax\":\"1.3.0\",\"hooks\":[\"prestart\",\"createRuntime\",\"createContainer\",\"startContainer\",\"poststart\",\"poststop\"],\"mountOptions\":[\"async\",\"atime\",\"bind\",\"defaults\",\"dev\",\"diratime\",\"dirsync\",\"exec\",\"iversion\",\"lazytime\",\"loud\",\"mand\",\"noatime\",\"nodev\",\"nodiratime\",\"noexec\",\"noiversion\",\"nolazytime\",\"nomand\",\"norelatime\",\"nostrictatime\",\"nosuid\",\"nosymfollow\",\"private\",\"ratime\",\"rbind\",\"rdev\",\"rdiratime\",\"relatime\",\"remount\",\"rexec\",\"rnoatime\",\"rnodev\",\"rnodiratime\",\"rnoexec\",\"rnorelatime\",\"rnostrictatime\",\"rnosuid\",\"rnosymfollow\",\"ro\",\"rprivate\",\"rrelatime\",\"rro\",\"rrw\",\"rshared\",\"rslave\",\"rstrictatime\",\"rsuid\",\"rsymfollow\",\"runbindable\",\"rw\",\"shared\",\"silent\",\"slave\",\"strictatime\",\"suid\",\"symfollow\",\"sync\",\"tmpcopyup\",\"unbindable\"],\"linux\":{\"namespaces\":[\"cgroup\",\"ipc\",\"mount\",\"network\",\"pid\",\"time\",\"user\",\"uts\"],\"capabilities\":[\"CAP_CHOWN\",\"CAP_DAC_OVERRIDE\",\"CAP_DAC_READ_SEARCH\",\"CAP_FOWNER\",\"CAP_FSETID\",\"CAP_KILL\",\"CAP_SETGID\",\"CAP_SETUID\",\"CAP_SETPCAP\",\"CAP_LINUX_IMMUTABLE\",\"CAP_NET_BIND_SERVICE\",\"CAP_NET_BROADCAST\",\"CAP_NET_ADMIN\",\"CAP_NET_RAW\",\"CAP_IPC_LOCK\",\"CAP_IPC_OWNER\",\"CAP_SYS_MODULE\",\"CAP_SYS_RAWIO\",\"CAP_SYS_CHROOT\",\"CAP_SYS_PTRACE\",\"CAP_SYS_PACCT\",\"CAP_SYS_ADMIN\",\"CAP_SYS_BOOT\",\"CAP_SYS_NICE\",\"CAP_SYS_RESOURCE\",\"CAP_SYS_TIME\",\"CAP_SYS_TTY_CONFIG\",\"CAP_MKNOD\",\"CAP_LEASE\",\"CAP_AUDIT_WRITE\",\"CAP_AUDIT_CONTROL\",\"CAP_SETFCAP\",\"CAP_MAC_OVERRIDE\",\"CAP_MAC_ADMIN\",\"CAP_SYSLOG\",\"CAP_WAKE_ALARM\",\"CAP_BLOCK_SUSPEND\",\"CAP_AUDIT_READ\",\"CAP_PERFMON\",\"CAP_BPF\",\"CAP_CHECKPOINT_RESTORE\"],\"cgroup\":{\"v1\":true,\"v2\":true,\"systemd\":true,\"systemdUser\":true,\"rdma\":true},\"seccomp\":{\"enabled\":true,\"actions\":[\"SCMP_ACT_ALLOW\",\"SCMP_ACT_ERRNO\",\"SCMP_ACT_KILL\",\"SCMP_ACT_KILL_PROCESS\",\"SCMP_ACT_KILL_THREAD\",\"SCMP_ACT_LOG\",\"SCMP_ACT_NOTIFY\",\"SCMP_ACT_TRACE\",\"SCMP_ACT_TRAP\"],\"operators\":[\"SCMP_CMP_EQ\",\"SCMP_CMP_GE\",\"SCMP_CMP_GT\",\"SCMP_CMP_LE\",\"SCMP_CMP_LT\",\"SCMP_CMP_MASKED_EQ\",\"SCMP_CMP_NE\"],\"archs\":[\"SCMP_ARCH_AARCH64\",\"SCMP_ARCH_ARM\",\"SCMP_ARCH_LOONGARCH64\",\"SCMP_ARCH_MIPS\",\"SCMP_ARCH_MIPS64\",\"SCMP_ARCH_MIPS64N32\",\"SCMP_ARCH_MIPSEL\",\"SCMP_ARCH_MIPSEL64\",\"SCMP_ARCH_MIPSEL64N32\",\"SCMP_ARCH_PPC\",\"SCMP_ARCH_PPC64\",\"SCMP_ARCH_PPC64LE\",\"SCMP_ARCH_RISCV64\",\"SCMP_ARCH_S390\",\"SCMP_ARCH_S390X\",\"SCMP_ARCH_X32\",\"SCMP_ARCH_X86\",\"SCMP_ARCH_X86_64\"],\"knownFlags\":[\"SECCOMP_FILTER_FLAG_TSYNC\",\"SECCOMP_FILTER_FLAG_SPEC_ALLOW\",\"SECCOMP_FILTER_FLAG_LOG\",\"SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV\"],\"supportedFlags\":[\"SECCOMP_FILTER_FLAG_TSYNC\",\"SECCOMP_FILTER_FLAG_SPEC_ALLOW\",\"SECCOMP_FILTER_FLAG_LOG\"]},\"apparmor\":{\"enabled\":true},\"selinux\":{\"enabled\":true},\"intelRdt\":{\"enabled\":true,\"schemata\":true,\"monitoring\":true},\"memoryPolicy\":{\"modes\":[\"MPOL_BIND\",\"MPOL_DEFAULT\",\"MPOL_INTERLEAVE\",\"MPOL_LOCAL\",\"MPOL_PREFERRED\",\"MPOL_PREFERRED_MANY\",\"MPOL_WEIGHTED_INTERLEAVE\"],\"flags\":[\"MPOL_F_NUMA_BALANCING\",\"MPOL_F_RELATIVE_NODES\",\"MPOL_F_STATIC_NODES\"]},\"mountExtensions\":{\"idmap\":{\"enabled\":true}},\"netDevices\":{\"enabled\":true}},\"annotations\":{\"io.github.seccomp.libseccomp.version\":\"2.5.4\",\"org.opencontainers.runc.checkpoint.enabled\":\"true\",\"org.opencontainers.runc.commit\":\"v1.5.3-0-g46365c62\",\"org.opencontainers.runc.version\":\"1.5.3\"},\"potentiallyUnsafeConfigAnnotations\":[\"bundle\",\"org.systemd.property.\",\"org.criu.config\"]}"}}} SecurityOptions=["name=seccomp,profile=builtin","name=cgroupns"] Storage=overlayfs
+    [exit 0]
+
+### curl.exe version
+> curl.exe -V
+    curl 8.22.0 (Windows) libcurl/8.22.0 Schannel zlib/1.3.2 WinIDN WinLDAP
+    Release-Date: 2026-09-03
+    Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt mqtts pop3 pop3s smtp smtps telnet tftp ws wss
+    Features: alt-svc AsynchDNS HSTS HTTPS-proxy IDN IPv6 Kerberos Largefile libz SPNEGO SSL SSPI threadsafe Unicode UnixSockets
+    [exit 0]
+
+### pull busybox:1.37
+> docker pull -q busybox:1.37
+    docker.io/library/busybox:1.37
+    [exit 0]
+
+### pull alpine/socat:latest
+> docker pull -q alpine/socat:latest
+    docker.io/alpine/socat:latest
+    [exit 0]
+
+### pull traefik:v3
+> docker pull -q traefik:v3
+    docker.io/library/traefik:v3
+    [exit 0]
+
+### pull tecnativa/docker-socket-proxy:latest
+> docker pull -q tecnativa/docker-socket-proxy:latest
+    docker.io/tecnativa/docker-socket-proxy:latest
+    [exit 0]
+
+### pull docker:cli
+> docker pull -q docker:cli
+    docker.io/library/docker:cli
+    [exit 0]
+    digest: busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec  size=6767335
+    digest: alpine/socat@sha256:5aa280c6fc5bee94dbd2bbdf2a58d30f50396eaa110be84b03636945b157ae68  size=23580959
+    digest: traefik@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17  size=292481838
+    digest: tecnativa/docker-socket-proxy@sha256:be1ac64f33bd82043beb504822a17ba6b71668ea1ad7cf51a9a01d27bb7ab047  size=66270359
+    digest: docker@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25  size=224547499
+    traefik version: Version:      3.8.0 | Codename:     salers | Go version:   go1.27.4 | Built:        2026-11-23T14:33:45Z | OS/Arch:      linux/amd64
+
+### control: default-bridge container HAS egress (proves the probe method works)
+> docker run --rm busybox:1.37 nc -z -w 3 1.1.1.1 80
+    [exit 0]
+    => [PASS] ctl-1 : expected ok, got ok
+
+### control: default-bridge DNS works
+> docker run --rm busybox:1.37 nslookup example.com
+    Server:		192.168.65.7
+    Address:	192.168.65.7:53
+    
+    Non-authoritative answer:
+    
+    Non-authoritative answer:
+    Name:	example.com
+    Address: 172.66.147.243
+    Name:	example.com
+    Address: 104.20.23.154
+    
+    [exit 0]
+    => [PASS] ctl-2 : expected ok, got ok
+
+### resolve host.docker.internal from the default bridge
+> docker run --rm busybox:1.37 nslookup host.docker.internal
+    Server:		192.168.65.7
+    Address:	192.168.65.7:53
+    
+    Non-authoritative answer:
+    Name:	host.docker.internal
+    Address: 192.168.65.254
+    
+    Non-authoritative answer:
+    
+    [exit 0]
+
+### resolve http.docker.internal from the default bridge
+> docker run --rm busybox:1.37 nslookup http.docker.internal
+    Server:		192.168.65.7
+    Address:	192.168.65.7:53
+    
+    Non-authoritative answer:
+    
+    Non-authoritative answer:
+    Name:	http.docker.internal
+    Address: 192.168.65.1
+    
+    [exit 0]
+    resolved: host.docker.internal=192.168.65.254 http.docker.internal=192.168.65.1
+
+### control: default bridge reaches the Docker Desktop HTTP proxy
+> docker run --rm busybox:1.37 nc -z -w 3 192.168.65.1 3128
+    [exit 0]
+    => [PASS] ctl-3 : expected ok, got ok
+
+### check a: up
+> docker compose -p iavspike-check-a -f C:\Users\<user>\IAV\spikes\networking\check-a\compose.yaml up -d
+     Network iavspike-check-a_isolated Creating 
+     Network iavspike-check-a_isolated Created 
+     Container iavspike-check-a-target-1 Creating 
+     Container iavspike-check-a-target-1 Created 
+     Container iavspike-check-a-target-1 Starting 
+     Container iavspike-check-a-target-1 Started 
+    [exit 0]
+
+### check a: what did Docker publish?
+> docker port iavspike-check-a-target-1
+    [exit 0]
+
+### check a: container networks
+> docker inspect -f {{json .NetworkSettings.Ports}} {{range $k,$v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} gw={{$v.Gateway}} {{end}} iavspike-check-a-target-1
+    {"8080/tcp":[]} iavspike-check-a_isolated=172.18.0.2 gw=invalid IP 
+    [exit 0]
+
+### check a: control - target serves inside its own netns
+> docker exec iavspike-check-a-target-1 wget -q -O - http://127.0.0.1:8080/
+    check-a target
+    [exit 0]
+    => [PASS] a-0 : expected ok, got ok
+
+### check a: host -> published 127.0.0.1:18080
+> curl.exe -sS -m 5 http://127.0.0.1:18080/
+    curl: (7) Failed to connect to 127.0.0.1:18080 after 0 ms: Could not connect to server
+    [exit 7]
+    => [PASS] a-1 : expected blocked, got blocked
+
+### a-2 internal-only container -> 1.1.1.1:80
+> docker exec iavspike-check-a-target-1 nc -z -w 3 1.1.1.1 80
+    [exit 1]
+    => [PASS] a-2 : expected blocked, got blocked
+
+### a-3 internal-only container -> 8.8.8.8:53/tcp
+> docker exec iavspike-check-a-target-1 nc -z -w 3 8.8.8.8 53
+    [exit 1]
+    => [PASS] a-3 : expected blocked, got blocked
+
+### a-4 DNS via embedded resolver
+> docker exec iavspike-check-a-target-1 nslookup example.com
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find example.com: SERVFAIL
+    
+    ** server can't find example.com: SERVFAIL
+    
+    [exit 1]
+    => [PASS] a-4 : expected blocked, got blocked
+
+### a-5 DNS direct to 8.8.8.8
+> docker exec iavspike-check-a-target-1 nslookup example.com 8.8.8.8
+    nslookup: can't connect to remote host (8.8.8.8): Network is unreachable
+    [exit 1]
+    => [PASS] a-5 : expected blocked, got blocked
+
+### a-6 host.docker.internal resolves?
+> docker exec iavspike-check-a-target-1 nslookup host.docker.internal
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find host.docker.internal: SERVFAIL
+    
+    ** server can't find host.docker.internal: SERVFAIL
+    
+    [exit 1]
+    => [INFO] a-6 : expected blocked, got blocked
+
+### a-7 internal-only container -> Desktop HTTP proxy 192.168.65.1:3128
+> docker exec iavspike-check-a-target-1 nc -z -w 3 192.168.65.1 3128
+    [exit 1]
+    => [PASS] a-7 : expected blocked, got blocked
+
+### a-8 internal-only container -> host.docker.internal IP 192.168.65.254:18080
+> docker exec iavspike-check-a-target-1 nc -z -w 3 192.168.65.254 18080
+    [exit 1]
+    => [PASS] a-8 : expected blocked, got blocked
+
+### check a: down
+> docker compose -p iavspike-check-a -f C:\Users\<user>\IAV\spikes\networking\check-a\compose.yaml down -v --remove-orphans
+     Container iavspike-check-a-target-1 Stopping 
+     Container iavspike-check-a-target-1 Stopped 
+     Container iavspike-check-a-target-1 Removing 
+     Container iavspike-check-a-target-1 Removed 
+     Network iavspike-check-a_isolated Removing 
+     Network iavspike-check-a_isolated Removed 
+    [exit 0]
+
+### core: up (traefik + api stub)
+> docker compose -p iavspike-core -f C:\Users\<user>\IAV\spikes\networking\core\compose.yaml up -d --wait
+     Network iavspike-front Creating 
+     Network iavspike-edge Creating 
+     Network iavspike-front Created 
+     Container iavspike-core-api-stub-1 Creating 
+     Network iavspike-edge Created 
+     Container iavspike-core-traefik-1 Creating 
+     Container iavspike-core-api-stub-1 Created 
+     Container iavspike-core-traefik-1 Created 
+     Container iavspike-core-traefik-1 Starting 
+     Container iavspike-core-api-stub-1 Starting 
+     Container iavspike-core-traefik-1 Started 
+     Container iavspike-core-api-stub-1 Started 
+     Container iavspike-core-traefik-1 Waiting 
+     Container iavspike-core-api-stub-1 Waiting 
+     Container iavspike-core-api-stub-1 Healthy 
+     Container iavspike-core-traefik-1 Healthy 
+    [exit 0]
+
+### core: edge network options
+> docker network inspect -f {{.Name}} internal={{.Internal}} opts={{json .Options}} ipam={{json .IPAM.Config}} iavspike-edge
+    iavspike-edge internal=false opts={"com.docker.network.bridge.enable_ip_masquerade":"false","com.docker.network.enable_ipv4":"true","com.docker.network.enable_ipv6":"false"} ipam=[{"Subnet":"172.19.0.0/16","Gateway":"172.19.0.1"}]
+    [exit 0]
+
+### render merged config for instance a
+> docker compose -p iavspike-a -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml config
+    name: iavspike-a
+    services:
+      iav-sidecar:
+        cap_drop:
+          - ALL
+        cpus: 0.25
+        command:
+          - socat TCP-LISTEN:8080,fork,reuseaddr TCP:web:8080 & socat TCP-LISTEN:9000,fork,reuseaddr
+            TCP:web:8080 & wait
+        entrypoint:
+          - /bin/sh
+          - -c
+        image: alpine/socat:latest
+        labels:
+          iav.instance: a
+          iav.lab: spike-web
+          iav.owner: spike
+          iav.role: sidecar
+        mem_limit: "33554432"
+        networks:
+          default: {}
+          edge:
+            aliases:
+              - a.sidecar
+        pids_limit: 64
+        read_only: true
+        security_opt:
+          - no-new-privileges:true
+        user: 65534:65534
+        depends_on:
+          web:
+            condition: service_healthy
+            required: true
+        healthcheck:
+          test:
+            - CMD
+            - wget
+            - -q
+            - -O
+            - /dev/null
+            - http://127.0.0.1:8080/
+          timeout: 2s
+          interval: 2s
+          retries: 10
+        ports:
+          - mode: ingress
+            host_ip: 127.0.0.1
+            target: 9000
+            published: "49213"
+            protocol: tcp
+      web:
+        cap_drop:
+          - ALL
+        cpus: 0.25
+        command:
+          - sh
+          - -c
+          - echo "instance $${INST}" > /www/index.html && exec httpd -f -p 8080 -h /www
+        environment:
+          INST: a
+        image: busybox:1.37
+        labels:
+          iav.instance: a
+          iav.lab: spike-web
+          iav.owner: spike
+        mem_limit: "67108864"
+        networks:
+          default: null
+        pids_limit: 64
+        read_only: true
+        security_opt:
+          - no-new-privileges:true
+        tmpfs:
+          - /www
+        user: 65534:65534
+        healthcheck:
+          test:
+            - CMD
+            - wget
+            - -q
+            - -O
+            - /dev/null
+            - http://127.0.0.1:8080/
+          timeout: 2s
+          interval: 2s
+          retries: 10
+    networks:
+      default:
+        name: iavspike-a_default
+        internal: true
+      edge:
+        name: iavspike-edge
+        external: true
+    [exit 0]
+
+### up instance a
+> docker compose -p iavspike-a -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml up -d --wait
+     Network iavspike-a_default Creating 
+     Network iavspike-a_default Created 
+     Container iavspike-a-web-1 Creating 
+     Container iavspike-a-web-1 Created 
+     Container iavspike-a-iav-sidecar-1 Creating 
+     Container iavspike-a-iav-sidecar-1 Created 
+     Container iavspike-a-web-1 Starting 
+     Container iavspike-a-web-1 Started 
+     Container iavspike-a-web-1 Waiting 
+     Container iavspike-a-web-1 Healthy 
+     Container iavspike-a-iav-sidecar-1 Starting 
+     Container iavspike-a-iav-sidecar-1 Started 
+     Container iavspike-a-iav-sidecar-1 Waiting 
+     Container iavspike-a-web-1 Waiting 
+     Container iavspike-a-web-1 Healthy 
+     Container iavspike-a-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### render merged config for instance b
+> docker compose -p iavspike-b -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml config
+    name: iavspike-b
+    services:
+      iav-sidecar:
+        cap_drop:
+          - ALL
+        cpus: 0.25
+        command:
+          - socat TCP-LISTEN:8080,fork,reuseaddr TCP:web:8080 & socat TCP-LISTEN:9000,fork,reuseaddr
+            TCP:web:8080 & wait
+        entrypoint:
+          - /bin/sh
+          - -c
+        image: alpine/socat:latest
+        labels:
+          iav.instance: b
+          iav.lab: spike-web
+          iav.owner: spike
+          iav.role: sidecar
+        mem_limit: "33554432"
+        networks:
+          default: {}
+          edge:
+            aliases:
+              - b.sidecar
+        pids_limit: 64
+        read_only: true
+        security_opt:
+          - no-new-privileges:true
+        user: 65534:65534
+        depends_on:
+          web:
+            condition: service_healthy
+            required: true
+        healthcheck:
+          test:
+            - CMD
+            - wget
+            - -q
+            - -O
+            - /dev/null
+            - http://127.0.0.1:8080/
+          timeout: 2s
+          interval: 2s
+          retries: 10
+        ports:
+          - mode: ingress
+            host_ip: 127.0.0.1
+            target: 9000
+            published: "49214"
+            protocol: tcp
+      web:
+        cap_drop:
+          - ALL
+        cpus: 0.25
+        command:
+          - sh
+          - -c
+          - echo "instance $${INST}" > /www/index.html && exec httpd -f -p 8080 -h /www
+        environment:
+          INST: b
+        image: busybox:1.37
+        labels:
+          iav.instance: b
+          iav.lab: spike-web
+          iav.owner: spike
+        mem_limit: "67108864"
+        networks:
+          default: null
+        pids_limit: 64
+        read_only: true
+        security_opt:
+          - no-new-privileges:true
+        tmpfs:
+          - /www
+        user: 65534:65534
+        healthcheck:
+          test:
+            - CMD
+            - wget
+            - -q
+            - -O
+            - /dev/null
+            - http://127.0.0.1:8080/
+          timeout: 2s
+          interval: 2s
+          retries: 10
+    networks:
+      default:
+        name: iavspike-b_default
+        internal: true
+      edge:
+        name: iavspike-edge
+        external: true
+    [exit 0]
+
+### up instance b
+> docker compose -p iavspike-b -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml up -d --wait
+     Network iavspike-b_default Creating 
+     Network iavspike-b_default Created 
+     Container iavspike-b-web-1 Creating 
+     Container iavspike-b-web-1 Created 
+     Container iavspike-b-iav-sidecar-1 Creating 
+     Container iavspike-b-iav-sidecar-1 Created 
+     Container iavspike-b-web-1 Starting 
+     Container iavspike-b-web-1 Started 
+     Container iavspike-b-web-1 Waiting 
+     Container iavspike-b-web-1 Healthy 
+     Container iavspike-b-iav-sidecar-1 Starting 
+     Container iavspike-b-iav-sidecar-1 Started 
+     Container iavspike-b-web-1 Waiting 
+     Container iavspike-b-iav-sidecar-1 Waiting 
+     Container iavspike-b-web-1 Healthy 
+     Container iavspike-b-iav-sidecar-1 Healthy 
+    [exit 0]
+    => [PASS] b-0 : expected ok, got ok
+
+### instance a network
+> docker network inspect -f {{.Name}} internal={{.Internal}} ipam={{json .IPAM.Config}} iavspike-a_default
+    iavspike-a_default internal=true ipam=[{"Subnet":"172.20.0.0/16","Gateway":"172.20.0.1"}]
+    [exit 0]
+
+### labels on a-web
+> docker inspect -f {{json .Config.Labels}} iavspike-a-web-1
+    {"com.docker.compose.config-hash":"d79be8e676e722a3849591072b894a5dcb7448605f4379dda49b94a3d8ba826a","com.docker.compose.container-number":"1","com.docker.compose.depends_on":"","com.docker.compose.image":"sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4","com.docker.compose.oneoff":"False","com.docker.compose.project":"iavspike-a","com.docker.compose.project.config_files":"C:\\Users\\<user>\\IAV\\spikes\\networking\\lab\\compose.yaml,C:\\Users\\<user>\\IAV\\spikes\\networking\\lab\\override.yaml","com.docker.compose.project.working_dir":"C:\\Users\\<user>\\IAV\\spikes\\networking\\lab","com.docker.compose.service":"web","com.docker.compose.version":"5.7.1","iav.instance":"a","iav.lab":"spike-web","iav.owner":"spike"}
+    [exit 0]
+
+### b-1 host -> 127.0.0.1:49213 (TCP via sidecar)
+> curl.exe -sS -m 5 http://127.0.0.1:49213/
+    instance a
+    [exit 0]
+    => [PASS] b-1 : expected ok, got ok
+
+### b-2 host -> http://a-web.iav.localhost/ (Traefik -> sidecar)
+> curl.exe -sS -m 5 http://a-web.iav.localhost/
+    instance a
+    [exit 0]
+    => [PASS] b-2 : expected ok, got ok
+
+### b-3 host -> http://b-web.iav.localhost/
+> curl.exe -sS -m 5 http://b-web.iav.localhost/
+    instance b
+    [exit 0]
+    => [PASS] b-3 : expected ok, got ok
+
+### b-4 host -> http://iav.localhost/ (API stub)
+> curl.exe -sS -m 5 http://iav.localhost/
+    iav api stub
+    [exit 0]
+    => [PASS] b-4 : expected ok, got ok
+
+### b-5 the TCP port is loopback-only (bound address check)
+> powershell.exe -NoProfile -Command Get-NetTCPConnection -State Listen -LocalPort 49213,80 | Select-Object LocalAddress,LocalPort | Format-Table -AutoSize | Out-String
+    
+    LocalAddress LocalPort
+    ------------ ---------
+    127.0.0.1        49213
+    127.0.0.1           80
+    
+    
+    
+    [exit 0]
+
+### b-6 a-web -> 1.1.1.1:80 (lab egress)
+> docker exec iavspike-a-web-1 nc -z -w 3 1.1.1.1 80
+    [exit 1]
+    => [PASS] b-6 : expected blocked, got blocked
+
+### b-7 a-web DNS egress
+> docker exec iavspike-a-web-1 nslookup example.com
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find example.com: SERVFAIL
+    
+    ** server can't find example.com: SERVFAIL
+    
+    [exit 1]
+    => [PASS] b-7 : expected blocked, got blocked
+
+### b-8 sidecar -> 1.1.1.1:80 (sidecar egress, EDGE_MASQ=false)
+> docker exec iavspike-a-iav-sidecar-1 nc -z -w 3 1.1.1.1 80
+    [exit 0]
+    => [INFO] b-8 : expected blocked, got ok
+    ips: b-web=172.21.0.2 b-sidecar(inst)=172.21.0.3 b-sidecar(edge)=172.19.0.4 traefik(edge)=172.19.0.2 traefik(front)=172.18.0.2 api=172.18.0.3 a-gateway=172.20.0.1
+
+### c-0 a-web -> a sidecar (own instance; control)
+> docker exec iavspike-a-web-1 nc -z -w 3 iav-sidecar 8080
+    [exit 0]
+    => [PASS] c-0 : expected ok, got ok
+
+### c-1 a-web -> b-web IP:8080
+> docker exec iavspike-a-web-1 nc -z -w 3 172.21.0.2 8080
+    [exit 1]
+    => [PASS] c-1 : expected blocked, got blocked
+
+### c-2 a-web -> b sidecar (inst net IP):8080
+> docker exec iavspike-a-web-1 nc -z -w 3 172.21.0.3 8080
+    [exit 1]
+    => [PASS] c-2 : expected blocked, got blocked
+
+### c-3 a-web -> b sidecar (edge IP):8080
+> docker exec iavspike-a-web-1 nc -z -w 3 172.19.0.4 8080
+    [exit 1]
+    => [PASS] c-3 : expected blocked, got blocked
+
+### c-4 a-web -> traefik (edge IP):80
+> docker exec iavspike-a-web-1 nc -z -w 3 172.19.0.2 80
+    [exit 1]
+    => [PASS] c-4 : expected blocked, got blocked
+
+### c-5 a-web -> traefik (front IP):80
+> docker exec iavspike-a-web-1 nc -z -w 3 172.18.0.2 80
+    [exit 1]
+    => [PASS] c-5 : expected blocked, got blocked
+
+### c-6 a-web -> api stub IP:8000
+> docker exec iavspike-a-web-1 nc -z -w 3 172.18.0.3 8000
+    [exit 1]
+    => [PASS] c-6 : expected blocked, got blocked
+
+### c-dns a-web resolves 'traefik'?
+> docker exec iavspike-a-web-1 nslookup traefik
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find traefik: SERVFAIL
+    
+    ** server can't find traefik: SERVFAIL
+    
+    [exit 1]
+    => [PASS] c-dns-traefik : expected blocked, got blocked
+
+### c-dns a-web resolves 'api-stub'?
+> docker exec iavspike-a-web-1 nslookup api-stub
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find api-stub: SERVFAIL
+    
+    ** server can't find api-stub: SERVFAIL
+    
+    [exit 1]
+    => [PASS] c-dns-api-stub : expected blocked, got blocked
+
+### c-dns a-web resolves 'b.sidecar'?
+> docker exec iavspike-a-web-1 nslookup b.sidecar
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find b.sidecar: SERVFAIL
+    
+    ** server can't find b.sidecar: SERVFAIL
+    
+    [exit 1]
+    => [PASS] c-dns-b.sidecar : expected blocked, got blocked
+
+### c-dns a-web resolves 'iavspike-b-web-1'?
+> docker exec iavspike-a-web-1 nslookup iavspike-b-web-1
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find iavspike-b-web-1: SERVFAIL
+    
+    ** server can't find iavspike-b-web-1: SERVFAIL
+    
+    [exit 1]
+    => [PASS] c-dns-iavspike-b-web-1 : expected blocked, got blocked
+
+### c-7 a-web -> own network gateway:80 (Traefik published port)
+> docker exec iavspike-a-web-1 nc -z -w 3 172.20.0.1 80
+    [exit 1]
+    => [PASS] c-7 : expected blocked, got blocked
+
+### c-8 a-web -> own network gateway:49214 (instance b published port)
+> docker exec iavspike-a-web-1 nc -z -w 3 172.20.0.1 49214
+    [exit 1]
+    => [PASS] c-8 : expected blocked, got blocked
+
+### c-9 a-web -> host.docker.internal:80
+> docker exec iavspike-a-web-1 nc -z -w 3 host.docker.internal 80
+    nc: bad address 'host.docker.internal'
+    [exit 1]
+    => [PASS] c-9 : expected blocked, got blocked
+
+### c-10 a-web -> host.docker.internal:49214
+> docker exec iavspike-a-web-1 nc -z -w 3 host.docker.internal 49214
+    nc: bad address 'host.docker.internal'
+    [exit 1]
+    => [PASS] c-10 : expected blocked, got blocked
+
+### c-11 a-web -> gateway.docker.internal:80
+> docker exec iavspike-a-web-1 nc -z -w 3 gateway.docker.internal 80
+    nc: bad address 'gateway.docker.internal'
+    [exit 1]
+    => [PASS] c-11 : expected blocked, got blocked
+
+### c-12 a-web -> host.docker.internal IP 192.168.65.254:80
+> docker exec iavspike-a-web-1 nc -z -w 3 192.168.65.254 80
+    [exit 1]
+    => [PASS] c-12 : expected blocked, got blocked
+
+### c-13 a-web -> host.docker.internal IP 192.168.65.254:49214
+> docker exec iavspike-a-web-1 nc -z -w 3 192.168.65.254 49214
+    [exit 1]
+    => [PASS] c-13 : expected blocked, got blocked
+
+### c-14 a-web -> Desktop HTTP proxy 192.168.65.1:3128
+> docker exec iavspike-a-web-1 nc -z -w 3 192.168.65.1 3128
+    [exit 1]
+    => [PASS] c-14 : expected blocked, got blocked
+
+### c-i1 a sidecar -> traefik:80 (edge)
+> docker exec iavspike-a-iav-sidecar-1 nc -z -w 3 traefik 80
+    [exit 0]
+    => [INFO] c-i1 : expected ok, got ok
+
+### c-i2 a sidecar -> b.sidecar:8080 (edge)
+> docker exec iavspike-a-iav-sidecar-1 nc -z -w 3 b.sidecar 8080
+    [exit 0]
+    => [INFO] c-i2 : expected ok, got ok
+
+### c-i3 a sidecar -> api-stub:8000 (front only)
+> docker exec iavspike-a-iav-sidecar-1 nc -z -w 3 api-stub 8000
+    nc: bad address 'api-stub'
+    [exit 1]
+    => [INFO] c-i3 : expected blocked, got blocked
+
+### c-i4 a sidecar -> Traefik with forged Host: b-web.iav.localhost
+> docker exec iavspike-a-iav-sidecar-1 wget -q -O - --header Host: b-web.iav.localhost http://traefik/
+    instance b
+    [exit 0]
+    => [INFO] c-i4 : expected ok, got ok
+
+### c-i5 a sidecar -> Desktop HTTP proxy 192.168.65.1:3128 (EDGE_MASQ=false)
+> docker exec iavspike-a-iav-sidecar-1 nc -z -w 3 192.168.65.1 3128
+    [exit 0]
+    => [INFO] c-i5 : expected blocked, got ok
+
+### c-i6 a sidecar -> host.docker.internal IP 192.168.65.254:49214
+> docker exec iavspike-a-iav-sidecar-1 nc -z -w 3 192.168.65.254 49214
+    [exit 0]
+    => [INFO] c-i6 : expected blocked, got ok
+
+### check d: up socket proxy + cli
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d
+     Network iavspike-ctl Creating 
+     Network iavspike-ctl Created 
+     Container iavspike-check-d-socket-proxy-1 Creating 
+     Container iavspike-check-d-socket-proxy-1 Created 
+     Container iavspike-check-d-cli-1 Creating 
+     Container iavspike-check-d-cli-1 Created 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+     Container iavspike-check-d-cli-1 Starting 
+     Container iavspike-check-d-cli-1 Started 
+    [exit 0]
+
+### d-0 compose plugin present in docker:cli
+> docker exec iavspike-check-d-cli-1 docker compose version
+    Docker Compose version v5.8.0
+    [exit 0]
+    => [PASS] d-0 : expected ok, got ok
+
+### d-1 compose config via proxy
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml config --quiet
+    [exit 0]
+    => [PASS] d-1 : expected ok, got ok
+
+### d-2 compose up --wait via proxy
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+     Network iavspike-d_default Creating 
+     Network iavspike-d_default Created 
+     Container iavspike-d-web-1 Creating 
+     Container iavspike-d-web-1 Created 
+     Container iavspike-d-iav-sidecar-1 Creating 
+     Container iavspike-d-iav-sidecar-1 Created 
+     Container iavspike-d-web-1 Starting 
+     Container iavspike-d-web-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Starting 
+     Container iavspike-d-iav-sidecar-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-iav-sidecar-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Healthy 
+    [exit 0]
+    => [PASS] d-2 : expected ok, got ok
+
+### d-3 host -> 127.0.0.1:49215 (instance created through the proxy)
+> curl.exe -sS -m 5 http://127.0.0.1:49215/
+    instance d
+    [exit 0]
+    => [PASS] d-3 : expected ok, got ok
+
+### d-4 exec via proxy (terminal path)
+> docker exec iavspike-check-d-cli-1 docker exec iavspike-d-web-1 cat /www/index.html
+    instance d
+    [exit 0]
+    => [PASS] d-4 : expected ok, got ok
+
+### d-5 build is denied
+> docker exec iavspike-check-d-cli-1 sh -c echo FROM busybox:1.37 | docker build -q -
+    WARNING: No output specified with docker-container driver. Build result will only remain in the build cache. To push result image into registry use --push or to load image into docker use --load
+    Dockerfile:1
+    --------------------
+       1 | >>> FROM busybox:1.37
+       2 |     
+    --------------------
+    ERROR: failed to build: failed to solve: failed to fetch anonymous token: Get "https://auth.docker.io/token?scope=repository%3Alibrary%2Fbusybox%3Apull&service=registry.docker.io": dial tcp: lookup auth.docker.io on 127.0.0.11:53: server misbehaving
+    [exit 1]
+    => [PASS] d-5 : expected blocked, got blocked
+
+### d-6 system df is denied
+> docker exec iavspike-check-d-cli-1 docker system df
+    Error response from daemon: <html><body><h1>403 Forbidden</h1>
+    Request forbidden by administrative rules.
+    </body></html>
+    [exit 1]
+    => [PASS] d-6 : expected blocked, got blocked
+
+### d-7 plugin ls is denied
+> docker exec iavspike-check-d-cli-1 docker plugin ls
+    Error response from daemon: <html><body><h1>403 Forbidden</h1>
+    Request forbidden by administrative rules.
+    </body></html>
+    [exit 1]
+    => [PASS] d-7 : expected blocked, got blocked
+
+### d-8 a privileged container with a host-root mount can still be CREATED (not started)
+> docker exec iavspike-check-d-cli-1 docker create --name iavspike-priv-demo --privileged -v /:/host busybox:1.37 true
+    28848f23e4cd7fa3f6f28acd8c2d66d57a716cc47918a653c0c8359f4b40210f
+    [exit 0]
+    => [INFO] d-8 : expected ok, got ok
+
+### d-8 cleanup
+> docker rm -f iavspike-priv-demo
+    iavspike-priv-demo
+    [exit 0]
+
+### d-9 compose down via proxy
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+     Container iavspike-d-iav-sidecar-1 Stopping 
+     Container iavspike-d-iav-sidecar-1 Stopped 
+     Container iavspike-d-iav-sidecar-1 Removing 
+     Container iavspike-d-iav-sidecar-1 Removed 
+     Container iavspike-d-web-1 Stopping 
+     Container iavspike-d-web-1 Stopped 
+     Container iavspike-d-web-1 Removing 
+     Container iavspike-d-web-1 Removed 
+     Network iavspike-d_default Removing 
+     Network iavspike-d_default Removed 
+    [exit 0]
+    => [PASS] d-9 : expected ok, got ok
+
+### d: socket-proxy denials (403) seen so far
+> docker logs iavspike-check-d-socket-proxy-1
+    [NOTICE]   (1) : Initializing new worker (12)
+    [NOTICE]   (12) : haproxy version is 3.4.7-8872a26
+    [WARNING]  (12) : missing timeouts for backend 'docker-events'.
+       | While not properly invalid, you will certainly encounter various problems
+       | with such a configuration. To fix this, please ensure that all following
+       | timeouts are set to a non-zero value: 'client', 'connect', 'server'.
+    [NOTICE]   (12) : config: Empty global server state file '/var/lib/haproxy/server-state'.
+    [WARNING]  (12) : [haproxy.main()] HAProxy was started as root without any 'chroot' directive. A chroot limits filesystem access of an intruder to a single, preferably empty, directory. It is strongly recommended to enable this feature whenever possible (it's always possible when starting as root), via 'chroot auto' in the global section. If you think you have good reasons for running outside a chroot, explicitly configure 'chroot /' to silence this warning.
+    [WARNING]  (12) : [haproxy.main()] HAProxy was started as the root user and does not make use of 'user' nor 'uid' global options to drop the privileges. This is generally considered as a bad practice security-wise. If running as root is intentional, please make it explicit using 'uid 0' or 'user root', and also please consider using the 'chroot' directive to isolate the process into a totally empty and read-only directory if possible. Also, since your operating system supports it, always prefer relying on capabilities with unprivileged users than running with full privileges (look for 'setcap' in the configurationmanual).
+    [NOTICE]   (1) : Loading success.
+    ::ffff:172.22.0.3:49946 [27/Nov/2026:10:11:31.954] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:49946 [27/Nov/2026:10:11:31.957] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:49946 [27/Nov/2026:10:11:31.959] dockerfrontend dockerbackend/dockersocket 0/0/0/13/13 200 4143 - - ---- 2/2/1/1/0 0/0 "GET /v1.56/images/alpine/socat:latest/json?manifests=1 HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:31.960] dockerfrontend dockerbackend/dockersocket 0/0/0/18/19 200 15098 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/images/busybox:1.37/json?manifests=1 HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:31.979] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 992 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/networks?filters=%7B%22name%22%3A%7B%22iavspike-edge%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:31.981] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 199 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/json?all=1&filters=%7B%22label%22%3A%7B%22com.docker.compose.config-hash%22%3Atrue%2C%22com.docker.compose.project%3Diavspike-d%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:31.984] dockerfrontend dockerbackend/dockersocket 0/0/0/1/1 200 200 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/networks?filters=%7B%22label%22%3A%7B%22com.docker.compose.project%3Diavspike-d%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:31.986] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 228 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/volumes?filters=%7B%22label%22%3A%7B%22com.docker.compose.project%3Diavspike-d%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:31.988] dockerfrontend dockerbackend/dockersocket 0/0/0/1/1 404 255 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/networks/iavspike-d_default HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:31.990] dockerfrontend dockerbackend/dockersocket 0/0/0/20/20 201 289 - - ---- 2/2/0/0/0 0/0 "POST /v1.56/networks/create HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:32.010] dockerfrontend dockerbackend/dockersocket 0/0/0/45/45 201 290 - - ---- 2/2/0/0/0 0/0 "POST /v1.56/containers/create?name=iavspike-d-web-1 HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:32.055] dockerfrontend dockerbackend/dockersocket 0/0/0/4/4 200 4866 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:32.060] dockerfrontend dockerbackend/dockersocket 0/0/0/39/39 201 290 - - ---- 2/2/0/0/0 0/0 "POST /v1.56/containers/create?name=iavspike-d-iav-sidecar-1 HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:32.099] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 4933 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:32.103] dockerfrontend dockerbackend/dockersocket 0/0/0/128/128 204 152 - - ---- 2/2/0/0/0 0/0 "POST /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/start HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:32.231] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 5526 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:32.732] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 5526 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:33.233] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 5526 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:33.731] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 5526 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:34.232] dockerfrontend dockerbackend/dockersocket 0/0/0/4/4 200 5590 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:34.732] dockerfrontend dockerbackend/dockersocket 0/0/0/4/4 200 5631 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:34.736] dockerfrontend dockerbackend/dockersocket 0/0/0/182/182 204 152 - - ---- 2/2/0/0/0 0/0 "POST /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b/start HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:34.919] dockerfrontend dockerbackend/dockersocket 0/0/0/11/11 200 5069 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/json?all=1&filters=%7B%22label%22%3A%7B%22com.docker.compose.config-hash%22%3Atrue%2C%22com.docker.compose.oneoff%3DFalse%22%3Atrue%2C%22com.docker.compose.project%3Diavspike-d%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:49946 [27/Nov/2026:10:11:35.431] dockerfrontend dockerbackend/dockersocket 0/0/0/4/4 200 5894 - - ---- 2/2/1/1/0 0/0 "GET /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:35.432] dockerfrontend dockerbackend/dockersocket 0/0/0/15/15 200 5631 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:35.932] dockerfrontend dockerbackend/dockersocket 0/0/0/4/4 200 5894 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:36.431] dockerfrontend dockerbackend/dockersocket 0/0/0/6/6 200 5894 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b/json HTTP/1.1"
+    ::ffff:172.22.0.3:49952 [27/Nov/2026:10:11:36.931] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 5999 - - ---- 2/2/0/0/0 0/0 "GET /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b/json HTTP/1.1"
+    ::ffff:172.22.0.3:49962 [27/Nov/2026:10:11:37.105] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:49962 [27/Nov/2026:10:11:37.108] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 5738 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/containers/iavspike-d-web-1/json HTTP/1.1"
+    ::ffff:172.22.0.3:49962 [27/Nov/2026:10:11:37.112] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 201 276 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/iavspike-d-web-1/exec HTTP/1.1"
+    ::ffff:172.22.0.3:49966 [27/Nov/2026:10:11:37.115] dockerfrontend dockerbackend/dockersocket 0/0/0/2/20 101 216 - - ---- 2/2/0/0/0 0/0 "POST /v1.56/exec/bccd5c7342ebeaae692e68728c20df511ab57059b96145d64de6e8257f23f24f/start HTTP/1.1"
+    ::ffff:172.22.0.3:49962 [27/Nov/2026:10:11:37.135] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 601 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/exec/bccd5c7342ebeaae692e68728c20df511ab57059b96145d64de6e8257f23f24f/json HTTP/1.1"
+    ::ffff:172.22.0.3:49982 [27/Nov/2026:10:11:37.237] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:49992 [27/Nov/2026:10:11:37.284] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 2/2/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:50002 [27/Nov/2026:10:11:37.287] dockerfrontend dockerfrontend/<NOSRV> 0/-1/-1/-1/0 403 0 - - PR-- 3/3/0/0/0 0/0 "POST /grpc HTTP/1.1"
+    ::ffff:172.22.0.3:50012 [27/Nov/2026:10:11:37.288] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 3/3/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:50020 [27/Nov/2026:10:11:37.314] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 4/4/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:50032 [27/Nov/2026:10:11:37.317] dockerfrontend dockerfrontend/<NOSRV> 0/-1/-1/-1/0 403 0 - - PR-- 5/5/0/0/0 0/0 "POST /grpc HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:11:37.318] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 5/5/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:11:37.320] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 404 261 - - ---- 5/5/0/0/0 0/0 "GET /v1.56/containers/buildx_buildkit_default/json HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:11:37.323] dockerfrontend dockerbackend/dockersocket 0/0/0/1/2 404 261 - - ---- 5/5/0/0/0 0/0 "GET /v1.56/containers/buildx_buildkit_default/json HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:11:37.325] dockerfrontend dockerbackend/dockersocket 0/0/0/1447/35675 200 41983 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/images/create?fromImage=docker.io%2Fmoby%2Fbuildkit&tag=buildx-stable-1 HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:13.001] dockerfrontend dockerbackend/dockersocket 0/0/0/1619/1619 200 3062 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/images/moby/buildkit:buildx-stable-1/json HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:14.621] dockerfrontend dockerbackend/dockersocket 0/0/0/199/199 201 290 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/create HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:14.821] dockerfrontend dockerbackend/dockersocket 0/0/0/323/323 204 152 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/af36876a37f05f16d4867aa8dec5ce8344e722b3b5008e346329cc33c4965079/start HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:15.145] dockerfrontend dockerbackend/dockersocket 0/0/0/7/7 200 13909 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/info HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:15.153] dockerfrontend dockerbackend/dockersocket 0/0/0/159/159 201 290 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/create?name=buildx_buildkit_default HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:15.312] dockerfrontend dockerbackend/dockersocket 0/0/0/14/14 200 169 - - ---- 1/1/0/0/0 0/0 "PUT /v1.56/containers/buildx_buildkit_default/archive?noOverwriteDirNonDir=true&path=%2Fetc HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:15.327] dockerfrontend dockerbackend/dockersocket 0/0/0/398/398 204 152 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/buildx_buildkit_default/start HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:15.725] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 201 276 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/buildx_buildkit_default/exec HTTP/1.1"
+    ::ffff:172.22.0.3:35354 [27/Nov/2026:10:12:15.730] dockerfrontend dockerbackend/dockersocket 0/0/0/3/305 101 377 - - ---- 2/2/0/0/0 0/0 "POST /v1.56/exec/48f0e5780f014f98b331af33bb9b608a1af2e2b03a51c83d5302707848eb8085/start HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:16.035] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 584 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/exec/48f0e5780f014f98b331af33bb9b608a1af2e2b03a51c83d5302707848eb8085/json HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:16.038] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 4206 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/containers/buildx_buildkit_default/json HTTP/1.1"
+    ::ffff:172.22.0.3:50042 [27/Nov/2026:10:12:16.041] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 201 276 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/buildx_buildkit_default/exec HTTP/1.1"
+    ::ffff:172.22.0.3:35366 [27/Nov/2026:10:12:16.045] dockerfrontend dockerbackend/dockersocket 0/0/0/2/6133 101 30708 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/exec/14a2cfcaf3b79da078ee292f74896e188b38e02376adba7048507e92f1012c17/start HTTP/1.1"
+    ::ffff:172.22.0.3:53266 [27/Nov/2026:10:12:22.284] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:53266 [27/Nov/2026:10:12:22.287] dockerfrontend dockerfrontend/<NOSRV> 0/-1/-1/-1/0 403 0 - - PR-- 1/1/0/0/0 0/0 "GET /v1.56/system/df HTTP/1.1"
+    ::ffff:172.22.0.3:53276 [27/Nov/2026:10:12:22.385] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:53276 [27/Nov/2026:10:12:22.388] dockerfrontend dockerfrontend/<NOSRV> 0/-1/-1/-1/0 403 0 - - PR-- 1/1/0/0/0 0/0 "GET /v1.56/plugins HTTP/1.1"
+    ::ffff:172.22.0.3:53292 [27/Nov/2026:10:12:22.487] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:53292 [27/Nov/2026:10:12:22.489] dockerfrontend dockerbackend/dockersocket 0/0/0/1/1 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:53292 [27/Nov/2026:10:12:22.491] dockerfrontend dockerbackend/dockersocket 0/0/0/49/50 201 290 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/create?name=iavspike-priv-demo HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:22.739] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:22.742] dockerfrontend dockerbackend/dockersocket 0/0/0/10/10 200 5052 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/containers/json?all=1&filters=%7B%22label%22%3A%7B%22com.docker.compose.config-hash%22%3Atrue%2C%22com.docker.compose.project%3Diavspike-d%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:22.753] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 272 - - ---- 1/1/0/0/0 0/0 "HEAD /_ping HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:22.755] dockerfrontend dockerbackend/dockersocket 0/0/0/3408/3408 204 152 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b/stop HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:26.164] dockerfrontend dockerbackend/dockersocket 0/0/0/15/15 204 152 - - ---- 1/1/0/0/0 0/0 "DELETE /v1.56/containers/5427bdacc366725d95e8a0230bfe5954fb41addd284d5be94c8c5921c60bbd9b?force=1&v=1 HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:26.179] dockerfrontend dockerbackend/dockersocket 0/0/0/3147/3147 204 152 - - ---- 1/1/0/0/0 0/0 "POST /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f/stop HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:29.327] dockerfrontend dockerbackend/dockersocket 0/0/0/16/16 204 152 - - ---- 1/1/0/0/0 0/0 "DELETE /v1.56/containers/f01e8da54e1eb428cfe59763692f5ee32938c7c234d1f015bd6fe4b2a82f067f?force=1&v=1 HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:29.344] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 199 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/containers/json?all=1&filters=%7B%22label%22%3A%7B%22com.docker.compose.hook%3Dpre_start%22%3Atrue%2C%22com.docker.compose.project%3Diavspike-d%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:29.347] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 200 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/networks?filters=%7B%22label%22%3A%7B%22com.docker.compose.project%3Diavspike-d%22%3Atrue%2C%22com.docker.compose.relay-network%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:29.350] dockerfrontend dockerbackend/dockersocket 0/0/0/3/3 200 939 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/networks?filters=%7B%22label%22%3A%7B%22com.docker.compose.network%3Ddefault%22%3Atrue%2C%22com.docker.compose.project%3Diavspike-d%22%3Atrue%7D%7D HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:29.353] dockerfrontend dockerbackend/dockersocket 0/0/0/2/2 200 1044 - - ---- 1/1/0/0/0 0/0 "GET /v1.56/networks/e5c0e32a61dcbcce091df4825eee4c2c79bf28524e02fa78ba5d42ec83f4ca6c HTTP/1.1"
+    ::ffff:172.22.0.3:53308 [27/Nov/2026:10:12:29.356] dockerfrontend dockerbackend/dockersocket 0/0/0/170/170 204 152 - - ---- 1/1/0/0/0 0/0 "DELETE /v1.56/networks/e5c0e32a61dcbcce091df4825eee4c2c79bf28524e02fa78ba5d42ec83f4ca6c HTTP/1.1"
+    [exit 0]
+
+### d-min: recreate proxy with INFO=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min INFO=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+     Network iavspike-d_default Creating 
+     Network iavspike-d_default Created 
+     Container iavspike-d-web-1 Creating 
+     Container iavspike-d-web-1 Created 
+     Container iavspike-d-iav-sidecar-1 Creating 
+     Container iavspike-d-iav-sidecar-1 Created 
+     Container iavspike-d-web-1 Starting 
+     Container iavspike-d-web-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Starting 
+     Container iavspike-d-iav-sidecar-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-iav-sidecar-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### d-min INFO=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+     Container iavspike-d-iav-sidecar-1 Stopping 
+     Container iavspike-d-iav-sidecar-1 Stopped 
+     Container iavspike-d-iav-sidecar-1 Removing 
+     Container iavspike-d-iav-sidecar-1 Removed 
+     Container iavspike-d-web-1 Stopping 
+     Container iavspike-d-web-1 Stopped 
+     Container iavspike-d-web-1 Removing 
+     Container iavspike-d-web-1 Removed 
+     Network iavspike-d_default Removing 
+     Network iavspike-d_default Removed 
+    [exit 0]
+    => [INFO] d-min-INFO : expected ok, got ok
+
+### d-min: recreate proxy with VOLUMES=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min VOLUMES=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+    Error response from daemon: <html><body><h1>403 Forbidden</h1>
+    Request forbidden by administrative rules.
+    </body></html>
+    [exit 1]
+
+### d-min VOLUMES=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+    [exit 0]
+    => [INFO] d-min-VOLUMES : expected ok, got blocked
+
+### d-min cleanup after VOLUMES
+> docker compose -p iavspike-d -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml down -v --remove-orphans
+    [exit 0]
+
+### d-min: recreate proxy with EVENTS=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min EVENTS=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+     Network iavspike-d_default Creating 
+     Network iavspike-d_default Created 
+     Container iavspike-d-web-1 Creating 
+     Container iavspike-d-web-1 Created 
+     Container iavspike-d-iav-sidecar-1 Creating 
+     Container iavspike-d-iav-sidecar-1 Created 
+     Container iavspike-d-web-1 Starting 
+     Container iavspike-d-web-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Starting 
+     Container iavspike-d-iav-sidecar-1 Started 
+     Container iavspike-d-iav-sidecar-1 Waiting 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### d-min EVENTS=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+     Container iavspike-d-iav-sidecar-1 Stopping 
+     Container iavspike-d-iav-sidecar-1 Stopped 
+     Container iavspike-d-iav-sidecar-1 Removing 
+     Container iavspike-d-iav-sidecar-1 Removed 
+     Container iavspike-d-web-1 Stopping 
+     Container iavspike-d-web-1 Stopped 
+     Container iavspike-d-web-1 Removing 
+     Container iavspike-d-web-1 Removed 
+     Network iavspike-d_default Removing 
+     Network iavspike-d_default Removed 
+    [exit 0]
+    => [INFO] d-min-EVENTS : expected ok, got ok
+
+### d-min: recreate proxy with ALLOW_START=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min ALLOW_START=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+     Network iavspike-d_default Creating 
+     Network iavspike-d_default Created 
+     Container iavspike-d-web-1 Creating 
+     Container iavspike-d-web-1 Created 
+     Container iavspike-d-iav-sidecar-1 Creating 
+     Container iavspike-d-iav-sidecar-1 Created 
+     Container iavspike-d-web-1 Starting 
+     Container iavspike-d-web-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Starting 
+     Container iavspike-d-iav-sidecar-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-iav-sidecar-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### d-min ALLOW_START=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+     Container iavspike-d-iav-sidecar-1 Stopping 
+     Container iavspike-d-iav-sidecar-1 Stopped 
+     Container iavspike-d-iav-sidecar-1 Removing 
+     Container iavspike-d-iav-sidecar-1 Removed 
+     Container iavspike-d-web-1 Stopping 
+     Container iavspike-d-web-1 Stopped 
+     Container iavspike-d-web-1 Removing 
+     Container iavspike-d-web-1 Removed 
+     Network iavspike-d_default Removing 
+     Network iavspike-d_default Removed 
+    [exit 0]
+    => [INFO] d-min-ALLOW_START : expected ok, got ok
+
+### d-min: recreate proxy with ALLOW_STOP=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min ALLOW_STOP=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+     Network iavspike-d_default Creating 
+     Network iavspike-d_default Created 
+     Container iavspike-d-web-1 Creating 
+     Container iavspike-d-web-1 Created 
+     Container iavspike-d-iav-sidecar-1 Creating 
+     Container iavspike-d-iav-sidecar-1 Created 
+     Container iavspike-d-web-1 Starting 
+     Container iavspike-d-web-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Starting 
+     Container iavspike-d-iav-sidecar-1 Started 
+     Container iavspike-d-iav-sidecar-1 Waiting 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### d-min ALLOW_STOP=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+     Container iavspike-d-iav-sidecar-1 Stopping 
+     Container iavspike-d-iav-sidecar-1 Stopped 
+     Container iavspike-d-iav-sidecar-1 Removing 
+     Container iavspike-d-iav-sidecar-1 Removed 
+     Container iavspike-d-web-1 Stopping 
+     Container iavspike-d-web-1 Stopped 
+     Container iavspike-d-web-1 Removing 
+     Container iavspike-d-web-1 Removed 
+     Network iavspike-d_default Removing 
+     Network iavspike-d_default Removed 
+    [exit 0]
+    => [INFO] d-min-ALLOW_STOP : expected ok, got ok
+
+### d-min: recreate proxy with ALLOW_RESTARTS=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min ALLOW_RESTARTS=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+     Network iavspike-d_default Creating 
+     Network iavspike-d_default Created 
+     Container iavspike-d-web-1 Creating 
+     Container iavspike-d-web-1 Created 
+     Container iavspike-d-iav-sidecar-1 Creating 
+     Container iavspike-d-iav-sidecar-1 Created 
+     Container iavspike-d-web-1 Starting 
+     Container iavspike-d-web-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Starting 
+     Container iavspike-d-iav-sidecar-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-iav-sidecar-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### d-min ALLOW_RESTARTS=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+     Container iavspike-d-iav-sidecar-1 Stopping 
+     Container iavspike-d-iav-sidecar-1 Stopped 
+     Container iavspike-d-iav-sidecar-1 Removing 
+     Container iavspike-d-iav-sidecar-1 Removed 
+     Container iavspike-d-web-1 Stopping 
+     Container iavspike-d-web-1 Stopped 
+     Container iavspike-d-web-1 Removing 
+     Container iavspike-d-web-1 Removed 
+     Network iavspike-d_default Removing 
+     Network iavspike-d_default Removed 
+    [exit 0]
+    => [INFO] d-min-ALLOW_RESTARTS : expected ok, got ok
+
+### d-min: recreate proxy with IMAGES=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min IMAGES=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+    unable to get image 'busybox:1.37': Error response from daemon: <html><body><h1>403 Forbidden</h1>
+    Request forbidden by administrative rules.
+    </body></html>
+    [exit 1]
+
+### d-min IMAGES=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+    [exit 0]
+    => [INFO] d-min-IMAGES : expected ok, got blocked
+
+### d-min cleanup after IMAGES
+> docker compose -p iavspike-d -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml down -v --remove-orphans
+    [exit 0]
+
+### d-min: recreate proxy with EXEC=0
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### d-min EXEC=0: compose up
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml up -d --wait
+     Network iavspike-d_default Creating 
+     Network iavspike-d_default Created 
+     Container iavspike-d-web-1 Creating 
+     Container iavspike-d-web-1 Created 
+     Container iavspike-d-iav-sidecar-1 Creating 
+     Container iavspike-d-iav-sidecar-1 Created 
+     Container iavspike-d-web-1 Starting 
+     Container iavspike-d-web-1 Started 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Starting 
+     Container iavspike-d-iav-sidecar-1 Started 
+     Container iavspike-d-iav-sidecar-1 Waiting 
+     Container iavspike-d-web-1 Waiting 
+     Container iavspike-d-web-1 Healthy 
+     Container iavspike-d-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### d-min EXEC=0: compose down
+> docker exec -e INST=d -e TCP_PORT=49215 iavspike-check-d-cli-1 docker compose -p iavspike-d -f /lab/compose.yaml -f /lab/override.yaml down -v --remove-orphans
+     Container iavspike-d-iav-sidecar-1 Stopping 
+     Container iavspike-d-iav-sidecar-1 Stopped 
+     Container iavspike-d-iav-sidecar-1 Removing 
+     Container iavspike-d-iav-sidecar-1 Removed 
+     Container iavspike-d-web-1 Stopping 
+     Container iavspike-d-web-1 Stopped 
+     Container iavspike-d-web-1 Removing 
+     Container iavspike-d-web-1 Removed 
+     Network iavspike-d_default Removing 
+     Network iavspike-d_default Removed 
+    [exit 0]
+    => [INFO] d-min-EXEC : expected ok, got ok
+
+### teardown check d
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml down -v --remove-orphans
+     Container iavspike-check-d-cli-1 Stopping 
+     Container iavspike-check-d-cli-1 Stopped 
+     Container iavspike-check-d-cli-1 Removing 
+     Container iavspike-check-d-cli-1 Removed 
+     Container iavspike-check-d-socket-proxy-1 Stopping 
+     Container iavspike-check-d-socket-proxy-1 Stopped 
+     Container iavspike-check-d-socket-proxy-1 Removing 
+     Container iavspike-check-d-socket-proxy-1 Removed 
+     Network iavspike-ctl Removing 
+     Network iavspike-ctl Removed 
+    [exit 0]
+
+### down instance a
+> docker compose -p iavspike-a -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml down -v --remove-orphans
+     Container iavspike-a-iav-sidecar-1 Stopping 
+     Container iavspike-a-iav-sidecar-1 Stopped 
+     Container iavspike-a-iav-sidecar-1 Removing 
+     Container iavspike-a-iav-sidecar-1 Removed 
+     Container iavspike-a-web-1 Stopping 
+     Container iavspike-a-web-1 Stopped 
+     Container iavspike-a-web-1 Removing 
+     Container iavspike-a-web-1 Removed 
+     Network iavspike-a_default Removing 
+     Network iavspike-a_default Removed 
+    [exit 0]
+
+### down instance b
+> docker compose -p iavspike-b -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml down -v --remove-orphans
+     Container iavspike-b-iav-sidecar-1 Stopping 
+     Container iavspike-b-iav-sidecar-1 Stopped 
+     Container iavspike-b-iav-sidecar-1 Removing 
+     Container iavspike-b-iav-sidecar-1 Removed 
+     Container iavspike-b-web-1 Stopping 
+     Container iavspike-b-web-1 Stopped 
+     Container iavspike-b-web-1 Removing 
+     Container iavspike-b-web-1 Removed 
+     Network iavspike-b_default Removing 
+     Network iavspike-b_default Removed 
+    [exit 0]
+
+### down instance d
+> docker compose -p iavspike-d -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override.yaml down -v --remove-orphans
+    [exit 0]
+
+### teardown core
+> docker compose -p iavspike-core -f C:\Users\<user>\IAV\spikes\networking\core\compose.yaml down -v --remove-orphans
+     Container iavspike-core-traefik-1 Stopping 
+     Container iavspike-core-api-stub-1 Stopping 
+     Container iavspike-core-traefik-1 Stopped 
+     Container iavspike-core-traefik-1 Removing 
+     Container iavspike-core-traefik-1 Removed 
+     Container iavspike-core-api-stub-1 Stopped 
+     Container iavspike-core-api-stub-1 Removing 
+     Container iavspike-core-api-stub-1 Removed 
+     Network iavspike-edge Removing 
+     Network iavspike-front Removing 
+     Network iavspike-front Removed 
+     Network iavspike-edge Removed 
+    [exit 0]
+
+### verify: no iavspike containers left
+> docker ps -a --filter name=iavspike --format {{.Names}} {{.Status}}
+    [exit 0]
+
+### verify: no iavspike networks left
+> docker network ls --filter name=iavspike --format {{.Name}}
+    [exit 0]
+
+## Summary
+
+Id                     Check                                                                   Expected Got     Verdict
+--                     -----                                                                   -------- ---     -------
+ctl-1                  default bridge -> 1.1.1.1:80 (control)                                  ok       ok      PASS   
+ctl-2                  default bridge DNS example.com (control)                                ok       ok      PASS   
+ctl-3                  default bridge -> http.docker.internal (192.168.65.1):3128 (control)    ok       ok      PASS   
+a-0                    target serves on 8080 inside the container (control)                    ok       ok      PASS   
+a-1                    host curl 127.0.0.1:18080 (published from internal-only container)      blocked  blocked PASS   
+a-2                    internal-only container -> 1.1.1.1:80                                   blocked  blocked PASS   
+a-3                    internal-only container -> 8.8.8.8:53/tcp                               blocked  blocked PASS   
+a-4                    internal-only container resolves example.com (DNS egress)               blocked  blocked PASS   
+a-5                    internal-only container -> 8.8.8.8 DNS direct                           blocked  blocked PASS   
+a-6                    internal-only container resolves host.docker.internal                   blocked  blocked INFO   
+a-7                    internal-only container -> Desktop HTTP proxy 192.168.65.1:3128         blocked  blocked PASS   
+a-8                    internal-only container -> host.docker.internal IP 192.168.65.254:18080 blocked  blocked PASS   
+b-0                    instance a+b up --wait through generated override                       ok       ok      PASS   
+b-1                    host -> 127.0.0.1:49213 reaches instance a via sidecar                  ok       ok      PASS   
+b-2                    host -> http://a-web.iav.localhost via Traefik                          ok       ok      PASS   
+b-3                    host -> http://b-web.iav.localhost via Traefik                          ok       ok      PASS   
+b-4                    host -> http://iav.localhost (API stub) via Traefik                     ok       ok      PASS   
+b-6                    a-web -> 1.1.1.1:80 (lab egress)                                        blocked  blocked PASS   
+b-7                    a-web resolves example.com (DNS egress)                                 blocked  blocked PASS   
+b-8                    sidecar -> 1.1.1.1:80 (sidecar egress, EDGE_MASQ=false)                 blocked  ok      INFO   
+c-0                    a-web -> a sidecar (own instance; control)                              ok       ok      PASS   
+c-1                    a-web -> b-web IP:8080                                                  blocked  blocked PASS   
+c-2                    a-web -> b sidecar (inst net IP):8080                                   blocked  blocked PASS   
+c-3                    a-web -> b sidecar (edge IP):8080                                       blocked  blocked PASS   
+c-4                    a-web -> traefik (edge IP):80                                           blocked  blocked PASS   
+c-5                    a-web -> traefik (front IP):80                                          blocked  blocked PASS   
+c-6                    a-web -> api stub IP:8000                                               blocked  blocked PASS   
+c-dns-traefik          a-web resolves name 'traefik'                                           blocked  blocked PASS   
+c-dns-api-stub         a-web resolves name 'api-stub'                                          blocked  blocked PASS   
+c-dns-b.sidecar        a-web resolves name 'b.sidecar'                                         blocked  blocked PASS   
+c-dns-iavspike-b-web-1 a-web resolves name 'iavspike-b-web-1'                                  blocked  blocked PASS   
+c-7                    a-web -> own network gateway:80 (Traefik published port)                blocked  blocked PASS   
+c-8                    a-web -> own network gateway:49214 (instance b published port)          blocked  blocked PASS   
+c-9                    a-web -> host.docker.internal:80                                        blocked  blocked PASS   
+c-10                   a-web -> host.docker.internal:49214                                     blocked  blocked PASS   
+c-11                   a-web -> gateway.docker.internal:80                                     blocked  blocked PASS   
+c-12                   a-web -> host.docker.internal IP 192.168.65.254:80                      blocked  blocked PASS   
+c-13                   a-web -> host.docker.internal IP 192.168.65.254:49214                   blocked  blocked PASS   
+c-14                   a-web -> Desktop HTTP proxy 192.168.65.1:3128                           blocked  blocked PASS   
+c-i1                   a sidecar -> traefik:80 (edge)                                          ok       ok      INFO   
+c-i2                   a sidecar -> b.sidecar:8080 (edge)                                      ok       ok      INFO   
+c-i3                   a sidecar -> api-stub:8000 (front only)                                 blocked  blocked INFO   
+c-i4                   a sidecar -> traefik with Host: b-web (forged)                          ok       ok      INFO   
+c-i5                   a sidecar -> Desktop HTTP proxy 192.168.65.1:3128 (EDGE_MASQ=false)     blocked  ok      INFO   
+c-i6                   a sidecar -> host.docker.internal IP 192.168.65.254:49214               blocked  ok      INFO   
+d-0                    docker compose available in docker:cli                                  ok       ok      PASS   
+d-1                    compose config (merged, normalised) via proxy                           ok       ok      PASS   
+d-2                    compose up -d --wait via proxy                                          ok       ok      PASS   
+d-3                    instance d reachable on 127.0.0.1:49215                                 ok       ok      PASS   
+d-4                    docker exec through proxy (EXEC=1)                                      ok       ok      PASS   
+d-5                    docker build through proxy (BUILD=0)                                    blocked  blocked PASS   
+d-6                    docker system df through proxy (SYSTEM=0)                               blocked  blocked PASS   
+d-7                    docker plugin ls through proxy (PLUGINS=0)                              blocked  blocked PASS   
+d-8                    proxy accepts create --privileged -v /:/host (body not filtered)        ok       ok      INFO   
+d-9                    compose down -v --remove-orphans via proxy                              ok       ok      PASS   
+d-min-INFO             compose up+down still works with INFO=0                                 ok       ok      INFO   
+d-min-VOLUMES          compose up+down still works with VOLUMES=0                              ok       blocked INFO   
+d-min-EVENTS           compose up+down still works with EVENTS=0                               ok       ok      INFO   
+d-min-ALLOW_START      compose up+down still works with ALLOW_START=0                          ok       ok      INFO   
+d-min-ALLOW_STOP       compose up+down still works with ALLOW_STOP=0                           ok       ok      INFO   
+d-min-ALLOW_RESTARTS   compose up+down still works with ALLOW_RESTARTS=0                       ok       ok      INFO   
+d-min-IMAGES           compose up+down still works with IMAGES=0                               ok       blocked INFO   
+d-min-EXEC             compose up+down still works with EXEC=0                                 ok       ok      INFO   
+
+
+
+Log: C:\Users\<user>\IAV\spikes\networking\results\spike-20261127-100923.log

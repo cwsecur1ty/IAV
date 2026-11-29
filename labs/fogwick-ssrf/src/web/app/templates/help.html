@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Help · Fogwick Link Preview{% endblock %}
+{% block body %}
+<section class="panel">
+  <h1>Help</h1>
+
+  <h2>How link previews work</h2>
+  <p>When you paste a link, one of our preview workers fetches the page and builds the card from what it gets
+  back. The workers run in Fogwick Cloud, so the request comes from us, not from your browser. Developers can
+  call the same thing as an API: <code>POST /preview</code> with JSON <code>{"url": "…"}</code>.</p>
+
+  <h2>Running your own site on Fogwick Cloud?</h2>
+  <p>Your servers can read their own configuration (instance details, user-data and the temporary credentials
+  of their role) from the instance metadata service at
+  <code>http://metadata.fogwick.internal/latest/</code>. It only answers from inside Fogwick Cloud.</p>
+
+  <h2>Fogwick Storage</h2>
+  <p>Objects live at <code>http://storage.fogwick.internal/&lt;bucket&gt;/&lt;key&gt;</code>, and
+  <code>/&lt;bucket&gt;/</code> lists a bucket. Public buckets can be read by anyone. For a private object,
+  make a <strong>presigned URL</strong> by adding these query parameters:</p>
+  <ul>
+    <li><code>X-Fog-Credential</code>: your access key ID</li>
+    <li><code>X-Fog-Security-Token</code>: the session token that comes with temporary credentials</li>
+    <li><code>X-Fog-Expires</code>: when the link stops working, in Unix seconds</li>
+    <li><code>X-Fog-Signature</code>: the hex HMAC-SHA256 of <code>GET\n&lt;path&gt;\n&lt;expires&gt;</code>,
+      keyed with your secret access key (<code>&lt;path&gt;</code> is the URL path, e.g. <code>/my-bucket/report.txt</code>)</li>
+  </ul>
+
+  <h2>Webhooks</h2>
+  <p>Check that your webhook endpoint is reachable with <code>POST /api/webhook-test</code> and a
+  <code>url</code> of <code>https://hooks.fogwick.example/…</code> or <code>https://hooks.eu.fogwick.example/…</code>.</p>
+</section>
+{% endblock %}

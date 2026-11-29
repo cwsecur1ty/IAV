@@ -1,0 +1,7 @@
+# fogwick-ssrf / storage — a mock object store (stdlib only). Fictional data only.
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY app/ /app/
+USER 10001:10001
+EXPOSE 80
+ENTRYPOINT ["python", "/app/entrypoint.py", "/app/storage.py"]

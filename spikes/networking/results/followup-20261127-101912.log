@@ -1,0 +1,450 @@
+﻿# IAV networking spike follow-up - 20261127-101912
+
+### docker version (short)
+> docker version --format client={{.Client.Version}} server={{.Server.Version}}
+    client=29.9.3 server=29.9.3
+    [exit 0]
+
+### v: core2 up
+> docker compose -p iavspike-core2 -f C:\Users\<user>\IAV\spikes\networking\core-v2\compose.yaml up -d --wait
+     Network iavspike-front2 Creating 
+     Network iavspike-edge2 Creating 
+     Network iavspike-edge2 Created 
+     Network iavspike-front2 Created 
+     Container iavspike-core2-api-stub-1 Creating 
+     Container iavspike-core2-traefik-1 Creating 
+     Container iavspike-core2-traefik-1 Created 
+     Container iavspike-core2-api-stub-1 Created 
+     Container iavspike-core2-traefik-1 Starting 
+     Container iavspike-core2-api-stub-1 Starting 
+     Container iavspike-core2-traefik-1 Started 
+     Container iavspike-core2-api-stub-1 Started 
+     Container iavspike-core2-api-stub-1 Waiting 
+     Container iavspike-core2-traefik-1 Waiting 
+     Container iavspike-core2-api-stub-1 Healthy 
+     Container iavspike-core2-traefik-1 Healthy 
+    [exit 0]
+
+### v: networks
+> docker network inspect -f {{.Name}} internal={{.Internal}} ipam={{json .IPAM.Config}} iavspike-front2 iavspike-edge2
+    iavspike-front2 internal=false ipam=[{"Subnet":"172.29.250.0/24","Gateway":"172.29.250.1"}]
+    iavspike-edge2 internal=true ipam=[{"Subnet":"172.29.251.0/24","Gateway":"172.29.251.1"}]
+    [exit 0]
+
+### instance a (v2): up -d --wait
+> docker compose -p iavspike2-a -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override-v2.yaml up -d --wait
+     Network iavspike2-a_default Creating 
+     Network iavspike2-a_default Created 
+     Container iavspike2-a-web-1 Creating 
+     Container iavspike2-a-web-1 Created 
+     Container iavspike2-a-iav-sidecar-1 Creating 
+     Container iavspike2-a-iav-sidecar-1 Created 
+     Container iavspike2-a-web-1 Starting 
+     Container iavspike2-a-web-1 Started 
+     Container iavspike2-a-web-1 Waiting 
+     Container iavspike2-a-web-1 Healthy 
+     Container iavspike2-a-iav-sidecar-1 Starting 
+     Container iavspike2-a-iav-sidecar-1 Started 
+     Container iavspike2-a-iav-sidecar-1 Waiting 
+     Container iavspike2-a-web-1 Waiting 
+     Container iavspike2-a-web-1 Healthy 
+     Container iavspike2-a-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### instance b (v2): up -d --wait
+> docker compose -p iavspike2-b -f C:\Users\<user>\IAV\spikes\networking\lab\compose.yaml -f C:\Users\<user>\IAV\spikes\networking\lab\override-v2.yaml up -d --wait
+     Network iavspike2-b_default Creating 
+     Network iavspike2-b_default Created 
+     Container iavspike2-b-web-1 Creating 
+     Container iavspike2-b-web-1 Created 
+     Container iavspike2-b-iav-sidecar-1 Creating 
+     Container iavspike2-b-iav-sidecar-1 Created 
+     Container iavspike2-b-web-1 Starting 
+     Container iavspike2-b-web-1 Started 
+     Container iavspike2-b-web-1 Waiting 
+     Container iavspike2-b-web-1 Healthy 
+     Container iavspike2-b-iav-sidecar-1 Starting 
+     Container iavspike2-b-iav-sidecar-1 Started 
+     Container iavspike2-b-web-1 Waiting 
+     Container iavspike2-b-iav-sidecar-1 Waiting 
+     Container iavspike2-b-web-1 Healthy 
+     Container iavspike2-b-iav-sidecar-1 Healthy 
+    [exit 0]
+    => [PASS] v-0 : expected ok, got ok
+
+### v: published ports (traefik)
+> docker port iavspike-core2-traefik-1
+    80/tcp -> 127.0.0.1:80
+    49213/tcp -> 127.0.0.1:49213
+    49214/tcp -> 127.0.0.1:49214
+    [exit 0]
+
+### v: published ports (a sidecar) - expect none
+> docker port iavspike2-a-iav-sidecar-1
+    [exit 0]
+
+### v-1 host -> 127.0.0.1:49213 (Traefik TCP router -> a sidecar)
+> curl.exe -sS -m 5 http://127.0.0.1:49213/
+    instance a
+    [exit 0]
+    => [PASS] v-1 : expected ok, got ok
+
+### v-2 host -> 127.0.0.1:49214
+> curl.exe -sS -m 5 http://127.0.0.1:49214/
+    instance b
+    [exit 0]
+    => [PASS] v-2 : expected ok, got ok
+
+### v-3 host -> http://a-web.iav.localhost/
+> curl.exe -sS -m 5 http://a-web.iav.localhost/
+    instance a
+    [exit 0]
+    => [PASS] v-3 : expected ok, got ok
+
+### v-4 host -> http://iav.localhost/ (API stub)
+> curl.exe -sS -m 5 http://iav.localhost/
+    iav api stub
+    [exit 0]
+    => [PASS] v-4 : expected ok, got ok
+
+### v-5 listeners on the Windows host (expect 127.0.0.1 only)
+> powershell.exe -NoProfile -Command Get-NetTCPConnection -State Listen -LocalPort 80,49213,49214 | Select-Object LocalAddress,LocalPort | Format-Table -AutoSize | Out-String
+    
+    LocalAddress LocalPort
+    ------------ ---------
+    127.0.0.1        49214
+    127.0.0.1        49213
+    127.0.0.1           80
+    
+    
+    
+    [exit 0]
+
+### v-6 a sidecar -> 1.1.1.1:80 (egress)
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 1.1.1.1 80
+    [exit 1]
+    => [PASS] v-6 : expected blocked, got blocked
+
+### v-7 a sidecar DNS egress
+> docker exec iavspike2-a-iav-sidecar-1 nslookup example.com
+    Server:		127.0.0.11
+    Address:	127.0.0.11:53
+    
+    ** server can't find example.com: SERVFAIL
+    
+    ** server can't find example.com: SERVFAIL
+    
+    [exit 1]
+    => [PASS] v-7 : expected blocked, got blocked
+
+### v-8 a sidecar -> Desktop HTTP proxy 192.168.65.1:3128
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 192.168.65.1 3128
+    [exit 1]
+    => [PASS] v-8 : expected blocked, got blocked
+
+### v-9 a sidecar -> host.docker.internal IP 192.168.65.254:49214
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 192.168.65.254 49214
+    [exit 1]
+    => [PASS] v-9 : expected blocked, got blocked
+
+### v-10 a sidecar -> traefik edge IP 172.29.251.10:80 (entrypoint bound to front IP)
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 172.29.251.10 80
+    [exit 1]
+    => [PASS] v-10 : expected blocked, got blocked
+
+### v-11 a sidecar -> traefik edge IP 172.29.251.10:49214
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 172.29.251.10 49214
+    [exit 1]
+    => [PASS] v-11 : expected blocked, got blocked
+
+### v-12 a sidecar -> traefik front IP 172.29.250.10:80 (no route)
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 172.29.250.10 80
+    [exit 1]
+    => [PASS] v-12 : expected blocked, got blocked
+
+### v-13 a sidecar -> api-stub:8000 (front only)
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 api-stub 8000
+    nc: bad address 'api-stub'
+    [exit 1]
+    => [PASS] v-13 : expected blocked, got blocked
+
+### v-14 a sidecar -> b.sidecar:8080 (sidecar-to-sidecar on edge; residual)
+> docker exec iavspike2-a-iav-sidecar-1 nc -z -w 3 b.sidecar 8080
+    [exit 0]
+    => [INFO] v-14 : expected ok, got ok
+
+### v-15 a-web -> 1.1.1.1:80
+> docker exec iavspike2-a-web-1 nc -z -w 3 1.1.1.1 80
+    [exit 1]
+    => [PASS] v-15 : expected blocked, got blocked
+
+### v-16 a-web -> traefik edge IP 172.29.251.10:80
+> docker exec iavspike2-a-web-1 nc -z -w 3 172.29.251.10 80
+    [exit 1]
+    => [PASS] v-16 : expected blocked, got blocked
+
+### v-17 a-web -> traefik front IP 172.29.250.10:80
+> docker exec iavspike2-a-web-1 nc -z -w 3 172.29.250.10 80
+    [exit 1]
+    => [PASS] v-17 : expected blocked, got blocked
+
+### v-18 a-web -> b sidecar alias b.sidecar:8080
+> docker exec iavspike2-a-web-1 nc -z -w 3 b.sidecar 8080
+    nc: bad address 'b.sidecar'
+    [exit 1]
+    => [PASS] v-18 : expected blocked, got blocked
+
+### v-19 a-web -> own sidecar iav-sidecar:8080 (control)
+> docker exec iavspike2-a-web-1 nc -z -w 3 iav-sidecar 8080
+    [exit 0]
+    => [PASS] v-19 : expected ok, got ok
+
+### g: up socket proxy + cli (default grants)
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate
+     Network iavspike-ctl Creating 
+     Network iavspike-ctl Created 
+     Container iavspike-check-d-socket-proxy-1 Creating 
+     Container iavspike-check-d-socket-proxy-1 Created 
+     Container iavspike-check-d-cli-1 Creating 
+     Container iavspike-check-d-cli-1 Created 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+     Container iavspike-check-d-cli-1 Starting 
+     Container iavspike-check-d-cli-1 Started 
+    [exit 0]
+
+### g-0a buildx version in docker:cli
+> docker exec iavspike-check-d-cli-1 docker buildx version
+    github.com/docker/buildx v0.39.1 334b63fe2bb0f0e89a8fd067704a0d113f57ec25
+    [exit 0]
+
+### g-0b buildx builders as seen through the proxy (before any build)
+> docker exec iavspike-check-d-cli-1 docker buildx ls
+    NAME/NODE     DRIVER/ENDPOINT    STATUS     BUILDKIT   PLATFORMS
+    default*      docker-container                         
+     \_ default    \_ default        inactive              
+    [exit 0]
+
+### g-0c cli plugins shipped in docker:cli
+> docker exec iavspike-check-d-cli-1 sh -c ls /usr/local/libexec/docker/cli-plugins/ 2>/dev/null; env | grep -i -e buildx -e docker_ || true
+    docker-buildx
+    docker-compose
+    DOCKER_VERSION=29.10.1
+    DOCKER_TLS_CERTDIR=/certs
+    DOCKER_HOST=tcp://socket-proxy:2375
+    DOCKER_BUILDX_VERSION=0.39.1
+    DOCKER_COMPOSE_VERSION=5.8.0
+    [exit 0]
+
+### g-1 raw POST /build -> 403?
+> docker exec iavspike-check-d-cli-1 sh -c wget -S -O /dev/null --post-data '' http://socket-proxy:2375/build 2>&1 | tee /dev/stderr | grep -q 403
+    Connecting to socket-proxy:2375 (172.20.0.2:2375)
+      HTTP/1.0 403 Forbidden
+    wget: server returned error: HTTP/1.0 403 Forbidden
+    [exit 0]
+    => [PASS] g-1 : expected ok, got ok
+
+### g-2 raw POST /session -> 403?
+> docker exec iavspike-check-d-cli-1 sh -c wget -S -O /dev/null --post-data '' http://socket-proxy:2375/session 2>&1 | tee /dev/stderr | grep -q 403
+    Connecting to socket-proxy:2375 (172.20.0.2:2375)
+      HTTP/1.0 403 Forbidden
+    wget: server returned error: HTTP/1.0 403 Forbidden
+    [exit 0]
+    => [PASS] g-2 : expected ok, got ok
+
+### g-3 raw POST /grpc -> 403?
+> docker exec iavspike-check-d-cli-1 sh -c wget -S -O /dev/null --post-data '' http://socket-proxy:2375/grpc 2>&1 | tee /dev/stderr | grep -q 403
+    Connecting to socket-proxy:2375 (172.20.0.2:2375)
+      HTTP/1.0 403 Forbidden
+    wget: server returned error: HTTP/1.0 403 Forbidden
+    [exit 0]
+    => [PASS] g-3 : expected ok, got ok
+
+### g-4 raw GET /_ping (control)
+> docker exec iavspike-check-d-cli-1 wget -q -O - http://socket-proxy:2375/_ping
+    OK
+    [exit 0]
+    => [PASS] g-4 : expected ok, got ok
+
+### g-5 builders through the proxy after the probes
+> docker exec iavspike-check-d-cli-1 docker buildx ls
+    NAME/NODE     DRIVER/ENDPOINT    STATUS     BUILDKIT   PLATFORMS
+    default*      docker-container                         
+     \_ default    \_ default        inactive              
+    [exit 0]
+
+### m: recreate proxy with only CONTAINERS NETWORKS VOLUMES IMAGES POST (+PING VERSION)
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml up -d --force-recreate socket-proxy
+     Container iavspike-check-d-socket-proxy-1 Recreate 
+     Container iavspike-check-d-socket-proxy-1 Recreated 
+     Container iavspike-check-d-socket-proxy-1 Starting 
+     Container iavspike-check-d-socket-proxy-1 Started 
+    [exit 0]
+
+### m: proxy env as applied
+> docker inspect -f {{range .Config.Env}}{{println .}}{{end}} iavspike-check-d-socket-proxy-1
+    EXEC=0
+    BUILD=0
+    VOLUMES=1
+    IMAGES=1
+    POST=1
+    ALLOW_START=0
+    CONFIGS=0
+    DISTRIBUTION=0
+    COMMIT=0
+    INFO=0
+    TASKS=0
+    PING=1
+    SERVICES=0
+    ALLOW_RESTARTS=0
+    PLUGINS=0
+    SESSION=0
+    AUTH=0
+    CONTAINERS=1
+    NETWORKS=1
+    SECRETS=0
+    SYSTEM=0
+    GRPC=0
+    VERSION=1
+    ALLOW_STOP=0
+    NODES=0
+    SWARM=0
+    EVENTS=0
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    HAPROXY_VERSION=3.4.7
+    HAPROXY_URL=https://www.haproxy.org/download/3.4/src/haproxy-3.4.7.tar.gz
+    HAPROXY_SHA256=ccfd342f3724c2cd659574044d788f44e20b212467c6bd5edbbfc517a2775dca
+    DISABLE_IPV6=0
+    LOG_LEVEL=info
+    SOCKET_PATH=/var/run/docker.sock
+    
+    [exit 0]
+
+### m-1 compose config
+> docker exec -e INST=m iavspike-check-d-cli-1 docker compose -p iavspike2-m -f /lab/compose.yaml -f /lab/override-v2.yaml config --quiet
+    [exit 0]
+
+### m-2 compose up -d --wait
+> docker exec -e INST=m iavspike-check-d-cli-1 docker compose -p iavspike2-m -f /lab/compose.yaml -f /lab/override-v2.yaml up -d --wait
+     Network iavspike2-m_default Creating 
+     Network iavspike2-m_default Created 
+     Container iavspike2-m-web-1 Creating 
+     Container iavspike2-m-web-1 Created 
+     Container iavspike2-m-iav-sidecar-1 Creating 
+     Container iavspike2-m-iav-sidecar-1 Created 
+     Container iavspike2-m-web-1 Starting 
+     Container iavspike2-m-web-1 Started 
+     Container iavspike2-m-web-1 Waiting 
+     Container iavspike2-m-web-1 Healthy 
+     Container iavspike2-m-iav-sidecar-1 Starting 
+     Container iavspike2-m-iav-sidecar-1 Started 
+     Container iavspike2-m-iav-sidecar-1 Waiting 
+     Container iavspike2-m-web-1 Waiting 
+     Container iavspike2-m-web-1 Healthy 
+     Container iavspike2-m-iav-sidecar-1 Healthy 
+    [exit 0]
+
+### m-3 compose ps
+> docker exec -e INST=m iavspike-check-d-cli-1 docker compose -p iavspike2-m -f /lab/compose.yaml -f /lab/override-v2.yaml ps
+    NAME                        IMAGE                 COMMAND                   SERVICE       CREATED         STATUS                   PORTS
+    iavspike2-m-iav-sidecar-1   alpine/socat:latest   "/bin/sh -c 'socat T…"    iav-sidecar   6 seconds ago   Up 2 seconds (healthy)   
+    iavspike2-m-web-1           busybox:1.37          "sh -c 'echo \"instan…"   web           6 seconds ago   Up 5 seconds (healthy)   
+    [exit 0]
+    => [PASS] m-1 : expected ok, got ok
+
+### m-4 docker exec with EXEC=0
+> docker exec iavspike-check-d-cli-1 docker exec iavspike2-m-web-1 true
+    unable to upgrade to tcp, received 403
+    [exit 1]
+    => [PASS] m-4 : expected blocked, got blocked
+
+### m-5 docker info with INFO=0
+> docker exec iavspike-check-d-cli-1 docker info --format {{.NCPU}}
+    Error response from daemon: <html><body><h1>403 Forbidden</h1>
+    Request forbidden by administrative rules.
+    </body></html>
+    0
+    [exit 0]
+    => [FAIL] m-5 : expected blocked, got ok
+
+### m-6 docker events with EVENTS=0
+> docker exec iavspike-check-d-cli-1 docker events --since 2m --until 1m
+    Error response from daemon: <html><body><h1>403 Forbidden</h1>
+    Request forbidden by administrative rules.
+    </body></html>
+    [exit 1]
+    => [PASS] m-6 : expected blocked, got blocked
+
+### m-7 docker restart with ALLOW_RESTARTS=0 (but CONTAINERS+POST=1)
+> docker exec iavspike-check-d-cli-1 docker restart -t 1 iavspike2-m-web-1
+    iavspike2-m-web-1
+    [exit 0]
+    => [INFO] m-7 : expected blocked, got ok
+
+### m-8 compose down -v --remove-orphans
+> docker exec -e INST=m iavspike-check-d-cli-1 docker compose -p iavspike2-m -f /lab/compose.yaml -f /lab/override-v2.yaml down -v --remove-orphans
+     Container iavspike2-m-iav-sidecar-1 Stopping 
+     Container iavspike2-m-iav-sidecar-1 Stopped 
+     Container iavspike2-m-iav-sidecar-1 Removing 
+     Container iavspike2-m-iav-sidecar-1 Removed 
+     Container iavspike2-m-web-1 Stopping 
+     Container iavspike2-m-web-1 Stopped 
+     Container iavspike2-m-web-1 Removing 
+     Container iavspike2-m-web-1 Removed 
+     Network iavspike2-m_default Removing 
+     Network iavspike2-m_default Removed 
+    [exit 0]
+    => [PASS] m-8 : expected ok, got ok
+
+### keep: remove check d only
+> docker compose -p iavspike-check-d -f C:\Users\<user>\IAV\spikes\networking\check-d\compose.yaml down -v --remove-orphans
+     Container iavspike-check-d-cli-1 Stopping 
+     Container iavspike-check-d-cli-1 Stopped 
+     Container iavspike-check-d-cli-1 Removing 
+     Container iavspike-check-d-cli-1 Removed 
+     Container iavspike-check-d-socket-proxy-1 Stopping 
+     Container iavspike-check-d-socket-proxy-1 Stopped 
+     Container iavspike-check-d-socket-proxy-1 Removing 
+     Container iavspike-check-d-socket-proxy-1 Removed 
+     Network iavspike-ctl Removing 
+     Network iavspike-ctl Removed 
+    [exit 0]
+KEEP: core2 and instances a, b are still running. Run with -TeardownOnly afterwards.
+
+## Summary
+
+Id   Check                                                                        Expected Got     Verdict
+--   -----                                                                        -------- ---     -------
+v-0  core2 + instances a, b up --wait (edge internal, no sidecar ports)           ok       ok      PASS   
+v-1  host -> 127.0.0.1:49213 reaches instance a (TCP via Traefik)                 ok       ok      PASS   
+v-2  host -> 127.0.0.1:49214 reaches instance b (TCP via Traefik)                 ok       ok      PASS   
+v-3  host -> http://a-web.iav.localhost via Traefik (HTTP)                        ok       ok      PASS   
+v-4  host -> http://iav.localhost (API stub) via Traefik                          ok       ok      PASS   
+v-6  a sidecar -> 1.1.1.1:80 (egress)                                             blocked  blocked PASS   
+v-7  a sidecar resolves example.com                                               blocked  blocked PASS   
+v-8  a sidecar -> Desktop HTTP proxy 192.168.65.1:3128                            blocked  blocked PASS   
+v-9  a sidecar -> host.docker.internal IP 192.168.65.254:49214                    blocked  blocked PASS   
+v-10 a sidecar -> traefik edge IP 172.29.251.10:80 (entrypoint bound to front IP) blocked  blocked PASS   
+v-11 a sidecar -> traefik edge IP 172.29.251.10:49214                             blocked  blocked PASS   
+v-12 a sidecar -> traefik front IP 172.29.250.10:80 (no route)                    blocked  blocked PASS   
+v-13 a sidecar -> api-stub:8000 (front only)                                      blocked  blocked PASS   
+v-14 a sidecar -> b.sidecar:8080 (sidecar-to-sidecar on edge; residual)           ok       ok      INFO   
+v-15 a-web -> 1.1.1.1:80                                                          blocked  blocked PASS   
+v-16 a-web -> traefik edge IP 172.29.251.10:80                                    blocked  blocked PASS   
+v-17 a-web -> traefik front IP 172.29.250.10:80                                   blocked  blocked PASS   
+v-18 a-web -> b sidecar alias b.sidecar:8080                                      blocked  blocked PASS   
+v-19 a-web -> own sidecar iav-sidecar:8080 (control)                              ok       ok      PASS   
+g-1  raw POST /build is 403 (BUILD=0)                                             ok       ok      PASS   
+g-2  raw POST /session is 403 (SESSION=0)                                         ok       ok      PASS   
+g-3  raw POST /grpc is 403 (GRPC=0)                                               ok       ok      PASS   
+g-4  raw GET /_ping works (control)                                               ok       ok      PASS   
+m-1  compose config + up --wait + ps with the 5-grant set                         ok       ok      PASS   
+m-4  docker exec is denied with EXEC=0 (terminal needs EXEC)                      blocked  blocked PASS   
+m-5  docker info is denied with INFO=0 (host screen needs INFO)                   blocked  ok      FAIL   
+m-6  docker events is denied with EVENTS=0 (live status needs EVENTS)             blocked  blocked PASS   
+m-7  container restart with ALLOW_RESTARTS=0                                      blocked  ok      INFO   
+m-8  compose down with the 5-grant set                                            ok       ok      PASS   
+
+
+
+Log: C:\Users\<user>\IAV\spikes\networking\results\followup-20261127-101912.log

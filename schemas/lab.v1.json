@@ -1,0 +1,410 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cwsecur1ty/IAV/blob/main/schemas/lab.v1.json",
+  "title": "iav.lab.v1",
+  "description": "IAV lab manifest (lab.yaml). DRAFT for the Phase 0 gate. Rules a JSON Schema cannot express (cross-references, compose cross-checks) are linter rules; see docs/lab-format.md section 4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "id", "name", "version", "summary", "category", "difficulty", "estMinutes",
+    "source", "services", "resources", "network", "flags", "expected"
+  ],
+  "allOf": [
+    {
+      "description": "Principle 3: every built-in lab ships a solver, a writeup and a patched control.",
+      "if": { "properties": { "source": { "properties": { "type": { "const": "builtin" } } } } },
+      "then": { "required": ["solver", "writeup", "variants"] }
+    }
+  ],
+  "properties": {
+    "schema": { "const": "iav.lab.v1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "minLength": 3,
+      "maxLength": 40,
+      "description": "Stable lab ID. Also the directory name under labs/. Never reused for a different lab."
+    },
+    "name": { "type": "string", "minLength": 3, "maxLength": 80 },
+    "version": { "$ref": "#/$defs/semver" },
+    "summary": { "type": "string", "minLength": 10, "maxLength": 160, "description": "One line for catalogue cards. Spoiler-free." },
+    "briefing": { "type": "string", "maxLength": 4000, "description": "Markdown shown in Lab detail and the workspace. Spoiler-free." },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "text": { "type": "string", "maxLength": 200 },
+          "flag": { "$ref": "#/$defs/slug", "description": "Objective is ticked when this flag is captured." }
+        }
+      }
+    },
+    "category": { "enum": ["web", "api", "database", "service", "infra-cve", "cloud-mock", "multi-host"] },
+    "difficulty": { "enum": ["easy", "medium", "hard", "insane"] },
+    "estMinutes": { "type": "integer", "minimum": 1, "maximum": 600 },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$", "maxLength": 32 },
+      "description": "Free-form search tags (sqli, auth, redis). Taxonomy lives in `classification`, not here."
+    },
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Edition-qualified OWASP mappings. CWE is taken from expected[].cwe and is not repeated here.",
+      "properties": {
+        "owasp": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^A(0[1-9]|10):(2021|2025)$" },
+          "description": "OWASP Top 10 categories in OWASP's own notation, e.g. A05:2025 (and optionally A03:2021)."
+        },
+        "owaspApi": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^API([1-9]|10):2023$" }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "licence"],
+      "properties": {
+        "type": { "enum": ["builtin", "external"] },
+        "licence": { "type": "string", "minLength": 2, "maxLength": 64, "description": "SPDX identifier of the lab content (builtin: MIT)." },
+        "pack": { "$ref": "#/$defs/slug", "description": "External pack ID, e.g. vulhub, juice-shop." },
+        "upstream": { "type": "string", "format": "uri" },
+        "upstreamVersion": { "type": "string", "maxLength": 64 },
+        "attribution": { "type": "string", "maxLength": 500 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "external" } } },
+          "then": { "required": ["pack", "upstream", "attribution"] }
+        }
+      ]
+    },
+    "services": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/service" }
+    },
+    "resources": {
+      "$ref": "#/$defs/resources",
+      "description": "Default limits applied to EVERY container of the lab unless services[].resources overrides them. The capacity guard sums the effective per-container limits."
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["egress"],
+      "properties": {
+        "egress": { "type": "boolean", "description": "false (default and strongly preferred): every lab network is internal." },
+        "egressReason": { "type": "string", "minLength": 10, "maxLength": 300 }
+      },
+      "allOf": [
+        { "if": { "properties": { "egress": { "const": true } } }, "then": { "required": ["egressReason"] } }
+      ]
+    },
+    "attackBox": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["optional", "recommended", "required", "none"], "default": "optional" },
+        "networks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/slug" },
+          "description": "Compose networks the attack box joins. Default: the networks of every service with expose != none."
+        }
+      }
+    },
+    "ttl": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "$ref": "#/$defs/duration" },
+        "max": { "$ref": "#/$defs/duration" }
+      }
+    },
+    "variants": {
+      "type": "array",
+      "description": "If omitted, the lab has one implicit variant `vulnerable`. Built-in labs must also ship a `patched` control.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "label": { "type": "string", "maxLength": 60 },
+          "default": { "type": "boolean" },
+          "control": {
+            "type": "boolean",
+            "description": "A patched control: every expected[] entry not listed in `keep` becomes a mustNotReport entry, and the solver must capture no flags."
+          },
+          "keep": { "type": "array", "items": { "$ref": "#/$defs/slug" }, "description": "expected[] IDs that are still present in this variant." },
+          "env": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "maxLength": 200 },
+            "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" }
+          },
+          "compose": { "$ref": "#/$defs/relpath", "description": "Extra compose override for this variant, inside the lab directory." }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "points", "location", "inject"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "points": { "type": "integer", "minimum": 0, "maximum": 1000 },
+          "location": { "type": "string", "maxLength": 200, "description": "Where the flag is shown once captured. Spoiler: hidden in training until solved." },
+          "inject": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["service"],
+            "description": "How the per-instance flag reaches the lab. Exactly one of env/file.",
+            "properties": {
+              "service": { "$ref": "#/$defs/slug" },
+              "env": { "type": "string", "pattern": "^IAV_FLAG_[A-Z0-9_]+$" },
+              "file": { "type": "string", "pattern": "^/run/iav/flags/[a-z0-9-]+$" }
+            },
+            "oneOf": [ { "required": ["env"] }, { "required": ["file"] } ]
+          }
+        }
+      }
+    },
+    "hints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "cost"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "text": { "type": "string", "maxLength": 500 },
+          "cost": { "type": "integer", "minimum": 0, "maximum": 1000 }
+        }
+      }
+    },
+    "expected": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/expected" },
+      "description": "Ground truth: every vulnerability the lab contains on purpose."
+    },
+    "mustNotReport": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/decoy" },
+      "description": "Decoys. A finding matching one is a confirmed false positive and can't be triaged as valid."
+    },
+    "tolerate": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/tolerate" },
+      "description": "Findings allowed only at or below a method/confidence (honest 'possible' labels on banner matches)."
+    },
+    "allow": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/allow" },
+      "description": "Informational findings that are neither scored nor penalised (e.g. service detected)."
+    },
+    "benchmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ready": { "type": "boolean", "description": "true requires mustNotReport to be non-empty and every expected entry to have a non-`none` proof." },
+        "suites": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/slug" } }
+      }
+    },
+    "solver": { "$ref": "#/$defs/relpath" },
+    "writeup": { "$ref": "#/$defs/relpath" },
+    "minIav": { "$ref": "#/$defs/semver" }
+  },
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 48 },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "duration": { "type": "string", "pattern": "^[1-9][0-9]*(m|h)$" },
+    "relpath": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$",
+      "description": "A path relative to the lab directory, with no `..` segments."
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpus", "memory", "pids"],
+      "properties": {
+        "cpus": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 },
+        "memory": { "type": "string", "pattern": "^[1-9][0-9]*(m|g)$" },
+        "pids": { "type": "integer", "minimum": 16, "maximum": 4096 }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "port", "protocol", "expose"],
+      "properties": {
+        "name": { "$ref": "#/$defs/slug", "description": "Must match a service in compose.yaml." },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "protocol": { "enum": ["http", "https", "tcp"] },
+        "expose": {
+          "enum": ["proxy", "tcp", "none"],
+          "description": "proxy: <inst>-<svc>.iav.localhost via Traefik (http/https only). tcp: 127.0.0.1:<port from range>. none: attack box only."
+        },
+        "description": { "type": "string", "maxLength": 200 },
+        "resources": { "$ref": "#/$defs/resources" },
+        "security": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Declared exceptions to the generated defaults. Each one is shown in Lab detail and needs a reason.",
+          "properties": {
+            "readOnly": { "type": "boolean", "default": true },
+            "runAsRoot": { "type": "boolean", "default": false },
+            "reason": { "type": "string", "minLength": 10, "maxLength": 300 }
+          },
+          "anyOf": [
+            { "properties": { "readOnly": { "const": true }, "runAsRoot": { "const": false } } },
+            { "required": ["reason"] }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "expose": { "const": "proxy" } } },
+          "then": { "properties": { "protocol": { "enum": ["http", "https"] } } }
+        }
+      ]
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Granularity is set by the most specific field present: none = service, path = path, param = path plus parameter.",
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ANY"] },
+        "path": { "type": "string", "pattern": "^/", "maxLength": 300, "description": "Exact path, or a template with {param} segments, e.g. /api/v1/projects/{id}." },
+        "param": {
+          "description": "Parameter name, or several names when one flaw is reachable through any of them.",
+          "oneOf": [
+            { "type": "string", "minLength": 1, "maxLength": 100 },
+            { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 100 } }
+          ]
+        },
+        "paramIn": { "enum": ["query", "body", "header", "cookie", "path", "graphql"] }
+      },
+      "dependentRequired": { "param": ["path"], "paramIn": ["param"] }
+    },
+    "cweList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^CWE-[1-9][0-9]*$" }
+    },
+    "cveList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^CVE-[0-9]{4}-[0-9]{4,}$" }
+    },
+    "ruleIds": {
+      "type": "object",
+      "description": "Optional per-scanner rule aliases that also identify this entry, e.g. {\"kanine\": [\"kanine:sqli-error\"], \"nuclei\": [\"nuclei:redis-unauth\"]}.",
+      "propertyNames": { "pattern": "^[a-z0-9-]+$" },
+      "additionalProperties": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "method": { "enum": ["authenticated", "remote-check", "banner"] },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "cwe", "service", "severity", "detectableBy", "proof"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "title": { "type": "string", "maxLength": 200 },
+        "cwe": { "$ref": "#/$defs/cweList", "description": "Any of these CWEs matches. List the specific CWE first, then acceptable parents." },
+        "cves": { "$ref": "#/$defs/cveList" },
+        "ruleIds": { "$ref": "#/$defs/ruleIds" },
+        "service": { "$ref": "#/$defs/slug" },
+        "location": { "$ref": "#/$defs/location" },
+        "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+        "detectableBy": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/method" },
+          "description": "Detection methods that can legitimately find this. Same values as finding.v1 `method` (minus `imported`)."
+        },
+        "proof": {
+          "type": "string",
+          "pattern": "^(flag:[a-z0-9]+(-[a-z0-9]+)*|solver:[a-z0-9]+(-[a-z0-9]+)*|none)$",
+          "description": "How CI proves the entry is real: a captured flag, or a named solver check that must pass."
+        },
+        "notes": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "matchKeys": {
+      "anyOf": [
+        { "required": ["cwe"] },
+        { "required": ["cves"] },
+        { "required": ["ruleIds"] },
+        { "required": ["anyCve"] }
+      ]
+    },
+    "decoy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "note"],
+      "allOf": [ { "$ref": "#/$defs/matchKeys" } ],
+      "properties": {
+        "service": { "$ref": "#/$defs/slug" },
+        "location": { "$ref": "#/$defs/location" },
+        "path": { "type": "string", "pattern": "^/", "maxLength": 300, "description": "Shorthand for location.path (the spec's draft form)." },
+        "cwe": { "$ref": "#/$defs/cweList" },
+        "cves": { "$ref": "#/$defs/cveList" },
+        "ruleIds": { "$ref": "#/$defs/ruleIds" },
+        "anyCve": { "const": true, "description": "Any finding carrying a CVE on this service is a decoy hit (patched controls; Tooling's `any_cve`)." },
+        "methods": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/method" }, "description": "Only these reported methods are decoy hits. Default: any." },
+        "note": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "regression": { "type": "string", "maxLength": 200, "description": "repo#commit-or-issue that added this decoy after a real false positive." }
+      }
+    },
+    "tolerate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "methods", "maxConfidence", "note"],
+      "allOf": [ { "$ref": "#/$defs/matchKeys" } ],
+      "properties": {
+        "service": { "$ref": "#/$defs/slug" },
+        "location": { "$ref": "#/$defs/location" },
+        "cwe": { "$ref": "#/$defs/cweList" },
+        "cves": { "$ref": "#/$defs/cveList" },
+        "ruleIds": { "$ref": "#/$defs/ruleIds" },
+        "methods": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/method" } },
+        "maxConfidence": { "enum": ["possible", "probable"] },
+        "note": { "type": "string", "minLength": 3, "maxLength": 300 }
+      }
+    },
+    "allow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "note"],
+      "allOf": [ { "$ref": "#/$defs/matchKeys" } ],
+      "properties": {
+        "service": { "$ref": "#/$defs/slug" },
+        "location": { "$ref": "#/$defs/location" },
+        "cwe": { "$ref": "#/$defs/cweList" },
+        "cves": { "$ref": "#/$defs/cveList" },
+        "ruleIds": { "$ref": "#/$defs/ruleIds" },
+        "note": { "type": "string", "minLength": 3, "maxLength": 300 }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+rule: L-N16
+stage: labels
+title: reserved iav. labels set by the lab
+severity: error
+pass:
+- services:
+    web:
+      labels:
+        org.example.role: web
+fail:
+- services:
+    web:
+      labels:
+        iav.owner: me
+- networks:
+    n:
+      labels:
+        iav.instance: x

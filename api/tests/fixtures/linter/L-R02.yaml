@@ -1,0 +1,24 @@
+rule: L-R02
+stage: R
+title: no top-level name; only IAV_* interpolation; env_file inside the lab dir
+severity: error
+pass:
+- services:
+    web:
+      env_file:
+      - lab.env
+- services:
+    web:
+      command:
+      - echo
+      - $$HOME
+fail:
+- name: fixed
+- services:
+    web:
+      environment:
+        X: ${HOME}
+- services:
+    web:
+      env_file:
+      - ../secrets.env

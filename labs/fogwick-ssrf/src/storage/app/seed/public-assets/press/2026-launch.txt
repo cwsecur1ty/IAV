@@ -1,0 +1,6 @@
+Fogwick Cloud opens its fw-north-1 region (fictional press release).
+
+Fogwick, the hosting company for small software teams, today opened its fw-north-1 region. Link previews,
+managed object storage and forge.small instances are available from day one.
+
+Press contact: press@fogwick.example

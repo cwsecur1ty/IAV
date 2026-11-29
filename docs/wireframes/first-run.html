@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAV First Run</title>
+<link rel="stylesheet" href="assets/wire.css">
+<script src="assets/wire.js"></script>
+</head>
+<body data-page="first-run" class="setup-page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="setup-top">
+  <a class="brand" href="index.html" title="Wireframe index"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg><span><b>IAV</b><small>IAmVulnerable</small></span></a>
+  <span class="spacer"></span>
+  <span class="safety"><i data-icon="i-lock"></i><span class="lbl">Loopback only</span></span>
+  <button class="btn btn-ghost btn-icon" type="button" data-theme-toggle></button>
+</header>
+
+<main id="main" class="setup">
+  <div class="setup-intro">
+    <h1>Set up this host</h1>
+    <p class="muted">IAV runs intentionally vulnerable software. These checks make sure it stays on this machine before anything starts. It takes about three minutes, most of it downloading.</p>
+    <div class="setup-progress" aria-label="3 of 6 steps done"><span style="--v:50%"></span></div>
+    <p class="faint" style="font-size:var(--fs-xs)">3 of 6 done</p>
+  </div>
+
+  <ol class="setup-steps">
+    <li class="done">
+      <span class="marker" aria-hidden="true"><i data-icon="i-check"></i></span>
+      <div>
+        <h2>Docker is reachable</h2>
+        <p class="muted">Docker Engine 28.x on Docker Desktop (WSL 2). 8 vCPU and 7.7 GiB allocated. Runtime: <span class="mono">runc</span>.</p>
+      </div>
+      <span class="st ok">Passed</span>
+    </li>
+    <li class="done">
+      <span class="marker" aria-hidden="true"><i data-icon="i-check"></i></span>
+      <div>
+        <h2>Socket proxy is limiting the Docker API</h2>
+        <p class="muted">Only the API sections IAV needs are open. A probe of a blocked section was refused, as expected. No lab or browser can reach the socket.</p>
+      </div>
+      <span class="st ok">Passed</span>
+    </li>
+    <li class="done">
+      <span class="marker" aria-hidden="true"><i data-icon="i-check"></i></span>
+      <div>
+        <h2>Bound to loopback</h2>
+        <p class="muted">The control plane is at <span class="mono">http://127.0.0.1</span> and lab ports use <span class="mono">127.0.0.1:49200–49299</span>. Other machines on your network can't connect.</p>
+      </div>
+      <span class="st ok">Passed</span>
+    </li>
+    <li class="current" aria-current="step">
+      <span class="marker" aria-hidden="true">4</span>
+      <div class="stack">
+        <h2>Create the admin account</h2>
+        <p class="muted">Sign-in is required even on loopback, so another local user or a malicious web page can't drive IAV.</p>
+        <form class="setup-form" onsubmit="return false">
+          <div class="field"><label for="su-name">Username</label><input id="su-name" type="text" value="rowan" autocomplete="username"></div>
+          <div class="field"><label for="su-pw">Password</label><input id="su-pw" type="password" value="correct horse battery" autocomplete="new-password"><span class="help">At least 12 characters. Stored as an Argon2id hash.</span></div>
+          <div class="field"><label for="su-pw2">Confirm password</label><input id="su-pw2" type="password" autocomplete="new-password"></div>
+          <div><button class="btn btn-primary" type="submit" data-toast="Admin account created">Create admin account</button></div>
+        </form>
+      </div>
+      <span class="st">In progress</span>
+    </li>
+    <li class="todo">
+      <span class="marker" aria-hidden="true">5</span>
+      <div class="stack">
+        <h2>Pre-pull the starter pack</h2>
+        <p class="muted">Downloads once so your first launches start in seconds. Images are pinned by digest.</p>
+        <table class="table pack">
+          <tbody>
+            <tr><td><span class="chip cat-web"><i data-icon="i-web"></i>Web</span></td><td>Acme Shop: login bypass</td><td class="num mono">4 MB</td></tr>
+            <tr><td><span class="chip cat-database"><i data-icon="i-database"></i>Database</span></td><td>Joystash: session cache</td><td class="num mono">15 MB</td></tr>
+            <tr><td><span class="chip cat-cloud-mock"><i data-icon="i-cloud-mock"></i>Cloud mock</span></td><td>Fogwick: link preview</td><td class="num mono">6 MB</td></tr>
+            <tr><td><span class="tag"><i data-icon="i-box" data-icon-class="sm"></i>Tooling</span></td><td>Attack box</td><td class="num mono">250 MB</td></tr>
+            <tr><td><span class="tag"><i data-icon="i-layers" data-icon-class="sm"></i>Shared</span></td><td>Base image and access sidecar</td><td class="num mono">33 MB</td></tr>
+            <tr class="total"><td></td><td>Total download, compressed</td><td class="num mono">308 MB</td></tr>
+          </tbody>
+        </table>
+        <div><button class="btn" type="button" disabled title="Create the admin account first"><i data-icon="i-download"></i>Pull 308 MB</button></div>
+      </div>
+      <span class="st">Waiting</span>
+    </li>
+    <li class="todo">
+      <span class="marker" aria-hidden="true">6</span>
+      <div>
+        <h2>Launch your first lab</h2>
+        <p class="muted">We suggest Acme Shop. It takes about 15 minutes and needs only a browser.</p>
+      </div>
+      <span class="st">Waiting</span>
+    </li>
+  </ol>
+
+  <p class="setup-foot faint"><i data-icon="i-info" data-icon-class="sm"></i> Single-user workstation setup. For a shared or classroom install, run IAV in a dedicated VM; see the security model.</p>
+</main>
+</body>
+</html>

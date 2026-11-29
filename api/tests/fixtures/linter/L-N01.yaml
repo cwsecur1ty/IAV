@@ -1,0 +1,12 @@
+rule: L-N01
+stage: N
+title: privileged
+severity: error
+pass:
+- services:
+    web:
+      privileged: false
+fail:
+- services:
+    web:
+      privileged: true

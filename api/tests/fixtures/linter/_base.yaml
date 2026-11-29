@@ -1,0 +1,152 @@
+# Base documents for the linter fixtures (see test_linter_fixtures.py). All of them pass every rule.
+normalised:
+  name: iav-abcdef
+  services:
+    web:
+      image: localhost/iav-lab-fixture-web@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      pull_policy: never
+      user: 10001:10001
+      cap_drop:
+      - ALL
+      security_opt:
+      - no-new-privileges:true
+      read_only: true
+      cpus: 0.5
+      mem_limit: '268435456'
+      memswap_limit: '268435456'
+      pids_limit: 128
+      restart: 'no'
+      logging:
+        driver: local
+        options:
+          max-size: 5m
+      healthcheck:
+        test:
+        - CMD
+        - 'true'
+        interval: 3s
+      networks:
+        default: null
+      environment:
+        IAV_FLAG_FIXTURE: IAV{00000000000000000000000000000000}
+    iav-sidecar:
+      image: localhost/iav-lab-fixture-web@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      pull_policy: never
+      user: 99:99
+      labels:
+        iav.role: sidecar
+      cap_drop:
+      - ALL
+      security_opt:
+      - no-new-privileges:true
+      read_only: true
+      cpus: 0.25
+      mem_limit: '67108864'
+      pids_limit: 64
+      restart: 'no'
+      sysctls:
+        net.ipv4.ping_group_range: 1 0
+      logging:
+        driver: local
+      healthcheck:
+        test:
+        - CMD
+        - nc
+        - -z
+        - x
+        - '9000'
+      networks:
+        default: null
+        iav-edge:
+          ipv4_address: 10.212.4.16
+  networks:
+    default:
+      name: iav-abcdef_default
+      internal: true
+      driver: bridge
+      driver_opts:
+        com.docker.network.bridge.gateway_mode_ipv4: isolated
+      enable_ipv6: false
+      ipam:
+        config:
+        - subnet: 10.213.0.0/24
+    iav-edge:
+      name: iav-edge
+      external: true
+compose:
+  services:
+    web:
+      image: localhost/iav-lab-fixture-web:1.0.0
+      user: 10001:10001
+      environment:
+        IAV_VARIANT: ${IAV_VARIANT:-vulnerable}
+      healthcheck:
+        test:
+        - CMD
+        - 'true'
+        interval: 3s
+manifest:
+  schema: iav.lab.v1
+  id: fixture-lab
+  name: Fixture lab
+  version: 1.0.0
+  summary: A fixture for the linter tests.
+  category: web
+  difficulty: easy
+  estMinutes: 10
+  source:
+    type: builtin
+    licence: MIT
+  services:
+  - name: web
+    port: 8080
+    protocol: http
+    expose: proxy
+  resources:
+    cpus: 0.5
+    memory: 256m
+    pids: 128
+  network:
+    egress: false
+  variants:
+  - id: vulnerable
+    label: Vulnerable
+    default: true
+  - id: patched
+    label: Patched control
+    control: true
+    env:
+      IAV_VARIANT: patched
+  flags:
+  - id: fixture
+    points: 100
+    location: Somewhere
+    inject:
+      service: web
+      env: IAV_FLAG_FIXTURE
+  objectives:
+  - id: get
+    text: Get the flag
+    flag: fixture
+  expected:
+  - id: sqli
+    title: SQL injection
+    cwe:
+    - CWE-89
+    service: web
+    severity: high
+    detectableBy:
+    - remote-check
+    proof: flag:fixture
+  mustNotReport:
+  - service: web
+    path: /search
+    cwe:
+    - CWE-89
+    note: Decoy
+  benchmark:
+    ready: true
+    suites:
+    - web-core
+  solver: solve/solve.py
+  writeup: writeup.md

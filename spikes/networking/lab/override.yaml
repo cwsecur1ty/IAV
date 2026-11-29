@@ -1,0 +1,61 @@
+# THROWAWAY SPIKE. Stand-in for the override file the API generates per instance.
+# Usage: INST=a TCP_PORT=49213 docker compose -p iavspike-a -f lab/compose.yaml -f lab/override.yaml up -d --wait
+networks:
+  default:
+    internal: true                  # forced, whatever the lab declared
+  edge:
+    external: true
+    name: iavspike-edge
+
+services:
+  web:
+    labels: &labels
+      iav.instance: ${INST}
+      iav.lab: spike-web
+      iav.owner: spike
+    user: "65534:65534"
+    read_only: true
+    tmpfs: [/www]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.25
+    mem_limit: 64m
+    pids_limit: 64
+    networks: [default]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  iav-sidecar:
+    image: alpine/socat:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        socat TCP-LISTEN:8080,fork,reuseaddr TCP:web:8080 &
+        socat TCP-LISTEN:9000,fork,reuseaddr TCP:web:8080 &
+        wait
+    labels:
+      <<: *labels
+      iav.role: sidecar
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.25
+    mem_limit: 32m
+    pids_limit: 64
+    ports:
+      - "127.0.0.1:${TCP_PORT:?set TCP_PORT}:9000"   # TCP access path
+    networks:
+      default: {}
+      edge:
+        aliases: ["${INST}.sidecar"]                 # HTTP access path (Traefik -> sidecar)
+    depends_on:
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 2s
+      timeout: 2s
+      retries: 10

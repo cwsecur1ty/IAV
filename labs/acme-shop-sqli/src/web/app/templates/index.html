@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{% if query is defined %}Results for “{{ query }}”{% else %}This week at Acme{% endif %}</h1>
+<ul class="grid">
+  {% for p in products %}
+  <li class="card">
+    <span class="cat">{{ p.category }}</span>
+    <h2>{{ p.name }}</h2>
+    <p>{{ p.description }}</p>
+    <strong>£{{ '%.2f' % (p.price_cents / 100) }}</strong>
+  </li>
+  {% else %}
+  <li class="empty">No products match.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

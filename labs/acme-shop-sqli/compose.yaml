@@ -1,0 +1,14 @@
+# Lab authors write ordinary Compose for the services only (lab-format §3.1). The API adds the security
+# defaults, labels, limits, internal network, sidecar and digest pin in a generated override.
+services:
+  web:
+    # Built locally by `.\iav.ps1 labs build acme-shop-sqli`; the API pins its digest at launch.
+    image: localhost/iav-lab-acme-shop-sqli-web:1.0.0
+    user: "10001:10001"
+    environment:
+      IAV_VARIANT: ${IAV_VARIANT:-vulnerable}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2)"]
+      interval: 3s
+      timeout: 2s
+      retries: 20

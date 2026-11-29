@@ -1,0 +1,57 @@
+# THROWAWAY SPIKE, check d: the Compose CLI inside a container, talking to the Docker API
+# only through tecnativa/docker-socket-proxy with a narrowed set of API sections.
+# Each grant can be flipped from the shell (e.g. $env:G_INFO='0') to find the minimal set.
+name: iavspike-check-d
+
+networks:
+  ctl:
+    name: iavspike-ctl
+    internal: true                 # only the CLI container can reach the proxy
+
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    environment:
+      # Candidate grant set for IAV (docs/environment.md records what was actually needed):
+      CONTAINERS: "${G_CONTAINERS:-1}"
+      NETWORKS: "${G_NETWORKS:-1}"
+      VOLUMES: "${G_VOLUMES:-1}"
+      IMAGES: "${G_IMAGES:-1}"
+      INFO: "${G_INFO:-1}"
+      EXEC: "${G_EXEC:-1}"
+      POST: "${G_POST:-1}"
+      ALLOW_START: "${G_ALLOW_START:-1}"
+      ALLOW_STOP: "${G_ALLOW_STOP:-1}"
+      ALLOW_RESTARTS: "${G_ALLOW_RESTARTS:-1}"
+      EVENTS: "${G_EVENTS:-1}"
+      PING: "1"
+      VERSION: "1"
+      # Explicitly denied (also the image defaults):
+      BUILD: "0"
+      COMMIT: "0"
+      AUTH: "${G_AUTH:-0}"
+      DISTRIBUTION: "${G_DISTRIBUTION:-0}"
+      PLUGINS: "0"
+      SYSTEM: "${G_SYSTEM:-0}"
+      SWARM: "0"
+      SECRETS: "0"
+      CONFIGS: "0"
+      SERVICES: "0"
+      NODES: "0"
+      TASKS: "0"
+      SESSION: "0"
+      GRPC: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [ctl]
+    security_opt: ["no-new-privileges:true"]
+
+  cli:
+    image: docker:cli
+    command: ["sleep", "infinity"]
+    environment:
+      DOCKER_HOST: tcp://socket-proxy:2375
+    volumes:
+      - ../lab:/lab:ro
+    networks: [ctl]
+    depends_on: [socket-proxy]

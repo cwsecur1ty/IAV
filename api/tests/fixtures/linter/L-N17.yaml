@@ -1,0 +1,15 @@
+rule: L-N17
+stage: N
+title: restart and runtime
+severity: error
+pass:
+- services:
+    web:
+      restart: 'no'
+fail:
+- services:
+    web:
+      restart: always
+- services:
+    web:
+      runtime: runsc

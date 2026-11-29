@@ -1,0 +1,20 @@
+rule: L-N06
+stage: N
+title: security options
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      security_opt: []
+- services:
+    web:
+      security_opt:
+      - no-new-privileges:true
+      - seccomp=unconfined
+- services:
+    web:
+      security_opt:
+      - no-new-privileges:true
+      - apparmor=unconfined

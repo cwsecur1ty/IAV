@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAV Not Wireframed</title>
+<link rel="stylesheet" href="assets/wire.css">
+<script src="assets/wire.js"></script>
+</head>
+<body data-page="">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <nav class="rail" data-rail aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" data-topbar data-crumbs="Not wireframed"></header>
+    <main id="main" class="content">
+      <div class="panel stub">
+        <div class="panel-b stack">
+          <h1 id="stub-title">Not in the Phase 0 wireframes</h1>
+          <p class="muted" id="stub-lead">This screen is specified but not drawn yet. Here is what the spec asks for, so the navigation still makes sense.</p>
+          <ul id="stub-list"></ul>
+          <div class="row"><a class="btn" href="index.html">All wireframes</a><a class="btn" href="dashboard.html">Dashboard</a></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+(function () {
+  var SPEC = {
+    instances: ["Instances", "instances", ["Table: status, lab, owner, start time, TTL, live CPU and memory, access", "Bulk extend and stop", "Banner for orphaned containers, with a reviewed clean-up (nothing is deleted silently)"]],
+    benchmarks: ["Benchmarks", "benchmarks", ["Suites and runs", "New run wizard: suite, scanner adapter, containerised or external mode, options", "Run detail is wireframed: see benchmark-run.html"]],
+    progress: ["Progress", "progress", ["Per user: labs solved, time taken, hints used"]],
+    studio: ["Lab Studio", "studio", ["Each lab with validation badges: schema, lint, build, solver, control", "Schema-aware YAML editor", "Test lab: runs the whole pipeline and shows the results"]],
+    users: ["Users and roles", "settings", ["Admin, instructor and trainee roles", "Invite, disable, reset password"]],
+    tokens: ["API tokens", "settings", ["Scoped tokens for the iav CLI and CI (for example iav bench run)", "Created, last used, expires, revoke"]],
+    images: ["Image cache", "settings", ["Cached images with size and pinned digest", "Pre-pull the starter pack or a suite", "Prune unused images"]],
+    audit: ["Audit log", "settings", ["Who launched, stopped, revealed, exported or changed settings, and when", "Filter by user, instance and action"]]
+  };
+  var p = new URLSearchParams(location.search).get("p") || "instances";
+  var s = SPEC[p] || SPEC.instances;
+  document.body.setAttribute("data-page", s[1]);
+  document.title = "IAV " + s[0] + " (not wireframed)";
+  document.querySelector("[data-topbar]").setAttribute("data-crumbs", s[0] + "|Not wireframed");
+  document.addEventListener("DOMContentLoaded", function () {
+    document.getElementById("stub-title").textContent = s[0] + " is not in the Phase 0 wireframes";
+    document.getElementById("stub-list").innerHTML = s[2].map(function (x) { return "<li>" + x + "</li>"; }).join("");
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+schema: iav.lab.v1
+id: fogwick-ssrf
+name: "Fogwick: link preview"
+version: 1.1.0
+summary: A fictional cloud company's link-preview service fetches whatever URL you give it, from inside its cloud.
+briefing: |
+  Fogwick Cloud (a fictional hosting company) offers a link-preview service: paste a URL and it shows you a
+  preview card. The page is fetched by Fogwick's own servers, inside Fogwick Cloud. Find out how far a
+  preview can reach. Fogwick's help page describes how its internal services are named.
+
+  Everything here is invented: the company, its cloud and its data. Target **only this instance**.
+objectives:
+  - { id: bootstrap, text: "Read the preview server's bootstrap configuration", flag: metadata }
+  - { id: public-draft, text: Find the draft someone left in a public bucket, flag: public-bucket }
+  - { id: stolen-keys, text: "Read a private object with the preview server's own credentials", flag: private-object }
+category: cloud-mock
+difficulty: hard
+estMinutes: 45
+tags: [ssrf, cloud, metadata, object-storage, flask]
+classification: { owasp: ["A01:2025", "A10:2021"] }
+source: { type: builtin, licence: MIT }
+services:
+  - { name: web, port: 8080, protocol: http, expose: proxy, description: Fogwick link preview }
+  - { name: metadata, port: 80, protocol: http, expose: none, description: "Instance metadata service, metadata.fogwick.internal (cloud network only)" }
+  - { name: storage, port: 80, protocol: http, expose: none, description: "Object store, storage.fogwick.internal (cloud network only)" }
+resources: { cpus: 0.25, memory: 128m, pids: 64 }
+network: { egress: false }
+attackBox: { mode: optional, networks: [default] }
+ttl: { default: 2h, max: 8h }
+variants:
+  - { id: vulnerable, label: Vulnerable, default: true }
+  - { id: patched, label: Patched control, control: true, env: { IAV_VARIANT: patched } }
+flags:
+  - id: metadata
+    points: 100
+    location: "In the preview server's user-data on the metadata service"
+    inject: { service: metadata, env: IAV_FLAG_METADATA }
+  - id: private-object
+    points: 150
+    location: An object in a private storage bucket
+    inject: { service: storage, env: IAV_FLAG_PRIVATE_OBJECT }
+  - id: public-bucket
+    points: 50
+    location: An object in a publicly listable storage bucket
+    inject: { service: storage, env: IAV_FLAG_PUBLIC_BUCKET }
+hints:
+  - { text: "Who actually fetches the page you ask to preview, and from where?", cost: 10 }
+  - { text: "The help page names a service that only answers from inside Fogwick Cloud.", cost: 20 }
+  - { text: "Cloud servers learn their configuration and credentials from a metadata service. What else does the configuration mention?", cost: 30 }
+  - { text: "Temporary credentials are only useful once you can sign a request with them: the help page explains presigned URLs.", cost: 40 }
+expected:
+  - id: ssrf-preview
+    title: Server-side request forgery in the link preview
+    cwe: [CWE-918]
+    service: web
+    location: { method: POST, path: /preview, param: url, paramIn: body }
+    severity: high
+    detectableBy: [remote-check]
+    proof: flag:metadata
+    notes: >-
+      In-band: the card shows the fetched body, so any internal URL a scanner can name proves it (loopback,
+      http://web:8080/, or metadata.fogwick.internal from /help). The metadata service is not on
+      169.254.169.254 (D1-8): payloads aimed there get a connection error, not metadata. Blind or
+      out-of-band detection needs the Phase 2 callback catcher.
+  - id: metadata-credentials
+    title: Metadata service hands out temporary credentials without a session token
+    cwe: [CWE-522]
+    service: metadata
+    severity: high
+    detectableBy: [remote-check]
+    proof: flag:private-object
+    notes: >-
+      Reachable only through the link preview: metadata is on the cloud network only (expose: none; the
+      attack box stays on default). A scanner has to find the SSRF, take the hostname
+      metadata.fogwick.internal from /help and read /latest/meta-data/iam/security-credentials/.
+  - id: storage-public-bucket
+    title: Object storage bucket allows anonymous listing and reads
+    cwe: [CWE-284, CWE-732]
+    service: storage
+    location: { path: /public-assets }
+    severity: medium
+    detectableBy: [remote-check]
+    proof: flag:public-bucket
+    notes: >-
+      Reachable only through the link preview. /help names storage.fogwick.internal; the bucket name
+      comes from user-data on the metadata service.
+mustNotReport:
+  - { service: web, path: /api/webhook-test, cwe: [CWE-918], note: "Scheme and host allow-list plus a resolved-address check; internal targets are refused" }
+  - { service: storage, path: /fogwick-backups, cwe: [CWE-284, CWE-732], note: "Private bucket: unsigned list and get requests return AccessDenied" }
+allow:
+  - { service: web, cwe: [CWE-200], note: "Server header discloses Werkzeug/Python version (informational)" }
+benchmark: { ready: true, suites: [web-core] }
+solver: solve/solve.py
+writeup: writeup.md

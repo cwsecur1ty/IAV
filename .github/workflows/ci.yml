@@ -1,0 +1,127 @@
+# IAV CI (roadmap Phase 1, slice 1C). Runs on ubuntu-latest; every tool runs from a pinned image or from the
+# repo's own scripts. Nothing is pushed to any registry: images are built and used on the runner only.
+#
+# Hardening (1C review): triggers are `pull_request`, `push` to main (a result after every merge, for the
+# README badge) and `workflow_dispatch` — never `pull_request_target`, which would run with the base repo's
+# secrets and a write token on a fork's code. The token is read-only for every trigger, every action is
+# pinned to a full commit SHA (Dependabot proposes updates, .github/dependabot.yml), checkout never persists
+# credentials, and no step interpolates PR-controlled text (titles, branch names) into a shell.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels that PR's older run; runs on main are never cancelled, so every merge gets a result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PY_IMAGE: python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+  NODE_IMAGE: node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+
+jobs:
+  secrets:
+    name: gitleaks (secrets and machine details)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks on the full history
+        env:
+          IAV_PRIVATE_TERMS: ${{ secrets.IAV_PRIVATE_TERMS }}
+        run: python3 tools/ci/gitleaks.py
+
+  unit:
+    name: ruff, pytest (unit + schema), tsc
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ruff and pytest (Python 3.12, hash-pinned dev dependencies)
+        run: |
+          mkdir -p artifacts
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo "$PY_IMAGE" sh -euc '
+            python -m venv /tmp/venv
+            /tmp/venv/bin/pip install --quiet --no-cache-dir --require-hashes \
+              -r api/requirements.txt -r api/requirements-dev.txt
+            /tmp/venv/bin/ruff check .
+            cd api && /tmp/venv/bin/python -m pytest -q --junitxml=/repo/artifacts/junit-unit.xml'
+      - name: TypeScript typecheck and SPA build
+        run: |
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/web:/w" -w /w "$NODE_IMAGE" sh -euc '
+            npm ci --no-audit --no-fund
+            npm run typecheck
+            npm run build'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: unit-results
+          path: artifacts/
+          retention-days: 14
+
+  integration:
+    name: stack, lab tests, isolation and deny tests
+    needs: [unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IAV_TEST_USERNAME: ci-admin
+      IAV_ARTIFACTS: ${{ github.workspace }}/artifacts
+      BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Docker on the runner
+        run: docker version --format '{{.Server.Version}}' && docker compose version
+      - name: Build the lab images (local only; nothing is pushed)
+        run: python3 tools/iav labs build
+      - name: Preflight, build the control plane (edge, API, sidecar, solver) and start it
+        run: python3 tools/iav up
+      - name: The API image has no buildx (CLAUDE.md invariant)
+        run: |
+          plugins=$(docker run --rm --entrypoint ls localhost/iav-api:dev /usr/local/libexec/docker/cli-plugins)
+          echo "cli-plugins: $plugins"
+          test "$plugins" = "docker-compose"
+          ! docker run --rm --entrypoint docker localhost/iav-api:dev buildx version
+      - name: First run with a throwaway CI account
+        run: |
+          password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
+          echo "::add-mask::$password"
+          echo "IAV_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
+          printf '%s\n' "$password" | python3 tools/iav setup --username "$IAV_TEST_USERNAME" --password-stdin
+      - name: Lab tests — every solver, vulnerable and patched control (lab-format §6)
+        run: |
+          mkdir -p artifacts
+          python3 tools/iav lab test --json artifacts/labtest.json
+      - name: Integration tests — isolation a–c + v, sidecar, Traefik API, socket-proxy deny, browser, exposure
+        run: |
+          python3 -m venv /tmp/it
+          /tmp/it/bin/pip install --quiet --require-hashes -r tests/integration/requirements.txt
+          /tmp/it/bin/python -m playwright install --with-deps chromium
+          cd tests/integration
+          /tmp/it/bin/python -m pytest -q -rf --junitxml="$IAV_ARTIFACTS/junit-integration.xml"
+      - name: Stack logs
+        if: failure()
+        run: python3 tools/iav logs --tail 300
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: integration-results
+          path: artifacts/
+          retention-days: 14
+      - name: Tear down
+        if: always()
+        run: python3 tools/iav down --stop-instances

@@ -1,0 +1,57 @@
+rule: L-M02
+stage: M
+title: unique ids and resolvable references
+severity: error
+pass:
+- {}
+fail:
+- manifest:
+    flags:
+    - &id001
+      id: fixture
+      points: 100
+      location: Somewhere
+      inject:
+        service: web
+        env: IAV_FLAG_FIXTURE
+    - *id001
+- manifest:
+    expected:
+    - id: sqli
+      title: SQL injection
+      cwe:
+      - CWE-89
+      service: web
+      severity: high
+      detectableBy:
+      - remote-check
+      proof: flag:nope
+- manifest:
+    objectives:
+    - id: get
+      text: x
+      flag: nope
+- manifest:
+    flags:
+    - id: fixture
+      points: 100
+      location: Somewhere
+      inject:
+        service: ghost
+        env: IAV_FLAG_FIXTURE
+- manifest:
+    variants:
+    - &id002
+      id: vulnerable
+      label: Vulnerable
+      default: true
+    - id: patched
+      control: true
+      keep:
+      - nope
+- manifest:
+    variants:
+    - *id002
+    - id: patched
+      control: true
+      compose: variants/missing.yaml

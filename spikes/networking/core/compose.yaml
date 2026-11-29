@@ -1,0 +1,43 @@
+# THROWAWAY SPIKE (Phase 0). Not product code.
+# Stands in for the IAV control plane: edge proxy (Traefik) + an API stub.
+# Traefik uses the FILE provider (no Docker socket) so the API stays the only socket client.
+name: iavspike-core
+
+networks:
+  front:            # Traefik <-> API. Sidecars are never on this network.
+    name: iavspike-front
+  edge:             # Traefik <-> per-instance sidecars. Labs are never on this network.
+    name: iavspike-edge
+    driver_opts:
+      # Variant under test: no NAT to the outside, so sidecars have no egress,
+      # but the network is not `internal`, so sidecars can still publish 127.0.0.1 ports.
+      com.docker.network.bridge.enable_ip_masquerade: "${EDGE_MASQ:-false}"
+
+services:
+  traefik:
+    image: traefik:v3
+    command:
+      - --entryPoints.web.address=:80
+      - --providers.file.directory=/dyn
+      - --providers.file.watch=true
+      - --accessLog=true
+      - --log.level=INFO
+    ports:
+      - "127.0.0.1:80:80"
+    networks: [front, edge]
+    volumes:
+      - ./dynamic:/dyn:ro       # control-plane config only; labs never get bind mounts
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+  api-stub:
+    image: busybox:1.37
+    command: ["sh", "-c", "echo 'iav api stub' > /www/index.html && exec httpd -f -p 8000 -h /www"]
+    tmpfs: [/www]
+    user: "65534:65534"
+    networks: [front]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

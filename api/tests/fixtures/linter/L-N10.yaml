@@ -1,0 +1,27 @@
+rule: L-N10
+stage: N
+title: sysctls, host-gateway, custom DNS (sidecar's ping_group_range is the one exception)
+severity: error
+pass:
+- {}
+fail:
+- services:
+    web:
+      sysctls:
+        net.ipv4.ip_forward: '1'
+- services:
+    iav-sidecar:
+      sysctls:
+        net.ipv4.ping_group_range: 0 2147483647
+- services:
+    web:
+      sysctls:
+        net.ipv4.ping_group_range: 1 0
+- services:
+    web:
+      extra_hosts:
+      - host.docker.internal:host-gateway
+- services:
+    web:
+      dns:
+      - 1.1.1.1

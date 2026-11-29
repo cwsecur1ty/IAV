@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+{% if motd %}<p class="motd">{{ motd }}</p>{% endif %}
+<section class="panel">
+  <h1>Arcade floor</h1>
+  <table>
+    <thead><tr><th>Machine</th><th>Hall</th><th>Plays</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for m in machines %}<tr><td>{{ m.name }}</td><td>{{ m.hall }}</td><td>{{ m.plays }}</td><td>{{ m.status }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2>Galaxy Grove — top scores</h2>
+  <ol>{% for name, score in board %}<li><strong>{{ name }}</strong> {{ score }}</li>{% endfor %}</ol>
+</section>
+{% if not user %}<p>Staff and players: <a href="{{ url_for('login') }}">sign in</a> to see your stats.</p>{% endif %}
+{% if views is not none %}<p class="muted">Dashboard views: {{ views }}</p>{% endif %}
+{% endblock %}

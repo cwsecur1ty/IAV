@@ -1,0 +1,21 @@
+rule: L-N02
+stage: N
+title: host namespaces
+severity: error
+pass:
+- services:
+    web:
+      network_mode: null
+fail:
+- services:
+    web:
+      network_mode: host
+- services:
+    web:
+      pid: host
+- services:
+    web:
+      network_mode: container:other
+- services:
+    web:
+      userns_mode: host

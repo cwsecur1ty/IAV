@@ -1,0 +1,7 @@
+# ruff (CI runs `ruff check .`). Python 3.12 everywhere: the API, the host CLI, the labs, the solvers and tests.
+line-length = 120
+target-version = "py312"
+extend-exclude = ["web", "docs", "spikes", "artifacts"]   # spikes/ is throwaway (CLAUDE.md map)
+
+[lint]
+select = ["E", "F", "W", "B"]
