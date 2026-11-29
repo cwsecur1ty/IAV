@@ -1,6 +1,7 @@
 # Benchmark mode
 
-Status: **Phase 0 design.** Phase 3 builds it. Ground-truth fields are defined in
+Status: **Phase 0 design.** Phase 2 builds it (D0-8 swapped Phases 2 and 3; slices in the
+[roadmap](roadmap.md)). Ground-truth fields are defined in
 [lab-format.md](lab-format.md) §7; this doc defines how findings are matched and scored, the scanner
 adapters, the CLI/CI interface, and how IAV could become the accuracy lab for Kanine and Sero.
 
@@ -68,7 +69,13 @@ default):
 3. **Location**, at the granularity `E` sets:
    - service-level → always true;
    - path-level → normalised `f` path (query stripped, percent-decoded, duplicate and trailing slashes
-     removed) equals `E.path`, where `{name}` in `E.path` matches exactly one segment;
+     removed) equals `E.path`, where `{name}` in `E.path` matches exactly one segment, and a trailing `/**`
+     matches the path before it and everything below it, whole segments only (`/.git/**` matches `/.git` and
+     `/.git/refs/heads/main`, not `/.gitignore`; lab-format §7.1, added 2026-11-29). There is no coarse match
+     at path level: a finding with no path, or a path outside `E.path`, doesn't match, whatever its key. So a
+     broad CWE that `E` accepts only because some scanners tag the check that way counts only under `E.path`.
+     A generic CWE-200 elsewhere on lab 16's web service is never a TP for `vcs-exposed`; it goes to step 5
+     (Cameron, 2026-11-29; unit-tested with the matcher);
    - param-level → path matches **and** `f.param ∈ E.param`. If `f` carries no parameter at all, it's a
      **coarse match**: counted as a TP but flagged and counted separately (`--strict-location` makes it a
      non-match). A finding naming a *different* parameter is not a match.
@@ -148,6 +155,15 @@ rest have no `classification` block — among them the four Redis Lua templates 
 3. **Redaction must not strip `IAV{…}`.** finding.v1 redacts secrets in evidence before export; if flags are
    treated as secrets, the *flags captured* metric is lost. Note for Tooling, no schema change.
 
+**Re-read 2026-11-29** (read-only, Tooling at `8ce69b4`, for planning Phase 2's adapters): gaps 1 and 2 are
+still open, because finding.v1 has no `cwe` and no parameter field. New since this section was written:
+`tool.runToken` (one letter and 8 hex characters per run) and `tool.signatureMode` (`announced`/`quiet`),
+from Tooling's **wire identity v1** (approved 2026-11-29). The announced User-Agent carries the same run
+token, so a run can tie findings to traffic. That contract also says out-of-band payloads go only to the
+tool's own configured OAST server, never a public one, and it sets default rate limits (10 req/s, burst 20,
+and 4 connections per host) that Tooling's Phase 2 tunes against the lab. Neither tool exports finding.v1
+yet: that's Tooling's Phase 2, which hasn't started.
+
 ## 7. CLI and CI
 
 ```powershell
@@ -155,7 +171,7 @@ rest have no `classification` block — among them the four Redis Lua templates 
 iav bench run --suite web-core --scanner kanine --fail-under recall=0.8 --out report.json
 
 # finer thresholds and controls
-iav bench run --suite network-services --scanner sero --with-controls `
+iav bench run --suite services-core --scanner sero --with-controls `
   --fail-under "precision=0.95,recall[method=authenticated]=0.9" --max-fp-decoy 0
 
 # external mode: launch, then submit from any tool
@@ -206,6 +222,11 @@ What IAV would still need for Tooling's suite:
 **Recommendation:** yes — make IAV the accuracy lab runtime, port Tooling's approved host list into a
 `tooling-accuracy` suite in Phase 3, and add `cwe` (and a parameter field) to `finding.v1`. This is
 Cameron's decision and touches an approved Tooling decision, so nothing in Tooling changes from here.
+
+**Confirmed 2026-11-29** (Cameron, approving the Phase 2 plan): IAV stays the accuracy lab, and Cameron
+resolves Tooling's own `lab/` and `score.py` on the Tooling side. finding.v1 is the only contract for Kanine
+and Sero, and IAV writes no native adapters for them. Phase 2's gate uses Nuclei and ZAP, and the first Kanine
+and Sero runs follow once Tooling's finding.v1 export lands (roadmap).
 
 ## 9. Open questions
 

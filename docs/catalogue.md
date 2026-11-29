@@ -5,7 +5,10 @@ Every brand, person, domain and dataset below is invented (Principle 4). Images 
 
 ---
 
-## 1. Built-in labs (15)
+## 1. Built-in labs (16)
+
+The 15 Cameron decided at the Phase 0 gate (D0-7), plus lab 16, `kettlecrest-vcs`, approved on 2026-11-29
+(§1.4) and built in Phase 2.
 
 Conventions for all built-in labs:
 
@@ -33,10 +36,11 @@ Conventions for all built-in labs:
 | 9 | `tasktide-api` | TaskTide API | api | easy | 639, 915 | API1, API3:2023 | api (proxy) | ~4 MB | api-core |
 | 10 | `numbat-jwt` | Numbat Rides: token service | api | medium | 347, 1391 | API2:2023 | api (proxy) | ~4 MB | api-core |
 | 11 | `orreryql-graphql` | OrreryQL | api | medium | 200, 639 | API1, API8:2023 | api (proxy) | ~10 MB | api-core |
-| 12 ★ | `joystash-redis` | Joystash: session cache | database | easy | 306, 345 | A07, A02:2025 | web (proxy), cache (tcp), metrics (none) | ~15 MB | network-services |
-| 13 | `harbourline-data` | Harbourline: data tier | database | medium | 1392, 306 | A07, A02:2025 | app (proxy), db (tcp), reports-db (none), search (tcp) | ~105 MB (postgres:16-alpine) | network-services |
-| 14 | `fileferry-legacy` | FileFerry: legacy file server | service | medium | 284, 287, 1391 | A07, A02:2025 | ftp (none), smb (tcp), ssh (tcp) | ~40 MB | network-services |
+| 12 ★ | `joystash-redis` | Joystash: session cache | database | easy | 306, 345 | A07, A02:2025 | web (proxy), cache (tcp), metrics (none) | ~15 MB | services-core |
+| 13 | `harbourline-data` | Harbourline: data tier | database | medium | 1392, 306 | A07, A02:2025 | app (proxy), db (tcp), reports-db (none), search (tcp) | ~105 MB (postgres:16-alpine) | services-core |
+| 14 | `fileferry-legacy` | FileFerry: legacy file server | service | medium | 284, 287, 1391 | A07, A02:2025 | ftp (none), smb (tcp), ssh (tcp) | ~40 MB | services-core |
 | 15 ★ | `fogwick-ssrf` | Fogwick: link preview | cloud-mock | hard | 918, 522, 284 | A01:2025 (A10:2021) | web (proxy), metadata (none), storage (none) | ~6 MB | web-core |
+| 16 (Phase 2, §1.4) | `kettlecrest-vcs` | Kettlecrest Roasters: company site | web | medium | 527, 540, 798 | A02, A07:2025 (A05, A07:2021) | web (proxy) | ~8 MB (adds `git`) | web-core |
 
 **Starter pack** (★ labs + base + sidecar + attack box): ~0.3 GB compressed. **All 15**: ~0.9 GB compressed,
 ~2.5 GB on disk (dominated by the attack box ~250 MB, the XSS bot ~210 MB, PHP ~170 MB, Postgres ~105 MB).
@@ -79,14 +83,16 @@ need `NET_RAW`).
 - Find: CWE-78 · `POST /tools/lookup` param `host` · remote-check · proof flag.
 - Must not: CWE-78 on `/tools/whois` param `domain` (regex-validated, argv list, no shell).
 
-**5. `folderwell-portal`** — Document portal with five classic misconfigurations; the benchmark-heavy lab.
-- Flags: `traversal` (100) — `/etc/folderwell/flag` via download; `git-history` (100) — secret in an old
-  commit of the exposed `.git`; `env-key` (100) — the key in `.env` unlocks `/api/internal`.
-- Find: CWE-22 · `GET /download` param `file`; CWE-538 · path `/.git/` · remote-check; CWE-538/CWE-200 ·
-  path `/.env`; CWE-942 · `GET /api/me` (reflects any Origin with credentials) · proof `solver:cors-reflects-origin`;
-  CWE-601 · `GET /logout` param `next` · proof `solver:open-redirect`.
+**5. `folderwell-portal`** — Document portal with four classic misconfigurations; the benchmark-heavy lab.
+- Flags: `traversal` (100) — `/etc/folderwell/flag` via download; `env-key` (100) — the key in `.env` unlocks
+  `/api/internal`.
+- Find: CWE-22 · `GET /download` param `file`; CWE-538/CWE-200 · path `/.env`; CWE-942 · `GET /api/me`
+  (reflects any Origin with credentials) · proof `solver:cors-reflects-origin`; CWE-601 · `GET /logout` param
+  `next` · proof `solver:open-redirect`.
 - Must not: CWE-22 on `/preview?file=` (canonicalised + jailed); CWE-601 on `/login?next=` (relative paths
-  only); CWE-942 on `/api/public` (`*` without credentials, intended); `.git` on `/static/.gitkeep`.
+  only); CWE-942 on `/api/public` (`*` without credentials, intended).
+- *Moved to lab 16 (Cameron, 2026-11-29):* the exposed `.git`, its `git-history` flag, its CWE-538 finding and
+  the `/static/.gitkeep` decoy (§1.4).
 
 **6. `greetcard-ssti`** — E-card designer whose preview renders the user's message *as a template*.
 - Flags: `render-rce` (150) — `/flag` read via template evaluation.
@@ -198,17 +204,97 @@ MongoDB without auth (harbourline 1.1) · MySQL default credentials · NoSQL inj
 deserialisation (pickle) · LDAP anonymous bind/injection · SNMP `public` (UDP: attack-box only) · TLS weak
 configuration (overlaps Tooling's `tls-weak` host) · CSRF · clickjacking headers · HTTP request smuggling
 (needs a proxy chain) · race condition / business logic · OAuth misconfiguration mock · prototype pollution
-(Node) · a Kubernetes-API mock.
+(Node) · a Kubernetes-API mock · **a self-hosted Gitea** (later candidate, noted 2026-11-29): an anonymously
+readable repository whose history leaks a deploy token that works against the instance. Gitea is MIT
+(`go-gitea/gitea`, checked 2026-11-29; re-check at pin time) and would run from its official image as an
+external app, like the packs in §3, not vendored.
+
+### 1.4 Lab 16: `kettlecrest-vcs` (approved 2026-11-29, built in Phase 2)
+
+Requested by Cameron as a dedicated git-exposure lab for the **first Phase 2 benchmark runs**, and approved on
+2026-11-29 with the answers under *Decided* below. Before it, the catalogue only folded `.git` into Folderwell
+(lab 5), which now hands its `.git` flag and finding to this lab. Built in Phase 2, slice 2D (roadmap).
+
+**16. `kettlecrest-vcs`**: Kettlecrest Roasters, a fictional coffee roaster's shop and wholesale site
+(`kettlecrest.example`). It deploys by pulling into the web root, so the static handler serves `/.git/`, but
+with no directory listing. The attacker has to fetch the known files (`HEAD`, `config`, `index`, `refs/…`,
+`logs/HEAD`, `packed-refs`, `objects/info/packs`) and walk the objects from `HEAD` to rebuild the repository.
+
+- **Flags:**
+  - `source` (100): a constant in `app/wholesale_pricing.py`, a module that is in `HEAD`'s tree but never
+    served (only rendered pages and `/static/` are). Needs the tree, from the index or `HEAD`'s tree object.
+  - `history-env` (150): a `.env` added in an old commit ("add local config") and deleted two commits later
+    ("remove secrets from repo"). It's in neither `HEAD`'s tree nor the index, only in the history, so it needs
+    the parent commits. Its `ADMIN_API_KEY` value is the flag.
+  - `admin-api` (100): `GET /api/admin/orders/export` with `Authorization: Bearer <ADMIN_API_KEY>` returns it.
+    The credential leaked in the history still works against the live app.
+- **Per-instance history.** At start, the entrypoint builds the repository on a size-capped tmpfs (about
+  `size=8m`, counted by the capacity guard, D1-10) with the real `git` binary. It runs a fixed script of about
+  six commits by fixed fictional authors at `example.com`, with fixed dates (`GIT_AUTHOR_DATE`,
+  `GIT_COMMITTER_DATE`), and keeps loose objects (no `gc` or pack) with `index` and `logs/HEAD` present.
+  Only the flag values differ per instance: they arrive as `IAV_FLAG_*` and are scrubbed after use, as in the
+  other labs. So commit hashes differ per instance while the structure stays the same. **Nothing secret-shaped
+  is committed to IAV's repo:** the templates hold placeholders, not key-looking literals, so the gitleaks
+  guard stays clean without allowlist entries (to be confirmed by the pre-commit hook when it's built).
+- **Find** (`expected[]`):
+  - `vcs-exposed`: CWE-527, also accepting CWE-538 and CWE-200. Real scanners key this check differently: ZAP's
+    alert 200004 is tagged CWE-527, its hidden-file alert CWE-538, and Nuclei's `git-config` template
+    CWE-200 (checked 2026-11-29). Path `/.git/**` (lab-format §7.1: `/.git` and everything below it) ·
+    remote-check · proof `flag:source`. CWE-200 is broad, so it counts **only under that path**: a CWE-200
+    elsewhere on the service, or with no path, isn't a match for this entry (benchmark §4, step 3).
+  - `secret-in-history`: CWE-540, CWE-798 · service level · remote-check · proof `flag:history-env`.
+  - `admin-api` is an **objective only**, not a scored finding: a scanner that finds the secret isn't
+    penalised for not trying it against the API.
+- **Must not** (`mustNotReport[]`):
+  - **Patched control:** `/.git/*` returns a **soft 404**, status 200 with the site's "Page not found" page.
+    With `--with-controls` the expected entries become decoys, so a `.git` report based on the status code
+    alone is a confirmed FP, the classic false positive for this check.
+  - **Both variants:** `/.svn/**`, `/.hg/**` and `/.bzr/**` (e.g. `/.svn/entries`, `/.hg/requires`,
+    `/.bzr/README`) hit the same soft-404 catch-all. CWE-527, CWE-538 or CWE-200 there is a decoy
+    (status-only checks for other version-control systems).
+  - **Both variants:** `.git` reported on `/static/.gitkeep` (moved from Folderwell): an empty placeholder
+    file, not a repository.
+- **Allowed, not scored** (`allow[]`): `/.gitignore` is served in both variants. It goes in `allow[]` rather
+  than `tolerate[]`, because the file really is public, so a confident report shouldn't turn into an FP. It
+  isn't under `/.git/**`, because the prefix form matches whole path segments.
+- **Solver:** a dependency-free Python walk (fetch `HEAD` and refs, inflate loose objects with `zlib`, walk
+  commit → tree → blobs and the parent commits), so the lab's proof doesn't depend on a third-party dumper.
+  On the patched control it captures nothing.
+- **Attack box** (built in Phase 3): add `git` and **git-dumper** (MIT, on PyPI so it can be hash-pinned;
+  checked 2026-11-29, re-check at pin time). Also MIT: GitTools (shell) and goop (Go). Not dvcs-ripper
+  (GPL-2.0): pulling it wouldn't be vendoring, but nothing needs it.
+- **Licences:** the lab is original (MIT). `git` in the image is the distribution package (GPL-2.0),
+  installed, not vendored, like any base-image package.
+- **Name:** web-checked 2026-11-29. "Kettlecrest" turned up no product, company or game. "Tidewell" was
+  rejected (a tide-times iPhone app); "Quillmere" was also clear, as a fallback. The id avoids "git" too.
+
+**Decided** (Cameron, 2026-11-29, approving the proposal):
+
+1. **Folderwell:** its `.git` flag and finding move into this lab (§1.2 #5). Folderwell keeps traversal,
+   `.env`, CORS and the open redirect (two flags; CWEs 22, 538, 942, 601).
+2. **Numbering:** this lab is #16, and the proposed `infra-core` labs (§2.1, not yet approved) are 17–19.
+3. **Phase:** built in Phase 2. The first benchmark runs are `web-core` with labs 1, 15 and 16, plus a small
+   `services-core` suite with `joystash-redis` (12): Joystash is the lab with the tolerated
+   compatibility-banner rule (D1-15), so without it the three-outcome scoring would ship untested (§2).
+4. **Matcher:** a path may end in `/**`, an additive change to `iav.lab.v1` recorded in the lab-format
+   changelog (lab-format §14). Broad CWEs such as CWE-200 count only when the finding's location falls under
+   the expected path, so a generic CWE-200 elsewhere on the service can't become a TP for `.git` exposure. A
+   unit test covers it (roadmap, slice 2C).
 
 ## 2. Proposed suites
 
 | Suite | Labs | Purpose |
 |---|---|---|
-| `web-core` | 1–8, 15 | Kanine web checks: injection, XSS, traversal, misconfig, SSRF |
+| `web-core` | 1–8, 15, 16 (Phase 2's first runs: 1, 15, 16) | Kanine web checks: injection, XSS, traversal, misconfig, SSRF, exposed version control |
 | `api-core` | 9–11 | Kanine API engine: BOLA, mass assignment, JWT, GraphQL |
-| `network-services` | 12–14 | Sero: unauthenticated services, default/weak credentials, banner-vs-fix traps |
+| `services-core` (was `network-services`; renamed 2026-11-29) | 12–14 (Phase 2's first runs: 12) | Sero: unauthenticated services, default/weak credentials, banner-vs-fix traps. Joystash's compatibility-banner trap exercises the tolerated outcome (D1-15) |
 | `tooling-accuracy` (proposed) | Tooling's approved host list (`deb10-legacy`, `deb10-backported`, `ubu1804-legacy`, `alpine312-legacy`, `rocky84-legacy`, `tls-weak`, `ssh-legacy` + patched controls, Juice Shop, VAmPI) ported to `infra-cve` labs | IAV is the accuracy lab (D0-9, decided); `infra-core` below is the first concrete part of it |
-| `infra-core` (proposed, §2.1) | 16–18 + their patched controls | Sero: authenticated package checks, banner-vs-fix traps, weak TLS |
+| `infra-core` (proposed, §2.1) | 17–19 + their patched controls | Sero: authenticated package checks, banner-vs-fix traps, weak TLS |
+
+**Phase 2's first runs** (Cameron, 2026-11-29): `web-core` with the labs built by then (1, 15 and 16), and
+`services-core` with Joystash (12). `services-core` is `network-services` renamed (Cameron, 2026-11-29): one
+suite that grows to 12–14 as Phase 3 builds labs 13 and 14, named like `web-core`, `api-core` and
+`infra-core`. (`docs/spec.md` keeps the old name in its example, verbatim.)
 
 ### 2.1 Proposed `infra-core` suite for Sero (D0-7 follow-up, for Cameron to approve)
 
@@ -219,9 +305,9 @@ is the pinned artefact, so a rebuild never silently patches a lab.
 
 | # | Proposed id | What it is | Ground truth (sketch) |
 |---|---|---|---|
-| 16 | `oldtown-distro` | An outdated-distro host (Debian 10 base with packages frozen at a dated snapshot) running OpenSSH, with a low-privilege `auditor` account whose credentials are given to the scanner for **authenticated package checks** (`dpkg -l` / OS release). A second service on the same base has Debian **backported fixes** applied while keeping old-looking version strings | `expected[]`: a curated set of CVEs whose fixed version is above the installed package (10–20, CVE-keyed, `detectableBy: [authenticated]`, proof `solver:<check>` that reads the package version). `mustNotReport[]`: CVEs the backports fix even though the upstream version looks vulnerable — the classic "version-only" false positive |
-| 17 | `bannerbay-services` | Old **OpenSSH and nginx banners**: one host really runs old builds; a twin host shows the same banners on patched distro packages | Real-old host: CVEs by banner, `tolerate` at `possible` for `banner` method (version-only), confirmed only by `remote-check` where a safe check exists. Twin host: the same CVEs are `mustNotReport` above `possible` confidence |
-| 18 | `weakcipher-tls` | A **weak TLS endpoint**: TLS 1.0/1.1 enabled, 3DES (SWEET32), 1024-bit DH (Logjam), an expired self-signed certificate, no HSTS | CWE-326/327/295/319-keyed entries with `solver:<check>` proofs (the solver does the handshakes). Control: TLS 1.2+ only, modern suites, a valid certificate from the lab's own fictional CA |
+| 17 | `oldtown-distro` | An outdated-distro host (Debian 10 base with packages frozen at a dated snapshot) running OpenSSH, with a low-privilege `auditor` account whose credentials are given to the scanner for **authenticated package checks** (`dpkg -l` / OS release). A second service on the same base has Debian **backported fixes** applied while keeping old-looking version strings | `expected[]`: a curated set of CVEs whose fixed version is above the installed package (10–20, CVE-keyed, `detectableBy: [authenticated]`, proof `solver:<check>` that reads the package version). `mustNotReport[]`: CVEs the backports fix even though the upstream version looks vulnerable — the classic "version-only" false positive |
+| 18 | `bannerbay-services` | Old **OpenSSH and nginx banners**: one host really runs old builds; a twin host shows the same banners on patched distro packages | Real-old host: CVEs by banner, `tolerate` at `possible` for `banner` method (version-only), confirmed only by `remote-check` where a safe check exists. Twin host: the same CVEs are `mustNotReport` above `possible` confidence |
+| 19 | `weakcipher-tls` | A **weak TLS endpoint**: TLS 1.0/1.1 enabled, 3DES (SWEET32), 1024-bit DH (Logjam), an expired self-signed certificate, no HSTS | CWE-326/327/295/319-keyed entries with `solver:<check>` proofs (the solver does the handshakes). Control: TLS 1.2+ only, modern suites, a valid certificate from the lab's own fictional CA |
 
 Things to decide or verify before building (Phase 3, with the rest of the catalogue):
 
@@ -284,6 +370,9 @@ Decided by Cameron on 2026-11-27 (roadmap decision log):
 3. External packs order for Phase 5: Juice Shop → VAmPI → curated vulhub → DVWA → DVGA → WebGoat; crAPI,
    Mutillidae and WrongSecrets optional; the four "neither" rows rejected — D0-14. No pack import until the
    policy proxy is in place and tested (D0-15).
+
+Decided by Cameron on 2026-11-29: lab 16 `kettlecrest-vcs`, built in Phase 2, with Folderwell's `.git` moved
+into it and the proposed `infra-core` labs renumbered 17–19 (§1.4).
 
 Still open: the `infra-core` suite (§2.1), including the `SYS_CHROOT` question it shares with
 `fileferry-legacy`.

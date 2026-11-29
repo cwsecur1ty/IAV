@@ -218,6 +218,13 @@ solver fails is **broken** (Principle 3): it's hidden from the catalogue's defau
 - **Granularity** is whatever `location` specifies: nothing → service level; `path` → that path (templates
   like `/api/v1/projects/{id}` allowed); `param` → path + parameter. `param` may list several names when one
   flaw is reachable through any of them; several reports of the same entry count as **one** TP.
+- **Prefix paths** (added 2026-11-29, §14): a `path` may end in `/**`, which matches that path and every path
+  below it, whole segments only. `/.git/**` matches `/.git`, `/.git/config` and `/.git/refs/heads/main`, but
+  not `/.gitignore`. `**` is allowed only as the last segment and never together with `param`. The form
+  works the same in `mustNotReport[]`, `tolerate[]` and `allow[]`.
+- **A path-level entry needs the path**, whatever the key. A finding with no path, or with a path outside the
+  entry's, doesn't match it. So a broad CWE that an entry accepts only because some scanners tag the check
+  that way (CWE-200 on lab 16's `vcs-exposed`) counts only under that path (benchmark.md §4, step 3).
 - **`proof`** makes every entry CI-verified: either a flag the solver captures through that flaw, or a named
   solver check (e.g. `solver:cors-reflects-origin`). `none` is allowed but disqualifies `benchmark.ready`.
 
@@ -469,7 +476,7 @@ mustNotReport:
   - { service: cache, cves: [CVE-2025-49844], methods: [banner], note: "Pinned Redis is a fixed release; re-verify the fixed version when pinning" }
 allow:
   - { service: cache, ruleIds: { sero: ["sero:service-detected"] }, note: "Service detection is informational" }
-benchmark: { ready: true, suites: [network-services] }
+benchmark: { ready: true, suites: [services-core] }
 solver: solve/solve.py
 writeup: writeup.md
 ```
@@ -544,3 +551,14 @@ sys.exit(0 if len(flags) == 2 else 1)
 2. **`detectableBy` breakdowns** — counting an FN under every method it lists (proposed) vs. only the primary
    one.
 3. **Solver runtime** — one shared `iav-solver` image (proposed) vs. a per-lab solver image.
+
+## 14. Format changelog
+
+Changes to `iav.lab.v1` itself, newest first. Within v1 every change is **additive**: a lab that was valid
+stays valid and keeps its meaning. A change that would break that needs `iav.lab.v2`. (Each lab's own
+versions go in its `CHANGELOG.md`, §9.)
+
+| Date | Change | Decided | Lands |
+|---|---|---|---|
+| 2026-11-29 | **Prefix paths:** `location.path` (and the decoy shorthand `path`) may end in `/**`, matching that path and everything below it, segment by segment (§7.1). The schema documents the form and allows `**` only as the last segment and never with `param`. Matching rule made explicit at the same time: a path-level entry needs the path, so a broad CWE counts only under it | Cameron, approving lab 16 (catalogue §1.4) | Phase 2, slice 2C, with the matcher and its tests. The schema's `^/` pattern already accepts the string, so no existing lab changes; none uses `**` today |
+| 2026-11-27 | `iav.lab.v1` as approved at the Phase 0 gate: `schemas/lab.v1.json` and this document | Cameron (Phase 0 gate) | Phase 1 |

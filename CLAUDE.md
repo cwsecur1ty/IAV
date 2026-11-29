@@ -74,11 +74,16 @@ decision log.
   recommendation and stop. Record decisions in the roadmap's decision log only after Cameron makes them.
 - **Report honestly.** Say which commands you ran and paste their real output. "Not run" is a valid result;
   a guessed result is not.
-- **Git:** never push, never change remotes, never force anything. Commit only when asked. Before anything
+- **Git:** you may push new branches and open PRs into `main` whenever work is ready (Cameron's standing
+  permission, 2026-11-29). **Never merge, never force anything, never change remotes**, and never change repo settings,
+  rulesets or secrets without asking (one exception, already approved: `main`'s ruleset after PR #1 is merged).
+  Commit only when asked. Before anything
   is ever pushed, the local commits get a redaction scan for machine details (Cameron approves the fixes,
   which amend the local commits rather than adding fix commits). The pre-commit hook
   (`git config core.hooksPath tools/git-hooks`) and CI run gitleaks with `.gitleaks.toml`: no Windows user
   paths (write `%USERPROFILE%` or `<user>`), no private-LAN addresses outside the IAV ranges, no secrets.
+- **GitHub CLI accounts:** only ever act as `cwsecur1ty`. Never run `gh auth switch`, and never use the
+  `ChairAppOfficial` account, in any repo (2026-11-29).
 - **Scripted doc edits:** after any scripted edit to docs (a regex, a script, a bulk rename), run
   `git diff --stat` and check for unexpected deletions before committing — a deletion count far above the
   insertions means the script dropped text (push review, after a script truncated `phase-1c-review.md`).
