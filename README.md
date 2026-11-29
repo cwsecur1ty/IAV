@@ -1,7 +1,8 @@
 # IAV - IAmVulnerable
 Purposefully vulnerable web applications, hosted locally for testing self developed security tools and automations.
 
-> **Status:** Phase 1 (walking skeleton), slice 1C — CI: solvers, isolation and deny tests, secret scanning. Design docs: [docs/](docs/);
+> **Status:** Phase 1 (walking skeleton) is done: three labs, CI with solvers, isolation and deny tests, and secret
+> scanning. Phase 2 (benchmark mode) is planned. Design docs: [docs/](docs/);
 > phases and decisions: [docs/roadmap.md](docs/roadmap.md).
 
 ## Run it locally (Windows + Docker Desktop)

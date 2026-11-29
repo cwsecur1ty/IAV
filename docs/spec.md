@@ -6,6 +6,10 @@
 > where they disagree with it is called out in that doc and in the decision log. (The kickoff arrived in three
 > pastes; they were joined at "**Navigation:**", where the second and third pastes overlapped.)
 
+> **Frozen (Cameron, 2026-11-29):** this is the historical Phase 0 spec. Where it differs from
+> `docs/roadmap.md` and its decision log, they supersede it: for example the Phase 2 gate, and the suite
+> names (`network-services` is now `services-core`). Otherwise its content stays as given.
+
 ---
 
 ### Principles (these become CLAUDE.md)

@@ -1,6 +1,7 @@
 # Benchmark mode
 
-Status: **Phase 0 design.** Phase 3 builds it. Ground-truth fields are defined in
+Status: **Phase 0 design.** Phase 2 builds it (D0-8 swapped Phases 2 and 3; slices in the
+[roadmap](roadmap.md)). Ground-truth fields are defined in
 [lab-format.md](lab-format.md) §7; this doc defines how findings are matched and scored, the scanner
 adapters, the CLI/CI interface, and how IAV could become the accuracy lab for Kanine and Sero.
 
@@ -43,10 +44,10 @@ Every adapter produces this internal shape (a subset of `finding.v1` plus what m
 | Field | Source | Used for |
 |---|---|---|
 | `target` {host, port, url} | finding.v1 `asset` | target → service |
-| `cwe[]` | **not in finding.v1 today** (see §6.3) | key match |
+| `cwe[]` | finding.v1 1.1 `cwe` (absent in 1.0 records; see §6.3) | key match |
 | `cves[]`, `ruleId` | finding.v1 `cves`, `ruleId` | alternative keys |
-| `location` {method, path, param} | parsed from `asset.url`; `param` **not in finding.v1 today** | location match |
-| `method`, `confidence`, `severity` | finding.v1 | breakdowns, tolerate rules, calibration |
+| `location` {httpMethod, path, param} | path parsed from `asset.url`; `httpMethod` from `asset.httpMethod` and `param` from `asset.parameter` (finding.v1 1.1) | location match |
+| `method`, `confidence`, `severity` | finding.v1. `method` is the **detection** method (`authenticated`, `remote-check`, `banner`, `imported`), never the HTTP method | breakdowns, tolerate rules, calibration |
 | `evidenceText` | `evidence[].summary` + `content` | flag detection |
 | `firstSeen` | finding.v1 `firstSeen` | time to first finding |
 | `raw` | the original record | triage view |
@@ -68,10 +69,23 @@ default):
 3. **Location**, at the granularity `E` sets:
    - service-level → always true;
    - path-level → normalised `f` path (query stripped, percent-decoded, duplicate and trailing slashes
-     removed) equals `E.path`, where `{name}` in `E.path` matches exactly one segment;
+     removed) equals `E.path`, where `{name}` in `E.path` matches exactly one segment, and a trailing `/**`
+     matches the path before it and everything below it, whole segments only (`/.git/**` matches `/.git` and
+     `/.git/refs/heads/main`, not `/.gitignore`; lab-format §7.1, added 2026-11-29). There is no coarse match
+     at path level: a finding with no path, or a path outside `E.path`, doesn't match, whatever its key. So a
+     broad CWE that `E` accepts only because some scanners tag the check that way counts only under `E.path`.
+     A generic CWE-200 elsewhere on lab 16's web service is never a TP for `vcs-exposed`; it goes to step 5
+     (Cameron, 2026-11-29; unit-tested with the matcher);
    - param-level → path matches **and** `f.param ∈ E.param`. If `f` carries no parameter at all, it's a
-     **coarse match**: counted as a TP but flagged and counted separately (`--strict-location` makes it a
-     non-match). A finding naming a *different* parameter is not a match.
+     **coarse (weaker) match**: counted as a TP but flagged and counted separately (`--strict-location` makes
+     it a non-match). A finding naming a *different* parameter is not a match.
+   - **HTTP method** (Tooling C0 input, Cameron 2026-11-29). When `E.location.method` is set and isn't
+     `ANY`, `f.httpMethod` must equal it too, so a location is method + path + parameter. For finding.v1,
+     `f.httpMethod` comes from `asset.httpMethod`; its top-level `method` is the detection method and is never
+     compared here. A finding with **no** HTTP method is a weaker match, as for a missing parameter: counted,
+     but flagged, and reports show the count of weaker matches separately. A finding with a **different**
+     method doesn't match (Cameron, 2026-11-29). Example: on `acme-shop-sqli`, CWE-89 on `GET /login` with
+     `username` doesn't match the `POST /login` entry.
 4. **Assignment.** If `f` matches several entries, it is assigned to the most specific one (param > path >
    service). Further findings matching an already-matched `E` are **duplicates** (neither TP nor FP).
 5. **Unmatched findings** are checked in order, with the same key order as step 2:
@@ -94,6 +108,7 @@ default):
 | Metric | Definition |
 |---|---|
 | TP / FN | Matched / unmatched `expected[]` entries (unique) |
+| Weaker matches | TPs whose finding lacked the parameter or the HTTP method the entry sets (step 3). They count as TPs, and every report also shows how many there are, separately (Cameron, 2026-11-29) |
 | FP | FP (decoy) + FP (untriaged). Reports also show precision on decoys only, so untriaged noise is visible separately |
 | Precision, recall, F1 | Usual definitions over TP/FP/FN |
 | Breakdowns | By **lab category**, by **CWE** (TP/FN by the entry's first CWE, FP by the reported CWE), by **detection method** (TP/FP by the finding's `method`; FN counted under every method in `E.detectableBy`), by lab, by severity, and a **(tool × method)** table matching Tooling's lab report |
@@ -113,7 +128,7 @@ default):
 
 | Adapter | Target | CWE | CVE / rule | Location | Severity / confidence / method | Evidence |
 |---|---|---|---|---|---|---|
-| **finding.v1** (Kanine, Sero) | `asset.host/port/url` | **missing** → fallback rule→CWE map shipped in IAV per tool until the contract adds `cwe` | `cves`, `ruleId` | path from `asset.url`; **param missing** → coarse | as-is | `evidence[]` |
+| **finding.v1 1.1** (Kanine; the only adapter for it, no native ones) | `asset.host/port/url` (`port` always set from 1.1) | `cwe` (1.1); a 1.0 record has none, so it matches on CVE, then rule ID | `cves`, `ruleId` | path from `asset.url`, `asset.httpMethod`, `asset.parameter` (1.1); a 1.0 record's param-level matches are coarse | as-is (`method` = detection method) | `evidence[]` |
 | **SARIF 2.1.0** | `locations[].physicalLocation.artifactLocation.uri` or `webRequest.target` | rule `relationships` to a CWE taxonomy, or tags like `external/cwe/cwe-89` | `ruleId` | `webRequest` {method, target, parameters} | `properties.security-severity` → bands, else `level` (error/warning/note → high/medium/low); method from adapter option (default `remote-check`) | `message`, `webResponse` |
 | **Nuclei JSONL** | `host`, `port`, `matched-at` | `info.classification.cwe-id` | `info.classification.cve-id`, else the `template-id` when it is a CVE id (see below); `nuclei:<template-id>` as the rule-ID fallback | from `matched-at`; fuzzing templates give the param | `info.severity`; method `banner` for tech/version-detect templates, else `remote-check` (mirrors Tooling finding.v1 §5) | `extracted-results`, `request`, `response` |
 | **ZAP JSON** (traditional-json) | `site[].@name`/`@port` | `cweid` | `zap:<pluginid>` | each `instances[]` {uri, method, param} → one finding | `riskcode` 0–3 → info…high; `confidence` 1/2/3/4 → possible/probable/confirmed/confirmed | `instances[].evidence`, `otherinfo` |
@@ -148,6 +163,22 @@ rest have no `classification` block — among them the four Redis Lua templates 
 3. **Redaction must not strip `IAV{…}`.** finding.v1 redacts secrets in evidence before export; if flags are
    treated as secrets, the *flags captured* metric is lost. Note for Tooling, no schema change.
 
+**Resolved in finding.v1 1.1** (2026-11-29, decided by Cameron for IAV's matcher; Tooling's
+`docs/contracts/CHANGELOG.md`, read-only): gap 1 by `cwe` (a list of `CWE-<n>`, the first one primary), gap 2
+by `asset.parameter` and `asset.httpMethod`, plus `schemaVersion` (`"1.1"`; a record without it is 1.0).
+`asset.port` should always be set. A 1.0 record validates against the 1.1 schema, but not the reverse, so
+consumers validate with the newest 1.x schema. Gap 3 is on Tooling's list for the export (Tooling's 1C).
+
+**Re-read 2026-11-29**, before 1.1 (read-only, Tooling at `8ce69b4`, for planning Phase 2's adapters): gaps 1
+and 2 were still open. New since this section was written:
+`tool.runToken` (one letter and 8 hex characters per run) and `tool.signatureMode` (`announced`/`quiet`),
+from Tooling's **wire identity v1** (approved 2026-11-29). The announced User-Agent carries the same run
+token, so a run can tie findings to traffic. That contract also says out-of-band payloads go only to the
+tool's own configured OAST server, never a public one, and it sets default rate limits (10 req/s, burst 20,
+and 4 connections per host) that Tooling's Phase 2 tunes against the lab. Since then (Tooling at `353c6be`):
+the OAST server is a per-run setting, chosen from a list an admin manages, so a run can point at IAV's
+catcher; and Kanine's finding.v1 1.1 export is part of Tooling's slice 1C.
+
 ## 7. CLI and CI
 
 ```powershell
@@ -155,7 +186,7 @@ rest have no `classification` block — among them the four Redis Lua templates 
 iav bench run --suite web-core --scanner kanine --fail-under recall=0.8 --out report.json
 
 # finer thresholds and controls
-iav bench run --suite network-services --scanner sero --with-controls `
+iav bench run --suite services-core --scanner sero --with-controls `
   --fail-under "precision=0.95,recall[method=authenticated]=0.9" --max-fp-decoy 0
 
 # external mode: launch, then submit from any tool
@@ -207,10 +238,18 @@ What IAV would still need for Tooling's suite:
 `tooling-accuracy` suite in Phase 3, and add `cwe` (and a parameter field) to `finding.v1`. This is
 Cameron's decision and touches an approved Tooling decision, so nothing in Tooling changes from here.
 
+**Confirmed 2026-11-29** (Cameron, approving the Phase 2 plan): IAV stays the accuracy lab, and Cameron
+resolves Tooling's own `lab/` and `score.py` on the Tooling side (Tooling has since dropped that plan).
+finding.v1 is the only contract, and IAV writes no native adapters. With the Tooling C0 inputs (same day),
+Kanine's first scored web-core run comes as soon as its finding.v1 1.1 export lands. Sero gets no adapter:
+it is being ported into Kanine, and the platform's services-core runs wait for that port. Phase 2's gate
+stays the Nuclei and ZAP reports for now (roadmap, open point 2).
+
 ## 9. Open questions
 
 1. Lenient (proposed) vs strict default for CWE-only matching and param-level coarse matches.
 2. Should FP (untriaged) count in the headline precision (proposed: yes, with decoy-only precision shown next
    to it)?
 3. Benchmark network subnet: reuse Tooling's `192.0.2.0/24` (proposed) or make it per-run configurable.
-4. Who maintains the interim rule→CWE maps for Kanine/Sero until `finding.v1` carries `cwe`.
+4. ~~Who maintains the interim rule→CWE maps for Kanine/Sero until `finding.v1` carries `cwe`.~~ Moot:
+   finding.v1 1.1 carries `cwe`, and Kanine's 1C export maps its checks to CWEs (Tooling's roadmap).

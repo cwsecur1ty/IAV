@@ -159,6 +159,9 @@ From a phone or laptop on the same Wi-Fi, with the stack up: find the workstatio
 to connect. Record pass/fail and "WSL networking mode: NAT" in the roadmap (don't write the address anywhere;
 the guard would refuse it). The same-host half is automated (`test_exposure.py`).
 
+**Result (reported 2026-11-29): PASS.** From Cameron's phone on the same Wi-Fi, both `:8470` and `:41200` were
+refused. WSL networking mode: NAT (no `.wslconfig`). Recorded in the roadmap.
+
 ## First push to GitHub
 
 *Agreed at the 1C review (D1-18), with the pre-push steps above. Updated: no force-push anywhere, and first
@@ -195,15 +198,16 @@ linter fixture), `tsc` and the SPA build; *integration* — every image builds, 
 compose plugin, `iav lab test` 6/6 PASS, the 64 integration tests pass, and the artifacts (`labtest.json`,
 both junit files, four gate screenshots) are uploaded. Phase 1's gate isn't met until that's green on GitHub
 and the second-device check is recorded.
-*Since then:* 268 unit tests and 68 integration tests (push review and F4), and the secrets job must show
-the private terms arriving (F2).
+*Since then:* 268 unit tests and 68 integration tests (push review and F4), and the secrets job shows the
+private terms arriving (F2, [resolved](#f2--resolved-2026-11-29) on 2026-11-29).
 
 ## Decisions
 
 D1-14…D1-19 were decided at the 1C review, the open items at the go (2026-11-28), and F1, F2, F3 and the
 renames at the [push review](#push-review-2026-11-29), F4 after the CI run that followed it — see the roadmap's
-"Phase 1 decisions (1C review)" table and the decision log. Still open: the second-device result, and F2 (the
-secret doesn't reach Actions yet).
+"Phase 1 decisions (1C review)" table and the decision log. The second-device check passed (2026-11-29), and
+F2 was resolved the same day (below). Nothing from this review is still open: Phase 1 closed when Cameron
+merged PR #1 into `main` (2026-11-29, roadmap).
 
 ## The go (2026-11-28)
 
@@ -513,6 +517,21 @@ check read only whether that line was empty; no value was printed.) So the secre
 it: probably set for another repository or another app. To fix: Settings → Secrets and variables → Actions →
 New repository secret, or `gh secret set IAV_PRIVATE_TERMS --app actions --repo cwsecur1ty/IAV`. Until then,
 the local pre-push scan is the only one with the terms.
+
+### F2 — resolved (2026-11-29)
+
+Reruns of only the secrets job on run [`46275789916`](https://github.com/cwsecur1ty/IAV/actions/runs/46275789916)
+(the F4 commit, `378cfa1`). The summary lines were read from each attempt's log; no value was printed.
+
+| Attempt (UTC) | After | Secrets job |
+|---|---|---|
+| 1 (14:59) | the push | `IAV_PRIVATE_TERMS is empty` · 12 commits, no leaks found |
+| 2 (15:27) | Cameron added the secret in the web UI (Settings → Secrets and variables → Actions) | still empty · 12 commits, no leaks found |
+| 3 (15:35) | the secret reached the job | `3 private term(s) added` · **111 leaks found**: one term was a mistake and matched 111 times in the scanned history ✗ |
+| 4 (15:53) | Cameron replaced that term | `3 private term(s) added from IAV_PRIVATE_TERMS (values not shown)` · 12 commits scanned, **no leaks found** ✓ |
+
+CI's scan now has the same private terms as the local hook. The unit and integration jobs of the same run were
+green (268 and 68 passed), so all three checks passed on PR #1 before the merge.
 
 ## Notes
 
