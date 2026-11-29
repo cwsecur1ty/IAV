@@ -5,7 +5,8 @@ Built 2026-11-27 on the workstation in [environment.md](environment.md) (Windows
 review (2026-11-27) and committed as one local commit, with the follow-ups in
 [After the review](#after-the-review-before-the-first-push). Pushed to `phase-1` on 2026-11-28 (PR #1). **The first
 CI run on GitHub:** secrets and unit green; integration stopped at `iav up`'s preflight, see
-[findings](#first-ci-run-on-github-2026-11-28--findings). The results below are from the workstation.
+[findings](#first-ci-run-on-github-2026-11-28--findings); fixed at the [push review](#push-review-2026-11-29).
+The results below are from the workstation.
 
 ## What was done since the 1B review
 
@@ -183,7 +184,8 @@ refs or stashes, and git-ignored files (`iav.local.*`, `artifacts/`, `node_modul
    `phase-1`; nothing is force-pushed, on any branch.
 5. When **all three jobs are green**, fast-forward `main` to the same commits (`git push origin phase-1:main`,
    or "Create a merge commit" in the PR), delete `phase-1`, and add branch protection on `main` requiring the
-   three checks.
+   three checks. *Push review: Cameron merges; the agent then sets the protection with `gh` and shows the
+   rules.*
 
 **What CI has to show green first:** *secrets* — gitleaks "no leaks found" on the full history (with the
 `IAV_PRIVATE_TERMS` secret set); *unit* — ruff clean, the 212 pytest tests (incl. the schema check and every
@@ -194,11 +196,9 @@ and the second-device check is recorded.
 
 ## Decisions
 
-D1-14…D1-19 were decided at the 1C review, and the open items at the go (2026-11-28) — see the roadmap's
-"Phase 1 decisions (1C review)" table and the decision log. Still open: the F1 fix (preflight on Linux) and the
-`IAV_PRIVATE_TERMS` repository secret (F2) — see [findings](#first-ci-run-on-github-2026-11-28--findings); renames
-for the other lab-name hits (proposals in [S3](#s3-lab-renames-after-the-pr-was-opened)); and the second-device
-result.
+D1-14…D1-19 were decided at the 1C review, the open items at the go (2026-11-28), and F1, F2, F3 and the
+renames at the [push review](#push-review-2026-11-29) — see the roadmap's "Phase 1 decisions (1C review)"
+table and the decision log. Still open: the second-device result.
 
 ## The go (2026-11-28)
 
@@ -259,7 +259,9 @@ weren't checked; they aren't among the 15.
   launch ×3 and the palette. The render was checked first against the committed images from the old
   sources: 13 states were pixel-identical; the rest differ only in the ticking timer, focus or
   anti-aliasing. The old-to-new diffs then cover only the renamed text. Catalogue, lab detail and the index
-  don't show the names and are unchanged.
+  don't show the names and are unchanged. *Correction (push review): `lab-detail-dark-options.png` did show
+  "Skyforge: link preview"; this check rendered only the default lab-detail state. Re-rendered at the push
+  review, below.*
 - **Checks** (2026-11-28, workstation):
   - ruff clean; pytest **212 passed** (the CI unit job's commands in the pinned Python image).
   - `iav labs build`, then `iav lab test` on a throwaway data volume with a throwaway account, as in CI:
@@ -313,6 +315,102 @@ artifacts/" because the job stopped before anything wrote there. This is expecte
 
 Also checked: the run's token was `Contents: read, Metadata: read`; Actions' default workflow permissions are
 `read`, and Actions can't approve pull requests.
+
+## Push review (2026-11-29)
+
+Cameron's review of the first push: keep the noreply address; F1 go, with three cases; the `IAV_PRIVATE_TERMS`
+secret is now added (F2); F3 fine; Joystash and Fogwick accepted, plus all four proposals; a new CLAUDE.md
+rule; update the PR description; push to `phase-1` and stop when CI is green. The message's second-device line
+was again a placeholder, so that result is still not recorded.
+
+**F1 — the preflight's port check on Linux and macOS** (`tools/iav/__main__.py`). A failed test bind no longer
+means "in use". The check tells three cases apart, and each output line names the one it hit:
+
+| Case | When | Output |
+|---|---|---|
+| (a) in use | the test bind gives `EADDRINUSE`, or it gives `EACCES` and a listener collides with `IAV_BIND` | `FAIL listeners  in use: 80 (IAV_LABS_HTTP_PORT) is used by nginx (pid 812) on 0.0.0.0. Stop that program or move IAV's ports …` |
+| (b) permission denied, nothing listening | `EACCES` (a privileged port for this user), and no listener collides | `PASS low-ports  permission denied, nothing listening: … That's fine: Docker publishes the port as root.` |
+| (c) rootless Docker | `EACCES`, and `docker info` lists `name=rootless` in `SecurityOptions` | `FAIL low-ports  rootless Docker: 80 (IAV_LABS_HTTP_PORT) is a privileged port …` with both ways out: move the port (`IAV_LABS_HTTP_PORT=8080`), or allow it as Docker's rootless docs describe (`net.ipv4.ip_unprivileged_port_start`, or `CAP_NET_BIND_SERVICE` on rootlesskit) |
+
+- **Naming the process.** Listeners come from `ss -ltnp`. It names only the user's own processes; another
+  user's process shows as "a process this user cannot see". Without `ss` they come from `/proc/net/tcp*`,
+  which gives the owner's uid only ("a root process").
+- **Can't list listeners at all:** `WARN low-ports  permission denied, not checked`.
+- **Any other bind error** (for example, `IAV_BIND` isn't an address of this host): FAIL, with the reason.
+- **Windows** keeps `Get-NetTCPConnection`, which already names the process, and prints the same "in use"
+  message.
+- **CI stays on port 80.**
+
+**The lab subdomain port.** `IAV_LABS_HTTP_PORT` (default 80) has existed since 1A:
+- compose publishes it;
+- the API adds `:<port>` to every browser URL and reports it in `/api/system`;
+- the dashboard shows it.
+
+What was missing: the README now tells people to set it when port 80 is taken or Docker is rootless. A new API
+test pins the URLs, and it was checked end to end (below).
+
+**Found while checking it — a CLI bug on Windows.** Windows PowerShell 5.1 puts a UTF-8 byte-order mark in
+front of input it pipes to a program: `"abc" | python -c …` read `b'\xef\xbb\xbfabc\r\n'` on this
+workstation. So `$pw | .\iav.ps1 setup --password-stdin` (and `login --password-stdin`) created an account
+whose password begins with an invisible U+FEFF. The CLI's own token worked, but signing in to the UI with the
+real password failed with "Wrong username or password". `iav` now drops a leading mark, whether it is read as
+UTF-8 or as the ANSI code page, from the piped password and from a piped username. CI pipes with `printf` on
+Linux and was never affected. An account created this way before the fix keeps the hidden character in its
+password: if a UI sign-in with the right password fails, that's why.
+
+**F2.** `tools/ci/gitleaks.py` still prints `N private term(s) added from IAV_PRIVATE_TERMS (values not
+shown)` when the secret arrives. It now also prints a `::warning::` annotation when the secret is empty,
+instead of passing silently. The result for this push is in the handover, because CI runs after this commit.
+
+**Renames** (catalogue and wireframe data; none of the four labs is built, so the catalogue entries are their
+ground-truth drafts):
+
+| Was | Now | Also changed |
+|---|---|---|
+| Quokka Rides: token service (`quokka-jwt`) | **Numbat Rides** (`numbat-jwt`) | — |
+| Invoicer: XML import (`invoicer-xxe`) | **Tallycrate** (`tallycrate-xxe`) | flag path `/etc/tallycrate/flag` |
+| OrbitQL (`orbitql-graphql`) | **OrreryQL** (`orreryql-graphql`) | — |
+| DocuVault: document portal (`docuvault-portal`) | **Folderwell** (`folderwell-portal`) | flag path `/etc/folderwell/flag`; the benchmark wireframe's proposal toast |
+
+- **Files:** `catalogue.md`, the wireframe fixtures, `benchmark-run.html` and `dashboard.html`. `git diff
+  --stat` showed 22 insertions and 22 deletions.
+- **Kept on purpose:** this document's S3 table and the roadmap's log keep the old names as records.
+- **Wireframe screenshots:** 11 re-rendered, each diffed against a render of the same state from the previous
+  sources: dashboard ×3, benchmark run ×2, catalogue ×2, lab detail ×2, `lab-detail-dark-options` and the
+  palette. The changed pixels sit only where the renamed labs appear.
+  - The catalogue images keep their committed state, Acme Shop and Joystash selected. That state was found by
+    rendering each pairing against the committed image, and it matched within 2 px.
+  - `lab-detail-dark-options` also fixes the Skyforge leftover (S3 correction above).
+  - The workspace, launch and settings states differ only by 1–115 px of timer and anti-aliasing noise, so
+    they were left as they were.
+
+**CLAUDE.md:** a new rule under "How to work": after any scripted doc edit, run `git diff --stat` and check for
+unexpected deletions before committing.
+
+**Checks** (2026-11-29, workstation):
+
+- **Unit job** (pinned `python:3.12-slim`, uid 1001, the CI unit job's commands): ruff "All checks passed!";
+  **233 passed**. That is 212 before, plus 20 in `api/tests/test_cli_preflight.py` and one in
+  `test_lifecycle.py` (browser URLs follow the port).
+- **Real sockets, no fakes**, in `python:3.12-slim` with `net.ipv4.ip_unprivileged_port_start=1024`. The
+  image has no `ss`, so the `/proc/net/tcp` fallback ran. There's no Docker in the container, so rootless
+  was passed in.
+  - Non-root, nothing listening: probe errno 13 → `PASS low-ports permission denied, nothing listening`.
+  - The same with rootless: `FAIL low-ports rootless Docker: …`.
+  - With root's `http.server` on `0.0.0.0:80`: `FAIL listeners in use: 80 (IAV_LABS_HTTP_PORT) is used by a
+    root process on 0.0.0.0`. The non-root user got errno 13 and root got 98; both gave this result.
+- **Port 8081, end to end** (Docker Desktop; throwaway data volume and account, password generated and never
+  printed; your stack restored on `iav-data` afterwards):
+  - `iav up` with `IAV_LABS_HTTP_PORT=8081` passed the Windows preflight. `iav-edge` published
+    `127.0.0.1:8081`, and nothing on 80.
+  - `/api/system` → `labsHttpPort 8081`. The instance's browser URL was `http://<id>-web.iav.localhost:8081/`.
+  - `curl.exe` → 200 through 8081; port 80 refused the connection (curl exit 7); an unknown host on 8081
+    → 404.
+  - In Chrome, after signing in to the UI: the dashboard showed `*.iav.localhost:8081`, the workspace showed
+    the `:8081` URL, and opening it gave 200 "Acme Shop".
+  - The first two UI attempts failed to sign in. That's how the PowerShell bug above surfaced; the third
+    passed with the fix.
+- **`iav doctor` on Windows**, with your stack up: docker, ports, listeners, routes (24) and stack all PASS.
 
 ## Notes
 

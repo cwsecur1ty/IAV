@@ -73,13 +73,13 @@
               <tr><th scope="row">pinghub-cmdi <span class="faint">1.0.0</span></th>
                 <td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
                 <td class="num"><span class="faint">0</span></td><td class="num">1/1</td></tr>
-              <tr><th scope="row">docuvault-portal <span class="faint">1.1.0</span></th>
+              <tr><th scope="row">folderwell-portal <span class="faint">1.1.0</span></th>
                 <td></td><td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td class="multi"><i data-icon="i-check-circle" class="c-tp" title="Found: /.git/"></i><i data-icon="i-check-circle" class="c-tp" title="Found: /.env"></i><span class="sr-only">2 found</span></td><td><i data-icon="i-minus-circle" class="c-fn"></i><span class="sr-only">missed</span></td><td class="is-new"><i data-icon="i-minus-circle" class="c-fn"></i><span class="new-mark">new</span><span class="sr-only">missed, newly missed</span></td><td></td><td></td><td></td><td></td><td></td><td></td>
                 <td class="num"><span class="fp-n"><i data-icon="i-alert" class="c-fp"></i>1</span></td><td class="num">2/3</td></tr>
               <tr><th scope="row">greetcard-ssti <span class="faint">1.0.0</span></th>
                 <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td><i data-icon="i-check-circle" class="c-tp"></i><span class="sr-only">found</span></td><td></td><td></td><td></td><td></td><td></td>
                 <td class="num"><span class="faint">0</span></td><td class="num">0/1</td></tr>
-              <tr><th scope="row">invoicer-xxe <span class="faint">1.0.0</span></th>
+              <tr><th scope="row">tallycrate-xxe <span class="faint">1.0.0</span></th>
                 <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="is-new"><i data-icon="i-check-circle" class="c-tp"></i><span class="new-mark">new</span><span class="sr-only">found, newly found</span></td><td></td><td></td><td></td><td></td>
                 <td class="num"><span class="faint">0</span></td><td class="num">1/1</td></tr>
               <tr><th scope="row">snapfolio-upload <span class="faint">1.0.0</span></th>
@@ -131,7 +131,7 @@
             <thead><tr><th>Lab</th><th>CWE</th><th>Reported at</th><th>Method</th><th>State</th><th><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
               <tr id="tri-1">
-                <td>docuvault-portal</td><td class="mono">CWE-200</td><td class="mono">GET / header <span class="faint">Server: gunicorn</span></td><td><span class="tag">banner</span></td>
+                <td>folderwell-portal</td><td class="mono">CWE-200</td><td class="mono">GET / header <span class="faint">Server: gunicorn</span></td><td><span class="tag">banner</span></td>
                 <td data-tri-state><span class="status starting">Needs triage</span></td>
                 <td><div class="td-actions">
                   <button class="btn btn-sm" type="button" data-tri-fp>Mark false positive</button>
@@ -140,7 +140,7 @@
               </tr>
               <tr id="proposal-row"><td colspan="6" style="padding:0;border:0">
                 <div id="proposal" hidden class="proposal">
-                  <p><b>Accepting proposes a ground-truth change.</b> <span class="mono">docuvault-portal</span> goes from <span class="mono">1.1.0</span> to <span class="mono">1.2.0</span> with this entry, after the solver and patched control pass in CI. Past runs keep their pinned version.</p>
+                  <p><b>Accepting proposes a ground-truth change.</b> <span class="mono">folderwell-portal</span> goes from <span class="mono">1.1.0</span> to <span class="mono">1.2.0</span> with this entry, after the solver and patched control pass in CI. Past runs keep their pinned version.</p>
 <pre class="yaml"><span class="k">expected:</span>
   - <span class="k">id:</span> server-banner
     <span class="k">cwe:</span> [CWE-200]
@@ -148,7 +148,7 @@
     <span class="k">location:</span> { <span class="k">granularity:</span> service }
     <span class="k">severity:</span> info
     <span class="k">detectableBy:</span> [banner]</pre>
-                  <div class="row"><button class="btn btn-primary btn-sm" type="button" data-dismiss="proposal" data-toast="Proposal opened in Lab Studio as docuvault-portal 1.2.0-draft" data-toast-icon="i-studio">Open proposal in Lab Studio</button><button class="btn btn-sm" type="button" data-dismiss="proposal">Cancel</button></div>
+                  <div class="row"><button class="btn btn-primary btn-sm" type="button" data-dismiss="proposal" data-toast="Proposal opened in Lab Studio as folderwell-portal 1.2.0-draft" data-toast-icon="i-studio">Open proposal in Lab Studio</button><button class="btn btn-sm" type="button" data-dismiss="proposal">Cancel</button></div>
                 </div>
               </td></tr>
               <tr>
@@ -168,14 +168,14 @@
           <div class="stack">
             <h3 class="cmp-h"><i data-icon="i-arrow-up" class="c-tp"></i>Newly found (2)</h3>
             <ul class="cmp">
-              <li><span class="mono">invoicer-xxe</span><span class="mono">CWE-611</span><span class="mono faint">POST /import</span></li>
+              <li><span class="mono">tallycrate-xxe</span><span class="mono">CWE-611</span><span class="mono faint">POST /import</span></li>
               <li><span class="mono">fogwick-ssrf</span><span class="mono">CWE-522</span><span class="mono faint">service metadata</span></li>
             </ul>
           </div>
           <div class="stack">
             <h3 class="cmp-h"><i data-icon="i-arrow-down" class="c-fn"></i>Newly missed (1)</h3>
             <ul class="cmp">
-              <li><span class="mono">docuvault-portal</span><span class="mono">CWE-601</span><span class="mono faint">GET /logout <span>param next</span></span></li>
+              <li><span class="mono">folderwell-portal</span><span class="mono">CWE-601</span><span class="mono faint">GET /logout <span>param next</span></span></li>
             </ul>
           </div>
         </div>

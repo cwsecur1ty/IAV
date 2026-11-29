@@ -10,7 +10,7 @@ workspace polish).
 | Phase | State | Gate | Evidence |
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
-| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)) | CI green, solvers pass, screenshots, a connection from another host is refused | — |
+| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)); push-review fixes on `phase-1` 2026-11-29 | CI green, solvers pass, screenshots, a connection from another host is refused | — |
 | 2. Benchmark mode | Not started | Cameron reviews the first accuracy reports for Kanine and Sero | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
@@ -151,6 +151,11 @@ retried as flakes.)
       (review them in the PR); all 15 lab names web-checked, proposals for four more in the 1C review.
       The decision tables and log below keep the names as decided; D1-14's Valkey 9.1.4 re-pin now applies
       to `joystash-redis`.
+- [x] Push review (2026-11-29): the preflight's port check tells in use / permission denied but free /
+      rootless Docker apart on Linux (F1, unit-tested; CI stays on port 80); `IAV_LABS_HTTP_PORT` documented
+      for hosts where 80 is taken and checked end to end on 8081; CI's gitleaks says when the private terms
+      are missing (F2); the four other renames — Numbat Rides (`numbat-jwt`), Tallycrate (`tallycrate-xxe`),
+      OrreryQL (`orreryql-graphql`), Folderwell (`folderwell-portal`) — in the catalogue and wireframes.
 
 ### 2. Benchmark mode
 
@@ -273,6 +278,17 @@ retried as flakes.)
 
 Newest first. Each entry is dated and says who decided.
 
+- 2026-11-29 (Cameron, push review): the noreply address stays. F1 go: the preflight tells apart (a) something
+  listens on the port — FAIL, naming the process where possible; (b) permission denied but nothing listens —
+  PASS, noting that Docker publishes the port as root; (c) rootless Docker (from `docker info`) — FAIL with an
+  explanation, since it can't publish ports below 1024 by default; each case unit-tested, CI stays on port 80.
+  The lab subdomain HTTP port is configurable (default 80) and the UI's lab URLs follow it. F2: Cameron added
+  the `IAV_PRIVATE_TERMS` secret; the next run confirms it reaches the job without printing it. F3 fine.
+  Joystash and Fogwick accepted, and all four proposals: Quokka Rides → **Numbat Rides**, Invoicer →
+  **Tallycrate**, OrbitQL → **OrreryQL**, DocuVault → **Folderwell** (catalogue, wireframe data, ground-truth
+  drafts). New CLAUDE.md rule: after any scripted doc edit, check `git diff --stat` for unexpected deletions
+  before committing. Update the PR description, push to `phase-1`, report the CI run and stop when all three
+  jobs are green; Cameron merges, then the agent sets `main`'s branch protection with `gh` and shows the rules.
 - 2026-11-28 (Cameron, first-push go): go for D1-18 with three changes first — (1) rewrite the four unpushed
   commits (Phase 0, 1A, 1B, 1C) so author and committer are Cameron's GitHub noreply address, keeping dates and
   messages, leaving the two commits already on origin alone, and set the same address in the repo's local git

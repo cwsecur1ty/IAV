@@ -26,13 +26,13 @@ Conventions for all built-in labs:
 | 2 | `ledgerly-reports` | Ledgerly: report export | web | medium | 89 | A05:2025 (A03:2021) | web (proxy) | ~4 MB | web-core |
 | 3 | `parcelpost-xss` | ParcelPost: tracking notes | web | medium | 79 | A05:2025 (A03:2021) | web (proxy), adminbot (none) | ~4 MB + ~210 MB bot | web-core |
 | 4 | `pinghub-cmdi` | PingHub: diagnostics | web | easy | 78 | A05:2025 (A03:2021) | web (proxy) | ~3 MB | web-core |
-| 5 | `docuvault-portal` | DocuVault: document portal | web | medium | 22, 538, 942, 601 | A01, A02:2025 (A01, A05:2021) | web (proxy) | ~6 MB | web-core |
+| 5 | `folderwell-portal` | Folderwell: document portal | web | medium | 22, 538, 942, 601 | A01, A02:2025 (A01, A05:2021) | web (proxy) | ~6 MB | web-core |
 | 6 | `greetcard-ssti` | GreetCard: preview | web | medium | 1336 (94) | A05:2025 (A03:2021) | web (proxy) | ~3 MB | web-core |
-| 7 | `invoicer-xxe` | Invoicer: XML import | web | medium | 611 | A02:2025 (A05:2021) | web (proxy) | ~12 MB | web-core |
+| 7 | `tallycrate-xxe` | Tallycrate: XML import | web | medium | 611 | A02:2025 (A05:2021) | web (proxy) | ~12 MB | web-core |
 | 8 | `snapfolio-upload` | Snapfolio: avatar upload | web | medium | 434 | A06:2025 (A04:2021) | web (proxy) | ~170 MB (php:8.3-apache) | web-core |
 | 9 | `tasktide-api` | TaskTide API | api | easy | 639, 915 | API1, API3:2023 | api (proxy) | ~4 MB | api-core |
-| 10 | `quokka-jwt` | Quokka Rides: token service | api | medium | 347, 1391 | API2:2023 | api (proxy) | ~4 MB | api-core |
-| 11 | `orbitql-graphql` | OrbitQL | api | medium | 200, 639 | API1, API8:2023 | api (proxy) | ~10 MB | api-core |
+| 10 | `numbat-jwt` | Numbat Rides: token service | api | medium | 347, 1391 | API2:2023 | api (proxy) | ~4 MB | api-core |
+| 11 | `orreryql-graphql` | OrreryQL | api | medium | 200, 639 | API1, API8:2023 | api (proxy) | ~10 MB | api-core |
 | 12 ★ | `joystash-redis` | Joystash: session cache | database | easy | 306, 345 | A07, A02:2025 | web (proxy), cache (tcp), metrics (none) | ~15 MB | network-services |
 | 13 | `harbourline-data` | Harbourline: data tier | database | medium | 1392, 306 | A07, A02:2025 | app (proxy), db (tcp), reports-db (none), search (tcp) | ~105 MB (postgres:16-alpine) | network-services |
 | 14 | `fileferry-legacy` | FileFerry: legacy file server | service | medium | 284, 287, 1391 | A07, A02:2025 | ftp (none), smb (tcp), ssh (tcp) | ~40 MB | network-services |
@@ -79,8 +79,8 @@ need `NET_RAW`).
 - Find: CWE-78 · `POST /tools/lookup` param `host` · remote-check · proof flag.
 - Must not: CWE-78 on `/tools/whois` param `domain` (regex-validated, argv list, no shell).
 
-**5. `docuvault-portal`** — Document portal with five classic misconfigurations; the benchmark-heavy lab.
-- Flags: `traversal` (100) — `/etc/docuvault/flag` via download; `git-history` (100) — secret in an old
+**5. `folderwell-portal`** — Document portal with five classic misconfigurations; the benchmark-heavy lab.
+- Flags: `traversal` (100) — `/etc/folderwell/flag` via download; `git-history` (100) — secret in an old
   commit of the exposed `.git`; `env-key` (100) — the key in `.env` unlocks `/api/internal`.
 - Find: CWE-22 · `GET /download` param `file`; CWE-538 · path `/.git/` · remote-check; CWE-538/CWE-200 ·
   path `/.env`; CWE-942 · `GET /api/me` (reflects any Origin with credentials) · proof `solver:cors-reflects-origin`;
@@ -94,9 +94,9 @@ need `NET_RAW`).
 - Must not: CWE-1336 on `/cards/{id}` `title` (passed as a variable, autoescaped); CWE-79 on `/preview`
   (output is escaped — the flaw is server-side).
 
-**7. `invoicer-xxe`** — Invoice importer using an entity-resolving XML parser; in-band only (no egress means
+**7. `tallycrate-xxe`** — Invoice importer using an entity-resolving XML parser; in-band only (no egress means
 no out-of-band XXE — scanners that need OAST must say so in `limitations`).
-- Flags: `xxe-file` (150) — `/etc/invoicer/flag` echoed back in the parsed invoice.
+- Flags: `xxe-file` (150) — `/etc/tallycrate/flag` echoed back in the parsed invoice.
 - Find: CWE-611 · `POST /import` (XML body) · remote-check · proof flag.
 - Must not: CWE-611 on `/api/import-v2` (defusedxml); CWE-776 (entity expansion limits are set).
 
@@ -117,14 +117,14 @@ files in an executable path. Uploads live on a tmpfs, so a reset wipes web shell
   `email` (allow-listed field).
 - Patched control maps naturally (owner checks + field allow-list).
 
-**10. `quokka-jwt`** — Ride-share token service with three API generations.
+**10. `numbat-jwt`** — Ride-share token service with three API generations.
 - Flags: `payouts` (150) — v2 accepts `alg: none`; `fleet-key` (150) — v1's HS256 secret is in the 200-word
   wordlist shipped with the lab.
 - Find: CWE-347 · `GET /api/v2/payouts` (header `Authorization`) · proof flag; CWE-1391 (CWE-521 accepted) ·
   service-level on `/api/v1/` · proof flag.
 - Must not: CWE-347 / CWE-1391 on `/api/v3/*` (RS256, algorithm pinned, key not guessable).
 
-**11. `orbitql-graphql`** — GraphQL API for a fictional space-logistics firm.
+**11. `orreryql-graphql`** — GraphQL API for a fictional space-logistics firm.
 - Flags: `hidden-mission` (150) — another crew's private mission via `node(id:)`.
 - Find: CWE-200 · `POST /graphql` introspection enabled · proof `solver:introspection-enabled`; CWE-639 ·
   `POST /graphql` param `node.id` (graphql) · proof flag.

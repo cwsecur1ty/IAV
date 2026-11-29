@@ -75,6 +75,9 @@ decision log.
   which amend the local commits rather than adding fix commits). The pre-commit hook
   (`git config core.hooksPath tools/git-hooks`) and CI run gitleaks with `.gitleaks.toml`: no Windows user
   paths (write `%USERPROFILE%` or `<user>`), no private-LAN addresses outside the IAV ranges, no secrets.
+- **Scripted doc edits:** after any scripted edit to docs (a regex, a script, a bulk rename), run
+  `git diff --stat` and check for unexpected deletions before committing — a deletion count far above the
+  insertions means the script dropped text (push review, after a script truncated `phase-1c-review.md`).
 - **Git outside IAV** (e.g. `%USERPROFILE%\Tooling`, which we may read but never modify): every git command
   uses `git --no-optional-locks …` (also `status`, `log`, `diff`), so it never writes `.git/index` (1C review).
 - **UI:** the wireframe CSS (`web/src/styles/wire.css`) instead of Tailwind; **no hand-rolled interactive
