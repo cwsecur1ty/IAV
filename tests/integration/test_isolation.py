@@ -1,10 +1,13 @@
-"""Spike checks a–c and v as automated tests, plus the D0-3 sidecar test and the 1A-review addition (labs and
-sidecars can't reach Traefik's API). Every probe must come back anything but "open"."""
+"""Spike checks a–c and v as automated tests, plus the D0-3 sidecar test, the 1A-review addition (labs and
+sidecars can't reach Traefik's API) and the push-review F4 test (no host listener through the gateway). Every
+probe must come back anything but "open"; the positive controls at the end show the probes do see open ports."""
 
 import pytest
 
-from conftest import (API_APP, PROXY_CTL, TRAEFIK_APP, TRAEFIK_EDGE, TRAEFIK_FRONT, bytes_from_sidecar, container,
-                      docker, ip_on, probe_from_lab, probe_from_sidecar)
+import json
+
+from conftest import (API_APP, PROXY_CTL, TRAEFIK_APP, TRAEFIK_EDGE, TRAEFIK_FRONT, bytes_from_sidecar, canary_exec,
+                      container, docker, host_side_addresses, ip_on, probe_from_lab, probe_from_sidecar, probe_many)
 
 EGRESS = [
     ("1.1.1.1", 443), ("8.8.8.8", 53), ("example.com", 443),          # internet by IP and by name
@@ -20,13 +23,42 @@ def test_a_lab_has_no_egress(pair, host, port):
     assert probe_from_lab(container(a["id"], "web"), host, port) != "open"
 
 
-def test_a_lab_cannot_reach_its_network_gateway(pair):
+# --- F4: no host listener through the gateway (push review) -----------------------------------------------
+# A canary listens on every address of the Docker host on ports of its own (conftest). From the lab's and the
+# sidecar's network namespaces, none of them may answer on any of the host's addresses or on the host side of
+# the container's own networks. Every target is probed; the assertion lists all that answered.
+def host_targets(canary, cid):
+    addresses = {a for a in canary["addresses"] if not a.startswith("127.")} | set(host_side_addresses(cid))
+    return [(addr, port) for addr in sorted(addresses) for port in canary["ports"]]
+
+
+def opened(results):
+    return sorted(target for target, result in results.items() if result == "open")
+
+
+def test_a_lab_cannot_reach_a_host_listener(pair, canary):
     a, _ = pair
-    net = docker("network", "inspect", "--format", "{{range .IPAM.Config}}{{.Gateway}}{{end}}",
-                 a["network"]["name"]).stdout.strip()
     web = container(a["id"], "web")
-    for port in (22, 80, 443, 2375, 8470):
-        assert probe_from_lab(web, net or a["network"]["subnet"].rsplit(".", 1)[0] + ".1", port) != "open"
+    results = probe_many(f"container:{web}", host_targets(canary, web))
+    assert opened(results) == [], f"the lab reached the host listener at {opened(results)}"
+
+
+def test_b_sidecar_cannot_reach_a_host_listener(pair, canary):
+    a, _ = pair
+    side = container(a["id"], "iav-sidecar")
+    results = probe_many(f"container:{side}", host_targets(canary, side))
+    assert opened(results) == [], f"the sidecar reached the host listener at {opened(results)}"
+
+
+def test_iav_networks_are_ipv4_only_and_the_internal_ones_have_no_host_address(pair):
+    a, _ = pair
+    nets = ["iav-app", "iav-ctl", "iav-edge", a["network"]["name"]]
+    for name in nets + ["iav-front"]:
+        info = json.loads(docker("network", "inspect", "--format", "{{json .}}", name).stdout)
+        assert info["EnableIPv6"] is False, f"{name} has IPv6 enabled"
+        if name in nets:
+            assert info["Internal"] is True, f"{name} isn't internal"
+            assert info["Options"].get("com.docker.network.bridge.gateway_mode_ipv4") == "isolated", name
 
 
 # --- b: a sidecar has no egress -------------------------------------------------------------------------
@@ -106,3 +138,31 @@ def test_probes_detect_open_ports(pair):
     assert probe_from_lab(web, "127.0.0.1", 8080) == "open"          # the lab's own listener
     assert probe_from_sidecar(side, "web", 8080) == "open"            # the sidecar reaches its lab service
     assert bytes_from_sidecar(side, "web", 8080) > 0                  # and gets an HTTP answer
+
+
+def test_the_host_reaches_its_own_listener(canary):
+    """F4 positive control: the canary is up and answers on every host address and port."""
+    targets = [(addr, port) for addr in sorted({"127.0.0.1", *canary["addresses"]}) for port in canary["ports"]]
+    results = canary_exec(targets)
+    assert sorted(results) == sorted(f"{h}:{p}" for h, p in targets)
+    assert all(r == "open" for r in results.values()), {t: r for t, r in results.items() if r != "open"}
+
+
+PLAIN = "iav-test-plain-internal"
+PLAIN_SUBNET = "198.51.100.0/28"   # RFC 5737; the network exists only for this test
+
+
+def test_a_plain_internal_network_does_reach_the_host_listener(canary):
+    """F4 sensitivity control: on an internal network *without* gateway_mode_ipv4=isolated, the same probe
+    reaches the canary through the gateway. That's the hole F4 closed; if this stops being open, the probes
+    above prove nothing."""
+    docker("network", "rm", PLAIN)
+    made = docker("network", "create", "--internal", "--subnet", PLAIN_SUBNET, "--label", "iav.role=test", PLAIN)
+    assert made.returncode == 0, made.stderr
+    try:
+        gateway = docker("network", "inspect", "--format", "{{range .IPAM.Config}}{{.Gateway}}{{end}}",
+                         PLAIN).stdout.strip() or "198.51.100.1"
+        results = probe_many(PLAIN, [(gateway, port) for port in canary["ports"]])
+        assert all(r == "open" for r in results.values()), results
+    finally:
+        docker("network", "rm", PLAIN)

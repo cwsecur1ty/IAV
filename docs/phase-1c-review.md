@@ -6,6 +6,8 @@ review (2026-11-27) and committed as one local commit, with the follow-ups in
 [After the review](#after-the-review-before-the-first-push). Pushed to `phase-1` on 2026-11-28 (PR #1). **The first
 CI run on GitHub:** secrets and unit green; integration stopped at `iav up`'s preflight, see
 [findings](#first-ci-run-on-github-2026-11-28--findings); fixed at the [push review](#push-review-2026-11-29).
+The CI run after the push review found **F4** (labs reached host services through their network's gateway),
+now [closed](#f4-and-f2-ci-after-the-push-review-2026-11-29).
 The results below are from the workstation.
 
 ## What was done since the 1B review
@@ -193,12 +195,15 @@ linter fixture), `tsc` and the SPA build; *integration* — every image builds, 
 compose plugin, `iav lab test` 6/6 PASS, the 64 integration tests pass, and the artifacts (`labtest.json`,
 both junit files, four gate screenshots) are uploaded. Phase 1's gate isn't met until that's green on GitHub
 and the second-device check is recorded.
+*Since then:* 268 unit tests and 68 integration tests (push review and F4), and the secrets job must show
+the private terms arriving (F2).
 
 ## Decisions
 
 D1-14…D1-19 were decided at the 1C review, the open items at the go (2026-11-28), and F1, F2, F3 and the
-renames at the [push review](#push-review-2026-11-29) — see the roadmap's "Phase 1 decisions (1C review)"
-table and the decision log. Still open: the second-device result.
+renames at the [push review](#push-review-2026-11-29), F4 after the CI run that followed it — see the roadmap's
+"Phase 1 decisions (1C review)" table and the decision log. Still open: the second-device result, and F2 (the
+secret doesn't reach Actions yet).
 
 ## The go (2026-11-28)
 
@@ -411,6 +416,103 @@ unexpected deletions before committing.
   - The first two UI attempts failed to sign in. That's how the PowerShell bug above surfaced; the third
     passed with the fix.
 - **`iav doctor` on Windows**, with your stack up: docker, ports, listeners, routes (24) and stack all PASS.
+
+## F4 and F2: CI after the push review (2026-11-29)
+
+Run [`46263803529`](https://github.com/cwsecur1ty/IAV/actions/runs/46263803529) on `9aaf2aa`:
+
+| Job | Result |
+|---|---|
+| secrets | ✓ (7 s): 11 commits, no leaks found, but still without the private terms (F2 below) |
+| unit | ✓ (31 s): ruff clean, 233 passed, `tsc` and the SPA build |
+| integration | ✗ (4 min 57 s). Everything before the integration tests passed, on Linux for the first time: the preflight took case (b) (`PASS low-ports permission denied, nothing listening … Docker publishes the port as root`), the API image has only the compose plugin, `iav setup` worked and **`iav lab test` passed 6/6**. Then **1 failed, 63 passed**: F4 |
+
+**F4 — a lab reached host services through its network's gateway.** `test_a_lab_cannot_reach_its_network_gateway`
+failed with `probe_from_lab(…, '10.213.0.1', 22)` = `open`: the lab connected to the runner's SSH server.
+
+- **Why.** `internal: true` stops Docker forwarding traffic *through* the host, but the host still takes the
+  gateway address on an internal bridge, and traffic *to* that address is accepted. So every lab could reach
+  any host service listening on all addresses. Docker Engine 28 added
+  `com.docker.network.bridge.gateway_mode_ipv4: isolated` (internal networks only), which gives the bridge no
+  address on the host.
+- **Why the workstation passed.** On Docker Desktop the gateway is in the VM, and nothing there listened on the
+  probed ports. The networking spike (a-6, c-7…c-13) called the gateway "unreachable" for the same reason
+  (security-model T-3.6, now corrected). The test also stopped at the first open port, so 80, 443, 2375 and 8470
+  were never probed in CI.
+- **Reproduced on Docker Desktop 29.9.3** before the fix, on throwaway networks with RFC 5737 subnets (removed
+  afterwards). A listener on all addresses in the VM's host network was `open` from a container on a default
+  internal network, through its gateway. On an `isolated` network it was unreachable (errno 111), and
+  container-to-container traffic still worked.
+
+**Cameron's go** (decision log): `gateway_mode_ipv4: isolated` on every IAV internal network; `enable_ipv6: false`
+on all IAV networks; `doctor` and `up` refuse Docker Engine below 28; a deterministic test with its own host
+canary and a positive control; F4 into the security model as found and closed; F4 and F2 into this document in
+the same commit; `iav lab test` and the full integration suite locally before pushing.
+
+| Where | Change |
+|---|---|
+| Lab networks (`api/iav_api/override.py`) | Every generated network gets `driver_opts: {com.docker.network.bridge.gateway_mode_ipv4: isolated}` and `enable_ipv6: false` |
+| Stack (`deploy/compose.yaml`) | The same option on `iav-app`, `iav-ctl` and `iav-edge`; `enable_ipv6: false` on all four networks, `iav-front` included |
+| Linter, L-N09 (lab-format §4) | Every lab network in the normalised document must carry exactly that driver option and `enable_ipv6: false`, so a lab can't drop it, change it or add other bridge options (for example `trusted_host_interfaces`). *Added beyond the letter of the go: the linter checks what actually runs* |
+| `iav up`, `iav doctor` | Refuse Docker Engine below 28: `FAIL docker engine 27.5.1 is too old: IAV needs Docker Engine 28 or later. IAV's internal networks use gateway_mode_ipv4=isolated, …`. The check moved into the shared preflight (`doctor` used to print the version with no minimum) |
+| Upgrade path (found while testing) | Compose recreates a changed network in place, but it reconnected the running Traefik container **without its static addresses**. With no gateway, `.1` is an ordinary address, so Traefik got `10.212.1.1` and `10.212.4.1`, couldn't bind `10.212.1.2:8081` and stayed unhealthy (sidecars would also have rejected it: they trust only `10.212.4.2`). `iav up` now finds stack networks created before F4, stops the stack and lets Compose recreate it (the data volume is kept); it refuses while lab instances still use those networks. `doctor` lists them as a WARN |
+| Integration test | Replaced, below |
+| Docs | security-model T-3.8 (found and closed) and the T-3.6 correction; architecture §5 and §5.1; lab-format §3.2, §4 and the override example; environment (Engine 28+); README; a CLAUDE.md invariant |
+
+**The test** (`tests/integration`), deterministic now:
+
+- **The canary.** A container in the Docker host's network namespace (`--network host`: the runner itself on
+  Linux, the VM on Docker Desktop) listens on all addresses on six ports the kernel picks, and reports the
+  host's local IPv4 addresses from `/proc/net/fib_trie`. It runs from the `iav-solver` image: non-root,
+  read-only, no capabilities, memory and PID limits.
+- **Labs and sidecars reach none of it** (`test_a_lab_cannot_reach_a_host_listener`,
+  `test_b_sidecar_cannot_reach_a_host_listener`). A probe container shares the lab's or the sidecar's network
+  namespace and connects to every canary port on every non-loopback host address, plus the host side of each of
+  its own networks (Docker's gateway if it reports one, and the subnet's first address). Every target is
+  probed, in parallel; the assertion lists all that answered.
+- **Positive control** (`test_the_host_reaches_its_own_listener`): from the canary's own namespace, every address
+  and port answers.
+- **Sensitivity control** (`test_a_plain_internal_network_does_reach_the_host_listener`): on a throwaway internal
+  network without the option (`198.51.100.0/28`), the same probe does reach the canary through the gateway.
+  That's F4 itself, so the negative tests can't pass by accident. *Added beyond the go.*
+- **Network settings** (`test_iav_networks_are_ipv4_only_and_the_internal_ones_have_no_host_address`): the option
+  and the IPv6 flag on `iav-app`, `iav-ctl`, `iav-edge`, `iav-front` and an instance network, from
+  `docker network inspect`.
+
+**Checks** (2026-11-29, workstation; Docker Desktop, Engine 29.9.3):
+
+- **Unit job** (pinned `python:3.12-slim`, uid 1001, the CI unit job's commands): ruff "All checks passed!";
+  **268 passed**. That is 233 before, plus 35: the engine check, the handling of networks created before F4, and
+  the new L-N09 cases and fixtures.
+- **`iav lab test`** on a throwaway stack (fresh data volume, account `f4-check`, password generated and never
+  printed): **6/6 PASS**. Every solver captured every flag on the vulnerable variants and none on the patched
+  controls.
+- **The full integration suite**, on the same stack: **68 passed** in 109 s. That is 64 before, minus the old
+  gateway test, plus the five above. The browser tests ran on installed Chrome (`IAV_BROWSER_CHANNEL=chrome`):
+  this workstation's Playwright lacks its headless shell, and CI installs its own Chromium. The first local
+  run had one failure, in the new positive control: it listed `127.0.0.1` twice, so the results had fewer
+  entries than the targets (fixed). The two browser tests also errored in that run, for the Chromium reason.
+- **What the canary saw** on Docker Desktop: host addresses `10.212.0.1` (`iav-front`, which isn't internal),
+  `127.0.0.1`, `172.17.0.1` and two in `192.168.65.0/24`. None is on `iav-app`, `iav-ctl`, `iav-edge` or a lab
+  network.
+- **Upgrade path:** the stack was started from the previous `deploy/compose.yaml`, then `iav up` ran with the new
+  one. It printed `WARN networks created before the isolated-gateway setting (push review F4): iav-app: …;
+  iav-ctl: …; iav-edge: …`, then "recreating IAV's networks …", then `IAV is up`. Traefik was back on
+  `10.212.1.2` and `10.212.4.2`, the three internal networks had `gateway_mode_ipv4=isolated`, and all four had
+  IPv6 off.
+- **`iav doctor`** afterwards, on your stack (back on `iav-data`): docker (29.9.3, "IAV needs 28 or later"),
+  ports, listeners, routes, networks, the four images and the stack all PASS. No lab instances, and no test
+  containers or networks left; the throwaway volume and token were removed.
+
+**F2 — still no private terms in CI.** Cameron added `IAV_PRIVATE_TERMS` with `gh secret set`. The rerun of
+only the secrets job (run `46263803529`, attempt 2, 14:32 UTC) still got an empty value: the step's environment
+line for it was empty, and the job printed the new warning, `gitleaks: IAV_PRIVATE_TERMS is empty, so only the
+shared rules run (no private terms)`. gitleaks itself: 11 commits, no leaks found. GitHub's API lists **0 Actions
+secrets** on `cwsecur1ty/IAV`, and no environments, variables, Dependabot or Codespaces repository secrets. (The
+check read only whether that line was empty; no value was printed.) So the secret isn't where Actions reads
+it: probably set for another repository or another app. To fix: Settings → Secrets and variables → Actions →
+New repository secret, or `gh secret set IAV_PRIVATE_TERMS --app actions --repo cwsecur1ty/IAV`. Until then,
+the local pre-push scan is the only one with the terms.
 
 ## Notes
 

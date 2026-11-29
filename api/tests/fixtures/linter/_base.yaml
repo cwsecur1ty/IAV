@@ -64,6 +64,9 @@ normalised:
       name: iav-abcdef_default
       internal: true
       driver: bridge
+      driver_opts:
+        com.docker.network.bridge.gateway_mode_ipv4: isolated
+      enable_ipv6: false
       ipam:
         config:
         - subnet: 10.213.0.0/24

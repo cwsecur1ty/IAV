@@ -424,9 +424,81 @@ def route_conflicts(routes: list[tuple[str, str]], ranges: dict[str, str], ignor
     return problems
 
 
+MIN_ENGINE = 28   # gateway_mode_ipv4=isolated on IAV's internal networks (push review F4)
+
+
+def engine_version() -> str | None:
+    """The Docker engine's version (`docker version`), or None when the engine can't be reached."""
+    try:
+        proc = subprocess.run([docker_exe(), "version", "--format", "{{.Server.Version}}"], capture_output=True,
+                              text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
+
+
+def engine_check(version: str | None) -> tuple[str, str, str]:
+    """IAV refuses engines older than MIN_ENGINE: every internal IAV network sets gateway_mode_ipv4=isolated, so
+    the host has no address on it and labs can't reach host services through the gateway."""
+    if version is None:
+        return ("FAIL", "docker", "can't reach the Docker engine — is Docker Desktop running?")
+    match = re.match(r"\s*v?(\d+)\.", version)
+    if not match:
+        return ("FAIL", "docker", f"engine {version!r}: can't read the version; IAV needs Docker Engine "
+                                  f"{MIN_ENGINE} or later")
+    if int(match.group(1)) < MIN_ENGINE:
+        return ("FAIL", "docker", f"engine {version} is too old: IAV needs Docker Engine {MIN_ENGINE} or later. "
+                                  "IAV's internal networks use gateway_mode_ipv4=isolated, which gives the host no "
+                                  "address on them, so labs can't reach services on the host; older engines don't "
+                                  "support it. Update Docker Desktop (or Docker Engine on Linux).")
+    return ("PASS", "docker", f"engine {version} (IAV needs {MIN_ENGINE} or later)")
+
+
+# IAV's own networks: name -> internal. Instance networks (label iav.instance) are internal too.
+STACK_NETWORKS = {"iav-front": False, "iav-app": True, "iav-ctl": True, "iav-edge": True}
+ISOLATED_OPT = "com.docker.network.bridge.gateway_mode_ipv4"
+
+
+def network_problems(info: dict, internal: bool) -> list[str]:
+    """What's wrong with one network (`docker network inspect` JSON) against the F4 settings."""
+    problems = []
+    if info.get("EnableIPv6"):
+        problems.append("IPv6 on")
+    if internal and (info.get("Options") or {}).get(ISOLATED_OPT) != "isolated":
+        problems.append("host address on the network (no gateway_mode_ipv4=isolated)")
+    return problems
+
+
+def stale_networks() -> dict[str, list[str]]:
+    """Existing IAV networks created before the F4 settings: {name: problems}. Missing networks aren't stale."""
+    proc = subprocess.run([docker_exe(), "network", "ls", "-q", "--filter", "label=iav.instance"],
+                          capture_output=True, text=True, timeout=30)
+    names = {n: True for n in proc.stdout.split()} if proc.returncode == 0 else {}
+    stale: dict[str, list[str]] = {}
+    for name, internal in {**STACK_NETWORKS, **names}.items():
+        proc = subprocess.run([docker_exe(), "network", "inspect", "--format", "{{json .}}", name],
+                              capture_output=True, text=True, timeout=30)
+        if proc.returncode != 0:
+            continue
+        info = json.loads(proc.stdout)
+        problems = network_problems(info, internal)
+        if problems:
+            stale[info.get("Name") or name] = problems
+    return stale
+
+
+def networks_check(stale: dict[str, list[str]]) -> tuple[str, str, str]:
+    if not stale:
+        return ("PASS", "networks", "IAV's networks are IPv4-only and the internal ones have no host address "
+                                    "(or don't exist yet)")
+    listed = "; ".join(f"{name}: {', '.join(problems)}" for name, problems in sorted(stale.items()))
+    return ("WARN", "networks", f"created before the isolated-gateway setting (push review F4): {listed}. "
+                                "`iav up` recreates the stack's networks (stop lab instances first).")
+
+
 def preflight(s: dict[str, str]) -> list[tuple[str, str, str]]:
     """[(status, check, message)] with status PASS / WARN / FAIL."""
-    results: list[tuple[str, str, str]] = []
+    results: list[tuple[str, str, str]] = [engine_check(engine_version())]   # 0. Docker Engine 28+
     first, last = int(s["IAV_PORT_FIRST"]), int(s["IAV_PORT_LAST"])
     ui, labs = int(s["IAV_UI_PORT"]), int(s["IAV_LABS_HTTP_PORT"])
     wanted = {ui: "IAV_UI_PORT", labs: "IAV_LABS_HTTP_PORT",
@@ -471,7 +543,10 @@ def preflight(s: dict[str, str]) -> list[tuple[str, str, str]]:
             results.append(("PASS", "routes", f"no host or VPN route overlaps {s['IAV_SUBNET_CONTROL']} or "
                                               f"{s['IAV_SUBNET_POOL']} ({len(routes)} routes checked)"))
 
-    # 4. Dev origins (D1-5)
+    # 4. IAV networks created before F4 (an upgraded install)
+    results.append(networks_check(stale_networks()))
+
+    # 5. Dev origins (D1-5)
     if s["IAV_DEV_ORIGINS"].strip():
         results.append(("WARN", "dev-origins", f"IAV_DEV_ORIGINS={s['IAV_DEV_ORIGINS']} — the API also accepts "
                                                "requests from the Vite dev server. Development only."))
@@ -496,10 +571,27 @@ def cmd_up(args: argparse.Namespace) -> None:
               "outside development.", file=sys.stderr)
     if not args.no_build:
         compose("--profile", "images", "build")
+    recreate_stale_networks()
     compose("up", "-d", "--wait", "--remove-orphans")
     host = "127.0.0.1" if s["IAV_BIND"] == "127.0.0.1" else s["IAV_BIND"]
     print(f"\nIAV is up: http://{host}:{s['IAV_UI_PORT']}")
     print("First run? Show the one-time setup code with:  .\\iav.ps1 setup-code")
+
+
+def recreate_stale_networks() -> None:
+    """Networks from before F4 must be recreated with the containers on them: Compose would recreate a changed
+    network in place but reconnect a running container without its static addresses (seen on Traefik)."""
+    stale = sorted(name for name in stale_networks() if name in STACK_NETWORKS)
+    if not stale:
+        return
+    projects = instance_projects()
+    if projects:
+        fail(f"IAV's networks ({', '.join(stale)}) predate the isolated-gateway setting (push review F4) and must "
+             f"be recreated, but {len(projects)} lab instance(s) still use them ({', '.join(projects)}). Stop them "
+             "in the UI, or run `iav down --stop-instances`, then `iav up` again.")
+    print(f"recreating IAV's networks ({', '.join(stale)}): they predate the isolated-gateway setting "
+          "(push review F4); the stack restarts, data is kept")
+    compose("down", "--remove-orphans")
 
 
 def cmd_down(args: argparse.Namespace) -> None:
@@ -528,10 +620,6 @@ def cmd_status(_args: argparse.Namespace) -> None:
 def cmd_doctor(_args: argparse.Namespace) -> None:
     s = settings()
     results = preflight(s)
-    proc = subprocess.run([docker_exe(), "version", "--format", "{{.Server.Version}}"], capture_output=True,
-                          text=True, timeout=30)
-    results.insert(0, ("PASS", "docker", f"engine {proc.stdout.strip()}") if proc.returncode == 0
-                   else ("FAIL", "docker", "can't reach the Docker engine — is Docker Desktop running?"))
     for image in ("localhost/iav-edge:dev", "localhost/iav-api:dev", "localhost/iav-sidecar:dev",
                   "localhost/iav-solver:dev"):
         ok = subprocess.run([docker_exe(), "image", "inspect", image], capture_output=True, timeout=30).returncode == 0

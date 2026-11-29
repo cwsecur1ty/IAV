@@ -39,7 +39,8 @@ def good_config():
         },
         "networks": {
             "default": {"name": "iav-abcdef_default", "internal": True, "driver": "bridge",
-                        "ipam": {"config": [{"subnet": "10.213.0.0/24"}]}},
+                        "driver_opts": {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"},
+                        "enable_ipv6": False, "ipam": {"config": [{"subnet": "10.213.0.0/24"}]}},
             "iav-edge": {"name": EDGE, "external": True},
         },
     }
@@ -87,6 +88,12 @@ W = ("services", "web")
     (W + ("networks",), {"iav-edge": None}, "L-N09"),
     (("networks", "default", "internal"), False, "L-N09"),
     (("networks", "default", "driver"), "macvlan", "L-N09"),
+    (("networks", "default", "driver_opts"), DELETE, "L-N09"),
+    (("networks", "default", "driver_opts"), {"com.docker.network.bridge.gateway_mode_ipv4": "nat"}, "L-N09"),
+    (("networks", "default", "driver_opts"), {"com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+                                              "com.docker.network.bridge.inhibit_ipv4": "false"}, "L-N09"),
+    (("networks", "default", "enable_ipv6"), DELETE, "L-N09"),
+    (("networks", "default", "enable_ipv6"), True, "L-N09"),
     (W + ("extra_hosts",), ["host.docker.internal:host-gateway"], "L-N10"),
     (W + ("dns",), ["1.1.1.1"], "L-N10"),
     (W + ("container_name",), "fixed", "L-N11"),
@@ -173,6 +180,8 @@ def test_acme_lab_is_valid_and_override_lints_clean():
     assert side["networks"]["iav-edge"] == {"ipv4_address": "10.212.4.16"}
     assert "ports" not in side and side["cap_drop"] == ["ALL"] and side["read_only"] is True
     assert doc["networks"]["default"]["internal"] is True
+    assert doc["networks"]["default"]["driver_opts"] == {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"}
+    assert doc["networks"]["default"]["enable_ipv6"] is False
     assert doc["networks"]["iav-edge"] == {"external": True, "name": "iav-edge"}
     merged = naive_merge(lab_cfg, doc)
     assert errors(lint_normalised(merged, edge_network=EDGE)) == []

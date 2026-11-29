@@ -1,6 +1,7 @@
 """Host CLI: the preflight port check tells "in use", "permission denied but free" and "rootless Docker" apart
-(push review, F1), and passwords piped from Windows PowerShell lose its byte-order mark. Nothing here needs
-Docker; the probes are faked except for one real socket test."""
+(push review, F1), the preflight refuses Docker Engines older than 28 (F4), and passwords piped from Windows
+PowerShell lose its byte-order mark. Nothing here needs Docker; the probes are faked except for one real socket
+test."""
 
 import errno
 import importlib.util
@@ -197,3 +198,99 @@ def test_password_stdin_drops_a_leading_byte_order_mark(monkeypatch, raw, want):
 def test_byte_order_mark_read_as_ansi_is_dropped_too():
     assert cli.strip_bom("ï»¿s3cret") == "s3cret"   # EF BB BF decoded as cp1252 / latin-1
     assert cli.strip_bom("s3cret") == "s3cret"
+
+
+# --- F4: Docker Engine 28 or later ------------------------------------------------------------------------
+@pytest.mark.parametrize("version", ["28.0.0", "28.0.0-rc.1", "28.5.2", "29.4.2", "29.9.3", "30.0.0"])
+def test_engine_28_or_later_passes(version):
+    status, check, msg = cli.engine_check(version)
+    assert (status, check) == ("PASS", "docker") and version in msg
+
+
+@pytest.mark.parametrize("version", ["27.5.1", "26.1.4", "20.10.24", "v27.0.3"])
+def test_older_engine_fails_and_says_why(version):
+    status, check, msg = cli.engine_check(version)
+    assert (status, check) == ("FAIL", "docker")
+    assert "too old" in msg and "28 or later" in msg and "gateway_mode_ipv4=isolated" in msg
+
+
+@pytest.mark.parametrize("version", [None, "", "dev", "master-dockerproject-2026"])
+def test_unreadable_or_unreachable_engine_fails(version):
+    status, _, msg = cli.engine_check(version)
+    assert status == "FAIL"
+    assert ("can't reach" in msg) if version is None else ("can't read the version" in msg)
+
+
+def quiet_host(monkeypatch, version):
+    """The real preflight with every host probe faked: no listeners, no routes, the given engine version."""
+    monkeypatch.setattr(cli, "engine_version", lambda: version)
+    monkeypatch.setattr(cli, "iav_published_ports", lambda: set())
+    monkeypatch.setattr(cli, "listening_ports", lambda: {})
+    monkeypatch.setattr(cli, "windows_excluded_ranges", lambda: [])
+    monkeypatch.setattr(cli, "check_ports_posix", lambda bind, names: [("PASS", "listeners", "fake")])
+    monkeypatch.setattr(cli, "host_routes", lambda: [])
+    monkeypatch.setattr(cli, "stale_networks", lambda: {})
+    monkeypatch.setattr(cli, "settings", lambda quiet=False: dict(cli.DEFAULTS))
+
+
+def test_preflight_checks_the_engine_first(monkeypatch):
+    quiet_host(monkeypatch, "29.4.2")
+    assert cli.preflight(dict(cli.DEFAULTS))[0][:2] == ("PASS", "docker")
+    quiet_host(monkeypatch, "27.5.1")
+    assert cli.preflight(dict(cli.DEFAULTS))[0][:2] == ("FAIL", "docker")
+
+
+def test_up_refuses_an_old_engine_before_starting_anything(monkeypatch, capsys):
+    quiet_host(monkeypatch, "27.5.1")
+    monkeypatch.setattr(cli, "compose", lambda *a, **k: never())
+    with pytest.raises(SystemExit):
+        cli.cmd_up(type("Args", (), {"no_build": True})())
+    out = capsys.readouterr()
+    assert "FAIL  docker" in out.out and "too old" in out.out and "nothing was started" in out.err
+
+
+# --- F4: networks created before the isolated-gateway setting (an upgraded install) -----------------------
+ISOLATED = {"com.docker.network.bridge.gateway_mode_ipv4": "isolated", "com.docker.network.enable_ipv4": "true"}
+OLD = {"com.docker.network.enable_ipv4": "true", "com.docker.network.enable_ipv6": "false"}
+
+
+@pytest.mark.parametrize("info,internal,want", [
+    ({"EnableIPv6": False, "Options": ISOLATED}, True, []),
+    ({"EnableIPv6": False, "Options": OLD}, False, []),                       # iav-front isn't internal
+    ({"EnableIPv6": False, "Options": OLD}, True, ["host address on the network (no gateway_mode_ipv4=isolated)"]),
+    ({"EnableIPv6": True, "Options": ISOLATED}, True, ["IPv6 on"]),
+    ({"EnableIPv6": True, "Options": None}, False, ["IPv6 on"]),
+])
+def test_network_problems(info, internal, want):
+    assert cli.network_problems(info, internal) == want
+
+
+def test_networks_check():
+    assert cli.networks_check({})[0] == "PASS"
+    status, _, msg = cli.networks_check({"iav-edge": ["IPv6 on"]})
+    assert status == "WARN" and "iav-edge: IPv6 on" in msg and "`iav up` recreates" in msg
+
+
+def test_up_recreates_stale_stack_networks_when_no_instance_exists(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli, "stale_networks", lambda: {"iav-app": ["x"], "iav-abcdef_default": ["x"]})
+    monkeypatch.setattr(cli, "instance_projects", lambda: [])
+    monkeypatch.setattr(cli, "compose", lambda *a, **k: calls.append(a))
+    cli.recreate_stale_networks()
+    assert calls == [("down", "--remove-orphans")]
+
+
+def test_up_refuses_to_recreate_networks_while_instances_exist(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "stale_networks", lambda: {"iav-edge": ["x"]})
+    monkeypatch.setattr(cli, "instance_projects", lambda: ["iav-abcdef"])
+    monkeypatch.setattr(cli, "compose", lambda *a, **k: never())
+    with pytest.raises(SystemExit):
+        cli.recreate_stale_networks()
+    assert "iav-abcdef" in capsys.readouterr().err
+
+
+def test_current_networks_need_nothing(monkeypatch):
+    monkeypatch.setattr(cli, "stale_networks", lambda: {"iav-abcdef_default": ["x"]})   # an instance's, not ours
+    monkeypatch.setattr(cli, "compose", lambda *a, **k: never())
+    cli.recreate_stale_networks()
+

@@ -6,6 +6,9 @@
 #     non-internal network (`front`);
 #   - only `socket-proxy` sees docker.sock, and only `api` can reach it (`ctl`, internal);
 #   - every network has an explicit subnet, so IAV uses none of Docker's default address pools.
+#   - every network is IPv4-only, and the internal ones have no address on the host
+#     (`gateway_mode_ipv4: isolated`, Docker Engine 28+): otherwise a container on them reaches any host
+#     service listening on all addresses through the gateway (push review F4).
 name: iav
 
 services:
@@ -162,18 +165,25 @@ services:
 networks:
   front:
     name: iav-front
+    enable_ipv6: false
     ipam: { config: [{ subnet: "${IAV_NET_FRONT:-10.212.0.0/24}" }] }
   app:
     name: iav-app
     internal: true
+    enable_ipv6: false
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
     ipam: { config: [{ subnet: "${IAV_NET_APP:-10.212.1.0/24}" }] }
   ctl:
     name: iav-ctl
     internal: true
+    enable_ipv6: false
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
     ipam: { config: [{ subnet: "${IAV_NET_CTL:-10.212.2.0/24}" }] }
   edge:
     name: iav-edge
     internal: true
+    enable_ipv6: false
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
     ipam: { config: [{ subnet: "${IAV_NET_EDGE:-10.212.4.0/22}" }] }
 
 volumes:

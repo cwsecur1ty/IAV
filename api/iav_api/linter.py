@@ -31,6 +31,9 @@ RESERVED_PREFIXES = ("iav-", "iav_")
 REMOTE_RE = re.compile(r"^[a-z][a-z0-9+.-]*://|^git@|\.git(#.*)?$", re.I)
 # The one sysctl IAV itself sets: no unprivileged ICMP from sidecars (1A review, optional hardening).
 SIDECAR_SYSCTLS = {"net.ipv4.ping_group_range": "1 0"}
+# The only driver option a lab network may carry, and it must carry it: no address on the host, so a lab can't
+# reach host services through the gateway (push review F4; the override sets it; Docker Engine 28+).
+NETWORK_DRIVER_OPTS = {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"}
 
 
 @dataclass(frozen=True)
@@ -279,6 +282,13 @@ def lint_normalised(cfg: dict[str, Any], *, edge_network: str, release_mode: boo
             err("L-N09", None, f"network {net_name} isn't internal")
         if (net.get("driver") or "bridge") != "bridge":
             err("L-N09", None, f"network {net_name} uses driver {net.get('driver')}")
+        opts = {str(k): str(v) for k, v in (net.get("driver_opts") or {}).items()}
+        if opts != NETWORK_DRIVER_OPTS:
+            other = sorted(set(opts) - set(NETWORK_DRIVER_OPTS))
+            err("L-N09", None, f"network {net_name}: driver_opts must be exactly gateway_mode_ipv4=isolated"
+                               + (f" (also sets {', '.join(other)})" if other else ""))
+        if net.get("enable_ipv6") is not False:
+            err("L-N09", None, f"network {net_name} doesn't set enable_ipv6: false")
     # L-N15 file-based configs/secrets
     for section in ("configs", "secrets"):
         for item_name, item in (cfg.get(section) or {}).items():

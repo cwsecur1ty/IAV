@@ -1,6 +1,6 @@
 rule: L-N09
 stage: N
-title: internal bridge networks only
+title: internal, IPv4-only bridge networks with no address on the host
 severity: error
 pass:
 - {}
@@ -18,3 +18,20 @@ fail:
 - networks:
     iav-edge:
       name: bridge
+- networks:              # push review F4: the gateway mode is required ...
+    default:
+      driver_opts: null
+- networks:
+    default:
+      driver_opts:
+        com.docker.network.bridge.gateway_mode_ipv4: nat
+- networks:              # ... and is the only driver option allowed
+    default:
+      driver_opts:
+        com.docker.network.bridge.trusted_host_interfaces: eth0
+- networks:
+    default:
+      enable_ipv6: null
+- networks:
+    default:
+      enable_ipv6: true

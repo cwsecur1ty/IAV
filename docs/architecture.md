@@ -107,7 +107,7 @@ Host tools ► 127.0.0.1:41200-41299                 (one port per exposed servi
 
 | Element | Design | Evidence |
 |---|---|---|
-| Internal-only networks | Labs sit only on `internal` networks: no egress by IP or DNS, no route to Docker Desktop's HTTP proxy or to the host; Docker doesn't bind ports published from them | **Spike a: PASS** (a-1…a-8), b-6, b-7, v-15 |
+| Internal-only networks | Labs sit only on `internal` networks: no egress by IP or DNS, no route to Docker Desktop's HTTP proxy or to the host; Docker doesn't bind ports published from them. **`internal` alone isn't enough** (push review F4): the host still takes the gateway address on an internal bridge, and a lab reaches any host service listening on all addresses through it. So every internal IAV network also sets `gateway_mode_ipv4: isolated` (no host address, no gateway; Docker Engine 28+) and every IAV network sets `enable_ipv6: false` | **Spike a: PASS** (a-1…a-8), b-6, b-7, v-15. F4: found by CI on Linux, closed and tested with a host canary ([phase-1c-review.md](phase-1c-review.md#push-review-2026-11-29)) |
 | Edge network | `iav-edge` is **`internal: true`**. Sidecars on it have no egress, no DNS, no host route and no route to `iav-front` | **Spike v: PASS** (v-6…v-9, v-12, v-13). The original "edge without NAT" leaked: sidecar → `1.1.1.1`, Desktop proxy, host (b-8, c-i5, c-i6) |
 | Host ports | Traefik is the only container on a non-internal network and publishes **all** host ports: the UI port, the lab HTTP port and `127.0.0.1:41200-41299` (one TCP entrypoint per port, TCP router ``HostSNI(`*`)`` → `<inst>.sidecar:<port>`). The API allocates a port per exposed service and writes the router into the instance's route file | **Spike v: PASS** (v-1, v-2, v-5; Chrome on `127.0.0.1:49213`). Range = 100 static entrypoints, defined at Traefik start |
 | Traefik entrypoints | Bound to Traefik's **`iav-front` address** (static IP from a configurable subnet), so nothing on `iav-edge` can connect to Traefik — no forged-`Host` routing from a sidecar, no path to the API. One exception (slice 1A): Traefik's **read-only API** (`api.insecure`, no dashboard) on its `iav-app` address, port 8081, which only `iav-api` shares and nothing publishes; the API reads it to confirm an instance's routers are loaded before reporting *Ready* (the file provider reloads asynchronously — a launch reported ready ~1 s before Traefik served it) | **Spike v: PASS** (v-10, v-11); first design: c-i1, c-i4 reachable. 1A: port 8081 refused from the host, reachable from `iav-api` |
@@ -149,6 +149,12 @@ The API allocates instance subnets and sidecar addresses, skips any subnet an ex
 releases them on stop. 1B adds: the capacity guard counts free subnets and edge addresses; the control and
 instance ranges are checked against host and VPN routes (`Get-NetRoute` / `ip route`) before the stack starts.
 An explicit subnet still works when the default pools are exhausted (verified, §6).
+
+Every IAV network is IPv4-only (`enable_ipv6: false`), and the internal ones (`iav-app`, `iav-ctl`, `iav-edge`,
+every lab network) set `com.docker.network.bridge.gateway_mode_ipv4: isolated`: the host takes no address on
+them, so `.1` is an ordinary address and containers there have no gateway (push review F4). That needs Docker
+Engine 28 or later, which `iav up` and `iav doctor` check. `iav up` recreates stack networks created before
+this setting (it refuses while lab instances still use them).
 
 ### 5.2 Images (decided 2026-11-27)
 

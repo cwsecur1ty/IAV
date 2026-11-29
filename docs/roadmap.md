@@ -10,7 +10,7 @@ workspace polish).
 | Phase | State | Gate | Evidence |
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
-| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)); push-review fixes on `phase-1` 2026-11-29 | CI green, solvers pass, screenshots, a connection from another host is refused | — |
+| 1. Walking skeleton | Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)); push-review fixes on `phase-1` 2026-11-29; F4 (labs reached host services through the gateway, found by CI) closed on `phase-1` 2026-11-29 | CI green, solvers pass, screenshots, a connection from another host is refused | — |
 | 2. Benchmark mode | Not started | Cameron reviews the first accuracy reports for Kanine and Sero | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
@@ -156,6 +156,10 @@ retried as flakes.)
       for hosts where 80 is taken and checked end to end on 8081; CI's gitleaks says when the private terms
       are missing (F2); the four other renames — Numbat Rides (`numbat-jwt`), Tallycrate (`tallycrate-xxe`),
       OrreryQL (`orreryql-graphql`), Folderwell (`folderwell-portal`) — in the catalogue and wireframes.
+- [x] F4 (2026-11-29, found by CI after the push review): every internal IAV network sets
+      `gateway_mode_ipv4: isolated` and every IAV network `enable_ipv6: false` (L-N09 enforces both on lab
+      networks); `iav up`/`doctor` refuse Docker Engine below 28 and `up` recreates older networks; the
+      isolation test uses its own host canary with positive controls (security-model T-3.8).
 
 ### 2. Benchmark mode
 
@@ -278,6 +282,17 @@ retried as flakes.)
 
 Newest first. Each entry is dated and says who decided.
 
+- 2026-11-29 (Cameron, F4 from the CI run after the push review): go with
+  `com.docker.network.bridge.gateway_mode_ipv4: isolated` on every IAV internal network (each lab network,
+  `iav-app`, `iav-ctl`, `iav-edge`). Also: `enable_ipv6: false` explicitly on all IAV networks; `doctor` and
+  `up` refuse to start on Docker Engine below 28 with a clear message; the test is deterministic — it starts
+  its own canary listener on the host on all addresses, asserts that labs and sidecars can't reach it on any
+  port and that the host itself can (positive control), and doesn't rely on what the runner has listening;
+  F4 goes into security-model.md as a found-and-closed threat, and F4 and F2 into the review doc in the same
+  commit; `iav lab test` and the full integration suite run locally before pushing. F2: Cameron added
+  `IAV_PRIVATE_TERMS` with `gh secret set`; OK to rerun only the secrets job to confirm it's non-empty
+  without printing it. Stop when all three jobs are green; Cameron merges, then the agent sets `main`'s
+  branch protection with `gh` and shows the rules.
 - 2026-11-29 (Cameron, push review): the noreply address stays. F1 go: the preflight tells apart (a) something
   listens on the port — FAIL, naming the process where possible; (b) permission denied but nothing listens —
   PASS, noting that Docker publishes the port as root; (c) rootless Docker (from `docker info`) — FAIL with an

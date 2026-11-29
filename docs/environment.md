@@ -34,7 +34,7 @@ Desktop wasn't installed when Phase 0 started (2026-11-26: no `docker.exe`, no `
 | Item | Value |
 |---|---|
 | Docker Desktop | **4.100.1 (247138)**, WSL2 backend, context `desktop-linux` (`npipe://\\.\pipe\docker_cli`). The CLI wasn't on PATH in shells started before the install; it lives in `C:\Program Files\Docker\Docker\resources\bin` |
-| Engine | **29.9.3** (API 1.56, minimum 1.40; go1.26.10), linux/amd64; containerd v2.4.2; runc 1.5.3; docker-init 0.19.0 |
+| Engine | **29.9.3** (API 1.56, minimum 1.40; go1.26.10), linux/amd64; containerd v2.4.2; runc 1.5.3; docker-init 0.19.0. IAV needs **28 or later** (`gateway_mode_ipv4: isolated`, push review F4; `iav up`/`doctor` check); the CI runner had 29.4.2 on 2026-11-29 |
 | Client | 29.9.3 (windows/amd64) |
 | Compose | **v5.7.1** (CLI plugin) |
 | CPU / RAM allocated to Docker | **NCPU 20 · MemTotal 7.442 GiB** (host: 20 logical processors, 16 GB) |

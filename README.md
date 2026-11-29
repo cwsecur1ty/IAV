@@ -7,7 +7,8 @@ Purposefully vulnerable web applications, hosted locally for testing self develo
 ## Run it locally (Windows + Docker Desktop)
 
 Everything binds to `127.0.0.1`. Labs are vulnerable on purpose and run on internal Docker networks with no
-internet access.
+internet access and no address on the host. IAV needs Docker Engine 28 or later (any current Docker Desktop);
+`up` and `doctor` check it.
 
 ```powershell
 .\iav.ps1 labs build      # build the lab images with your local Docker (nothing is pushed)

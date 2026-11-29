@@ -12,6 +12,7 @@ import yaml
 
 from .config import Settings
 from .labs import Lab
+from .linter import NETWORK_DRIVER_OPTS
 
 SIDECAR = "iav-sidecar"
 SIDECAR_UID = "99:99"
@@ -186,6 +187,11 @@ def build_override(*, instance_id: str, lab: Lab, lab_config: dict[str, Any], va
         networks[net] = {
             "internal": True,
             "driver": "bridge",
+            # Internal, IPv4-only and no address on the host (push review F4): without the isolated gateway
+            # mode an internal bridge still gives the host an address on it, and a lab reaches any host service
+            # listening on all addresses through it. Docker Engine 28+ (`iav up` checks); L-N09 requires it.
+            "driver_opts": dict(NETWORK_DRIVER_OPTS),
+            "enable_ipv6": False,
             "ipam": {"config": [{"subnet": subnets[net]}]},
             "labels": {"iav.instance": instance_id},
         }

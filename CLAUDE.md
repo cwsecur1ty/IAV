@@ -43,6 +43,10 @@ decision log.
   static edge address, and run with `cap_drop: [ALL]`, `no-new-privileges` and a read-only root (D0-3).
 - No IAV network uses Docker's default address pools: every network gets an explicit subnet from the
   configured ranges ([docs/architecture.md](docs/architecture.md) §5.1).
+- Every IAV network sets `enable_ipv6: false`, and every internal one also sets
+  `com.docker.network.bridge.gateway_mode_ipv4: isolated`, so the host has no address on it (push review F4:
+  `internal` alone still lets a lab reach host services through the gateway). Docker Engine 28+; L-N09 enforces it
+  on lab networks.
 - Lint the **normalised** `docker compose config` output of lab + variant + generated override before any
   container is created, and run exactly that document. Never skip the linter, including in tests and dev mode
   (dev mode only relaxes digest pinning and `build:`).
