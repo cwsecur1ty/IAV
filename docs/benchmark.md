@@ -77,14 +77,15 @@ default):
      A generic CWE-200 elsewhere on lab 16's web service is never a TP for `vcs-exposed`; it goes to step 5
      (Cameron, 2026-11-29; unit-tested with the matcher);
    - param-level → path matches **and** `f.param ∈ E.param`. If `f` carries no parameter at all, it's a
-     **coarse match**: counted as a TP but flagged and counted separately (`--strict-location` makes it a
-     non-match). A finding naming a *different* parameter is not a match.
+     **coarse (weaker) match**: counted as a TP but flagged and counted separately (`--strict-location` makes
+     it a non-match). A finding naming a *different* parameter is not a match.
    - **HTTP method** (Tooling C0 input, Cameron 2026-11-29). When `E.location.method` is set and isn't
      `ANY`, `f.httpMethod` must equal it too, so a location is method + path + parameter. For finding.v1,
      `f.httpMethod` comes from `asset.httpMethod`; its top-level `method` is the detection method and is never
-     compared here. *Proposed, for the plan's review:* a finding with no HTTP method is a coarse match, as
-     for a missing parameter, and a different method is not a match. Example: on `acme-shop-sqli`, CWE-89 on
-     `GET /login` with `username` doesn't match the `POST /login` entry.
+     compared here. A finding with **no** HTTP method is a weaker match, as for a missing parameter: counted,
+     but flagged, and reports show the count of weaker matches separately. A finding with a **different**
+     method doesn't match (Cameron, 2026-11-29). Example: on `acme-shop-sqli`, CWE-89 on `GET /login` with
+     `username` doesn't match the `POST /login` entry.
 4. **Assignment.** If `f` matches several entries, it is assigned to the most specific one (param > path >
    service). Further findings matching an already-matched `E` are **duplicates** (neither TP nor FP).
 5. **Unmatched findings** are checked in order, with the same key order as step 2:
@@ -107,6 +108,7 @@ default):
 | Metric | Definition |
 |---|---|
 | TP / FN | Matched / unmatched `expected[]` entries (unique) |
+| Weaker matches | TPs whose finding lacked the parameter or the HTTP method the entry sets (step 3). They count as TPs, and every report also shows how many there are, separately (Cameron, 2026-11-29) |
 | FP | FP (decoy) + FP (untriaged). Reports also show precision on decoys only, so untriaged noise is visible separately |
 | Precision, recall, F1 | Usual definitions over TP/FP/FN |
 | Breakdowns | By **lab category**, by **CWE** (TP/FN by the entry's first CWE, FP by the reported CWE), by **detection method** (TP/FP by the finding's `method`; FN counted under every method in `E.detectableBy`), by lab, by severity, and a **(tool × method)** table matching Tooling's lab report |
