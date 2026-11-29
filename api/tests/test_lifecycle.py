@@ -373,3 +373,16 @@ def test_required_memory_counts_every_tmpfs(mgr):
                                         {"web": ["/data", "/cache"]})
     assert limits == 256 + 64                      # web limit + sidecar limit
     assert tmpfs == 8 + 16 + 64 + 1                # lab tmpfs + IAV /tmp + image VOLUME /data + sidecar
+
+
+def test_browser_urls_follow_the_lab_http_port(mgr):
+    # IAV_LABS_HTTP_PORT moves the lab subdomains off port 80 (push review); the UI shows these URLs as given.
+    from dataclasses import replace
+    fwd = [Forward(9000, "web", 8080, 41200, "http", "proxy"), Forward(9001, "cache", 6379, 41201, "tcp", "tcp")]
+    web, cache = mgr._access("abcdef", fwd)
+    assert web["browserUrl"] == "http://abcdef-web.iav.localhost/"
+    assert cache["browserUrl"] is None and cache["tcp"] == "127.0.0.1:41201"
+    mgr.s = replace(mgr.s, labs_http_port=8081)
+    web, _ = mgr._access("abcdef", fwd)
+    assert web["browserUrl"] == "http://abcdef-web.iav.localhost:8081/"
+    assert web["toolUrl"] == "http://127.0.0.1:41200/"

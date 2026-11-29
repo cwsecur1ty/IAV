@@ -22,6 +22,9 @@ routes overlapping IAV's address ranges) that `up` also runs. `.\iav.ps1 login` 
 solver against its vulnerable and patched variants.
 `.\iav.ps1 status`, `.\iav.ps1 logs api` and `.\iav.ps1 down` do what they say. Settings (ports, address
 ranges) can be overridden in a git-ignored `iav.local.env`; see `tools/iav/__main__.py` for the list.
+Lab pages open at `http://<instance>-<service>.iav.localhost` on port 80. If something else uses port 80, or
+Docker runs rootless on Linux, put `IAV_LABS_HTTP_PORT=8080` (any free port) in `iav.local.env`: lab URLs in
+the UI and the CLI then end in `:8080`.
 
 ## Contributing
 

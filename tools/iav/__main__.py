@@ -22,6 +22,8 @@ KEY=VALUE lines in `iav.local.env` at the repo root (git-ignored) or by the envi
 from __future__ import annotations
 
 import argparse
+import codecs
+import errno
 import getpass
 import ipaddress
 import json
@@ -34,6 +36,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -217,13 +220,157 @@ def listening_ports() -> dict[int, str]:
     return {}
 
 
-def port_free_posix(bind: str, port: int) -> bool:
+# Port check on Linux and macOS (push review, F1). A test bind that fails doesn't always mean "in use": a
+# non-root user may not bind privileged ports (below 1024 by default, EACCES), yet Docker publishes them as
+# root. The check tells three cases apart and names the one it hit:
+#   (a) something listens on the port                    → FAIL, naming the process when the OS shows it
+#   (b) permission denied, nothing listens               → PASS, with a note that Docker publishes it as root
+#   (c) permission denied and Docker runs rootless       → FAIL: rootless Docker can't publish them by default
+DENIED = (errno.EACCES, errno.EPERM)
+
+
+def bind_errno(bind: str, port: int) -> int | None:
+    """None if this user could bind (bind, port) right now, else the errno."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         try:
             sock.bind((bind, port))
-            return True
+        except OSError as exc:
+            return exc.errno or errno.EINVAL
+    return None
+
+
+def parse_ss_listeners(text: str) -> list[tuple[str, int, str]]:
+    """(address, port, who) from `ss -ltnpH`. `who` is empty when ss can't show the process (another user's)."""
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 5 or ":" not in parts[3]:
+            continue
+        addr, _, port = parts[3].rpartition(":")
+        if not port.isdigit():
+            continue
+        m = re.search(r'\("([^"]+)",pid=(\d+)', line)
+        out.append((addr.strip("[]").split("%")[0], int(port), f"{m.group(1)} (pid {m.group(2)})" if m else ""))
+    return out
+
+
+def parse_proc_net_tcp(text: str) -> list[tuple[str, int, str]]:
+    """(address, port, who) for the LISTEN rows of /proc/net/tcp or /proc/net/tcp6 (no process names there)."""
+    out = []
+    for line in text.splitlines()[1:]:
+        f = line.split()
+        if len(f) < 8 or f[3] != "0A":   # 0A = TCP_LISTEN
+            continue
+        hex_addr, _, hex_port = f[1].partition(":")
+        raw = bytes.fromhex(hex_addr)
+        if sys.byteorder == "little":     # the kernel prints each 32-bit word in host byte order
+            raw = b"".join(raw[i:i + 4][::-1] for i in range(0, len(raw), 4))
+        who = "a root process" if f[7] == "0" else f"a process of uid {f[7]}"
+        out.append((str(ipaddress.ip_address(raw)), int(hex_port, 16), who))
+    return out
+
+
+def posix_listeners() -> list[tuple[str, int, str]] | None:
+    """Every listening TCP socket (`ss`, else /proc/net/tcp*), or None when this host offers neither."""
+    if shutil.which("ss"):
+        proc = subprocess.run(["ss", "-ltnpH"], capture_output=True, text=True, timeout=30)
+        if proc.returncode == 0:
+            return parse_ss_listeners(proc.stdout)
+    rows: list[tuple[str, int, str]] | None = None
+    for name in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            rows = (rows or []) + parse_proc_net_tcp(Path(name).read_text(encoding="ascii"))
         except OSError:
-            return False
+            pass
+    return rows
+
+
+def listener_on(listeners: list[tuple[str, int, str]], bind: str, port: int) -> str | None:
+    """Who listens on `port` at an address that collides with IAV's bind address, or None."""
+    for addr, p, who in listeners:
+        if p == port and (bind == "0.0.0.0" or addr in (bind, "0.0.0.0", "::", "*")):
+            return f"{who or 'a process this user cannot see'} on {addr}"
+    return None
+
+
+def docker_rootless() -> bool:
+    """True when the Docker engine runs rootless (`docker info` lists name=rootless in SecurityOptions)."""
+    proc = subprocess.run([docker_exe(), "info", "--format", "{{json .SecurityOptions}}"],
+                          capture_output=True, text=True, timeout=30)
+    return proc.returncode == 0 and "name=rootless" in proc.stdout
+
+
+def check_ports_posix(bind: str, names: dict[int, str], probe=bind_errno, list_listeners=posix_listeners,
+                      rootless=docker_rootless) -> list[tuple[str, str, str]]:
+    busy: dict[int, str] = {}
+    errors: dict[int, str] = {}
+    denied_free: list[int] = []      # case (b)
+    denied_rootless: list[int] = []  # case (c)
+    denied_unknown: list[int] = []   # (b) or (a), but this host can't list listeners
+    listeners: list[tuple[str, int, str]] | None = None
+    listed = False
+    is_rootless: bool | None = None
+    for port in sorted(names):
+        err = probe(bind, port)
+        if err is None:
+            continue
+        if err != errno.EADDRINUSE and err not in DENIED:
+            errors[port] = os.strerror(err)
+            continue
+        if not listed:
+            listeners, listed = list_listeners(), True
+        who = listener_on(listeners or [], bind, port)
+        if err == errno.EADDRINUSE or who:
+            busy[port] = who or ("another process (`sudo ss -ltnp` on Linux or `sudo lsof -nP -iTCP -sTCP:LISTEN` "
+                                    "on macOS shows which)")
+        if err in DENIED:
+            if is_rootless is None:
+                is_rootless = rootless()
+            if is_rootless:
+                denied_rootless.append(port)
+            elif not who:
+                (denied_unknown if listeners is None else denied_free).append(port)
+    return port_results(names, bind, busy, errors, denied_free, denied_rootless, denied_unknown)
+
+
+def port_results(names: dict[int, str], bind: str, busy: dict[int, str], errors: dict[int, str] | None = None,
+                 denied_free: Sequence[int] = (), denied_rootless: Sequence[int] = (),
+                 denied_unknown: Sequence[int] = ()) -> list[tuple[str, str, str]]:
+    def some(ports) -> str:
+        ports = sorted(ports)
+        more = f" and {len(ports) - 5} more" if len(ports) > 5 else ""
+        return ", ".join(f"{p} ({names[p]})" for p in ports[:5]) + more
+
+    def each(items: dict[int, str], verb: str) -> str:
+        rows = sorted(items.items())
+        more = f" and {len(rows) - 5} more" if len(rows) > 5 else ""
+        return "; ".join(f"{p} ({names[p]}) {verb} {what}" for p, what in rows[:5]) + more
+
+    results = []
+    if busy:
+        results.append(("FAIL", "listeners", f"in use: {each(busy, 'is used by')}. Stop that program or move "
+                        "IAV's ports in iav.local.env (for example IAV_LABS_HTTP_PORT=8080)."))
+    if errors:
+        results.append(("FAIL", "listeners", f"test bind failed: {each(errors, 'gave')}. Is IAV_BIND={bind} an "
+                        "address of this host?"))
+    if not busy and not errors:
+        results.append(("PASS", "listeners", "nothing else listens on IAV's ports"))
+    if denied_rootless:
+        results.append(("FAIL", "low-ports", f"rootless Docker: {some(denied_rootless)} is a privileged port "
+                        "(below 1024 by default), and rootless Docker can't publish those unless the host "
+                        "allows it. Move it in iav.local.env (for example IAV_LABS_HTTP_PORT=8080; lab URLs "
+                        "then end in :8080), or allow it as Docker's rootless docs describe "
+                        "(net.ipv4.ip_unprivileged_port_start, or CAP_NET_BIND_SERVICE on rootlesskit)."))
+    if denied_free:
+        results.append(("PASS", "low-ports", f"permission denied, nothing listening: this user may not bind "
+                        f"{some(denied_free)}, a privileged port, but nothing listens there. That's fine: "
+                        "Docker publishes the port as root."))
+    if denied_unknown:
+        results.append(("WARN", "low-ports", f"permission denied, not checked: this user may not bind "
+                        f"{some(denied_unknown)}, and this host has neither `ss` nor /proc/net/tcp to show "
+                        "what listens there. Docker publishes the port as root; if something holds it, "
+                        "starting the stack fails."))
+    return results
 
 
 def host_routes() -> list[tuple[str, str]]:
@@ -302,18 +449,12 @@ def preflight(s: dict[str, str]) -> list[tuple[str, str, str]]:
 
     # 2. Ports something else already listens on (ports the running iav-edge publishes are ours)
     ours = iav_published_ports()
+    todo = {p: name for p, name in wanted.items() if p not in ours}
     if os.name == "nt":
-        listeners = listening_ports()
-        busy = {p: who for p, who in listeners.items() if p in wanted and p not in ours}
+        busy = {p: who for p, who in listening_ports().items() if p in todo}
+        results.extend(port_results(todo, s["IAV_BIND"], busy))
     else:
-        busy = {p: "another process" for p in wanted if p not in ours and not port_free_posix(s["IAV_BIND"], p)}
-    if busy:
-        detail = ", ".join(f"{p} ({wanted[p]}) is used by {who}" for p, who in sorted(busy.items())[:5])
-        more = f" and {len(busy) - 5} more" if len(busy) > 5 else ""
-        results.append(("FAIL", "listeners",
-                        f"{detail}{more}. Stop that program or move IAV's ports in iav.local.env."))
-    else:
-        results.append(("PASS", "listeners", "nothing else listens on IAV's ports"))
+        results.extend(check_ports_posix(s["IAV_BIND"], todo))
 
     # 3. Host and VPN routes vs the control and instance ranges
     routes = host_routes()
@@ -523,9 +664,23 @@ def need_token() -> str:
     return token
 
 
+def strip_bom(text: str) -> str:
+    """Windows PowerShell 5.1 starts input it pipes to a program with a UTF-8 byte-order mark
+    (`$pw | .\\iav.ps1 setup --password-stdin`). It isn't data: without this, the account's password would
+    silently start with U+FEFF and signing in to the UI with the real password would fail."""
+    for bom in (codecs.BOM_UTF8.decode("utf-8"), codecs.BOM_UTF8.decode("latin-1")):  # read as UTF-8 or ANSI
+        if text.startswith(bom):
+            return text[len(bom):]
+    return text
+
+
+def read_password_stdin() -> str:
+    return strip_bom(sys.stdin.readline().rstrip("\r\n"))
+
+
 def cmd_login(args: argparse.Namespace) -> None:
-    username = args.username or input("Username: ").strip()
-    password = sys.stdin.readline().rstrip("\r\n") if args.password_stdin else getpass.getpass("Password: ")
+    username = args.username or strip_bom(input("Username: ")).strip()
+    password = read_password_stdin() if args.password_stdin else getpass.getpass("Password: ")
     result = api("POST", "/api/login", {"username": username, "password": password})
     write_token(result["token"])
     print(f"Signed in as {result['user']['username']}. Token saved to {TOKEN_FILE} (expires after 8 h idle).")
@@ -630,7 +785,7 @@ def read_setup_code() -> str:
 
 def cmd_setup(args: argparse.Namespace) -> None:
     """Complete the first run from the terminal (scripts and CI): setup code + a new account."""
-    password = sys.stdin.readline().rstrip("\r\n") if args.password_stdin else getpass.getpass("New password: ")
+    password = read_password_stdin() if args.password_stdin else getpass.getpass("New password: ")
     result = api("POST", "/api/setup", {"code": read_setup_code(), "username": args.username, "password": password})
     write_token(result["token"])
     print(f"IAV is set up: account {result['user']['username']} created, signed in (token in {TOKEN_FILE}).")

@@ -34,6 +34,10 @@ def main() -> int:
         extra.write_text('[extend]\npath = "/repo/.gitleaks.toml"\n' + rules, encoding="utf-8")
         config = "/repo/.git/gitleaks.ci.toml"
         print(f"gitleaks: {len(terms)} private term(s) added from IAV_PRIVATE_TERMS (values not shown)")
+    else:
+        # Not a failure: a fork's pull request never gets the secret. On this repo the line shows it's missing.
+        notice = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else ""
+        print(f"{notice}gitleaks: IAV_PRIVATE_TERMS is empty, so only the shared rules run (no private terms)")
     cmd = [docker, "run", "--rm", "-v", f"{REPO}:/repo", "-e", "GIT_CONFIG_COUNT=1",
            "-e", "GIT_CONFIG_KEY_0=safe.directory", "-e", "GIT_CONFIG_VALUE_0=*",
            IMAGE, "git", "--no-banner", "--redact", "--config", config, "/repo"]
