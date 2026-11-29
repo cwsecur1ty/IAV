@@ -7,9 +7,8 @@
 > pastes; they were joined at "**Navigation:**", where the second and third pastes overlapped.)
 
 > **Frozen (Cameron, 2026-11-29):** this is the historical Phase 0 spec. Where it differs from
-> `docs/roadmap.md` and its decision log, they supersede it. For example, the Phase 2 gate is now the first
-> Nuclei and ZAP accuracy reports (the first Kanine and Sero runs are a separate milestone), and the suite
-> `network-services` is now `services-core`. Otherwise its content stays as given.
+> `docs/roadmap.md` and its decision log, they supersede it: for example the Phase 2 gate, and the suite
+> names (`network-services` is now `services-core`). Otherwise its content stays as given.
 
 ---
 

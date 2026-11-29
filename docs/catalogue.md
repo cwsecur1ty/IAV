@@ -213,7 +213,7 @@ external app, like the packs in §3, not vendored.
 
 Requested by Cameron as a dedicated git-exposure lab for the **first Phase 2 benchmark runs**, and approved on
 2026-11-29 with the answers under *Decided* below. Before it, the catalogue only folded `.git` into Folderwell
-(lab 5), which now hands its `.git` flag and finding to this lab. Built in Phase 2, slice 2D (roadmap).
+(lab 5), which now hands its `.git` flag and finding to this lab. Built in Phase 2, slice 2B (roadmap).
 
 **16. `kettlecrest-vcs`**: Kettlecrest Roasters, a fictional coffee roaster's shop and wholesale site
 (`kettlecrest.example`). It deploys by pulling into the web root, so the static handler serves `/.git/`, but
@@ -279,7 +279,7 @@ with no directory listing. The attacker has to fetch the known files (`HEAD`, `c
 4. **Matcher:** a path may end in `/**`, an additive change to `iav.lab.v1` recorded in the lab-format
    changelog (lab-format §14). Broad CWEs such as CWE-200 count only when the finding's location falls under
    the expected path, so a generic CWE-200 elsewhere on the service can't become a TP for `.git` exposure. A
-   unit test covers it (roadmap, slice 2C).
+   unit test covers it (roadmap, slice 2A).
 
 ## 2. Proposed suites
 

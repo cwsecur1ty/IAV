@@ -44,10 +44,10 @@ Every adapter produces this internal shape (a subset of `finding.v1` plus what m
 | Field | Source | Used for |
 |---|---|---|
 | `target` {host, port, url} | finding.v1 `asset` | target → service |
-| `cwe[]` | **not in finding.v1 today** (see §6.3) | key match |
+| `cwe[]` | finding.v1 1.1 `cwe` (absent in 1.0 records; see §6.3) | key match |
 | `cves[]`, `ruleId` | finding.v1 `cves`, `ruleId` | alternative keys |
-| `location` {method, path, param} | parsed from `asset.url`; `param` **not in finding.v1 today** | location match |
-| `method`, `confidence`, `severity` | finding.v1 | breakdowns, tolerate rules, calibration |
+| `location` {httpMethod, path, param} | path parsed from `asset.url`; `httpMethod` from `asset.httpMethod` and `param` from `asset.parameter` (finding.v1 1.1) | location match |
+| `method`, `confidence`, `severity` | finding.v1. `method` is the **detection** method (`authenticated`, `remote-check`, `banner`, `imported`), never the HTTP method | breakdowns, tolerate rules, calibration |
 | `evidenceText` | `evidence[].summary` + `content` | flag detection |
 | `firstSeen` | finding.v1 `firstSeen` | time to first finding |
 | `raw` | the original record | triage view |
@@ -79,6 +79,12 @@ default):
    - param-level → path matches **and** `f.param ∈ E.param`. If `f` carries no parameter at all, it's a
      **coarse match**: counted as a TP but flagged and counted separately (`--strict-location` makes it a
      non-match). A finding naming a *different* parameter is not a match.
+   - **HTTP method** (Tooling C0 input, Cameron 2026-11-29). When `E.location.method` is set and isn't
+     `ANY`, `f.httpMethod` must equal it too, so a location is method + path + parameter. For finding.v1,
+     `f.httpMethod` comes from `asset.httpMethod`; its top-level `method` is the detection method and is never
+     compared here. *Proposed, for the plan's review:* a finding with no HTTP method is a coarse match, as
+     for a missing parameter, and a different method is not a match. Example: on `acme-shop-sqli`, CWE-89 on
+     `GET /login` with `username` doesn't match the `POST /login` entry.
 4. **Assignment.** If `f` matches several entries, it is assigned to the most specific one (param > path >
    service). Further findings matching an already-matched `E` are **duplicates** (neither TP nor FP).
 5. **Unmatched findings** are checked in order, with the same key order as step 2:
@@ -120,7 +126,7 @@ default):
 
 | Adapter | Target | CWE | CVE / rule | Location | Severity / confidence / method | Evidence |
 |---|---|---|---|---|---|---|
-| **finding.v1** (Kanine, Sero) | `asset.host/port/url` | **missing** → fallback rule→CWE map shipped in IAV per tool until the contract adds `cwe` | `cves`, `ruleId` | path from `asset.url`; **param missing** → coarse | as-is | `evidence[]` |
+| **finding.v1 1.1** (Kanine; the only adapter for it, no native ones) | `asset.host/port/url` (`port` always set from 1.1) | `cwe` (1.1); a 1.0 record has none, so it matches on CVE, then rule ID | `cves`, `ruleId` | path from `asset.url`, `asset.httpMethod`, `asset.parameter` (1.1); a 1.0 record's param-level matches are coarse | as-is (`method` = detection method) | `evidence[]` |
 | **SARIF 2.1.0** | `locations[].physicalLocation.artifactLocation.uri` or `webRequest.target` | rule `relationships` to a CWE taxonomy, or tags like `external/cwe/cwe-89` | `ruleId` | `webRequest` {method, target, parameters} | `properties.security-severity` → bands, else `level` (error/warning/note → high/medium/low); method from adapter option (default `remote-check`) | `message`, `webResponse` |
 | **Nuclei JSONL** | `host`, `port`, `matched-at` | `info.classification.cwe-id` | `info.classification.cve-id`, else the `template-id` when it is a CVE id (see below); `nuclei:<template-id>` as the rule-ID fallback | from `matched-at`; fuzzing templates give the param | `info.severity`; method `banner` for tech/version-detect templates, else `remote-check` (mirrors Tooling finding.v1 §5) | `extracted-results`, `request`, `response` |
 | **ZAP JSON** (traditional-json) | `site[].@name`/`@port` | `cweid` | `zap:<pluginid>` | each `instances[]` {uri, method, param} → one finding | `riskcode` 0–3 → info…high; `confidence` 1/2/3/4 → possible/probable/confirmed/confirmed | `instances[].evidence`, `otherinfo` |
@@ -155,14 +161,21 @@ rest have no `classification` block — among them the four Redis Lua templates 
 3. **Redaction must not strip `IAV{…}`.** finding.v1 redacts secrets in evidence before export; if flags are
    treated as secrets, the *flags captured* metric is lost. Note for Tooling, no schema change.
 
-**Re-read 2026-11-29** (read-only, Tooling at `8ce69b4`, for planning Phase 2's adapters): gaps 1 and 2 are
-still open, because finding.v1 has no `cwe` and no parameter field. New since this section was written:
+**Resolved in finding.v1 1.1** (2026-11-29, decided by Cameron for IAV's matcher; Tooling's
+`docs/contracts/CHANGELOG.md`, read-only): gap 1 by `cwe` (a list of `CWE-<n>`, the first one primary), gap 2
+by `asset.parameter` and `asset.httpMethod`, plus `schemaVersion` (`"1.1"`; a record without it is 1.0).
+`asset.port` should always be set. A 1.0 record validates against the 1.1 schema, but not the reverse, so
+consumers validate with the newest 1.x schema. Gap 3 is on Tooling's list for the export (Tooling's 1C).
+
+**Re-read 2026-11-29**, before 1.1 (read-only, Tooling at `8ce69b4`, for planning Phase 2's adapters): gaps 1
+and 2 were still open. New since this section was written:
 `tool.runToken` (one letter and 8 hex characters per run) and `tool.signatureMode` (`announced`/`quiet`),
 from Tooling's **wire identity v1** (approved 2026-11-29). The announced User-Agent carries the same run
 token, so a run can tie findings to traffic. That contract also says out-of-band payloads go only to the
 tool's own configured OAST server, never a public one, and it sets default rate limits (10 req/s, burst 20,
-and 4 connections per host) that Tooling's Phase 2 tunes against the lab. Neither tool exports finding.v1
-yet: that's Tooling's Phase 2, which hasn't started.
+and 4 connections per host) that Tooling's Phase 2 tunes against the lab. Since then (Tooling at `353c6be`):
+the OAST server is a per-run setting, chosen from a list an admin manages, so a run can point at IAV's
+catcher; and Kanine's finding.v1 1.1 export is part of Tooling's slice 1C.
 
 ## 7. CLI and CI
 
@@ -224,9 +237,11 @@ What IAV would still need for Tooling's suite:
 Cameron's decision and touches an approved Tooling decision, so nothing in Tooling changes from here.
 
 **Confirmed 2026-11-29** (Cameron, approving the Phase 2 plan): IAV stays the accuracy lab, and Cameron
-resolves Tooling's own `lab/` and `score.py` on the Tooling side. finding.v1 is the only contract for Kanine
-and Sero, and IAV writes no native adapters for them. Phase 2's gate uses Nuclei and ZAP, and the first Kanine
-and Sero runs follow once Tooling's finding.v1 export lands (roadmap).
+resolves Tooling's own `lab/` and `score.py` on the Tooling side (Tooling has since dropped that plan).
+finding.v1 is the only contract, and IAV writes no native adapters. With the Tooling C0 inputs (same day),
+Kanine's first scored web-core run comes as soon as its finding.v1 1.1 export lands. Sero gets no adapter:
+it is being ported into Kanine, and the platform's services-core runs wait for that port. Phase 2's gate
+stays the Nuclei and ZAP reports for now (roadmap, open point 2).
 
 ## 9. Open questions
 
@@ -234,4 +249,5 @@ and Sero runs follow once Tooling's finding.v1 export lands (roadmap).
 2. Should FP (untriaged) count in the headline precision (proposed: yes, with decoy-only precision shown next
    to it)?
 3. Benchmark network subnet: reuse Tooling's `192.0.2.0/24` (proposed) or make it per-run configurable.
-4. Who maintains the interim rule→CWE maps for Kanine/Sero until `finding.v1` carries `cwe`.
+4. ~~Who maintains the interim rule→CWE maps for Kanine/Sero until `finding.v1` carries `cwe`.~~ Moot:
+   finding.v1 1.1 carries `cwe`, and Kanine's 1C export maps its checks to CWEs (Tooling's roadmap).

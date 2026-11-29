@@ -11,7 +11,7 @@ workspace polish).
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
 | 1. Walking skeleton | **Done** — closed 2026-11-29: PR #1 merged into `main` with a merge commit (`cef8d6e`, Cameron), all three CI jobs green; `main` protected by a repository ruleset. Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)); push-review fixes on `phase-1` 2026-11-29; F4 (labs reached host services through the gateway, found by CI) closed on `phase-1` 2026-11-29 | CI green, solvers pass, screenshots, a connection from another host is refused | — |
-| 2. Benchmark mode | **Planned**: slice plan 2A–2F approved by Cameron 2026-11-29; not started | Cameron reviews the first **Nuclei and ZAP** accuracy reports (changed 2026-11-29; the first Kanine and Sero runs are a separate milestone, below) | — |
+| 2. Benchmark mode | **Planned**: slice plan approved 2026-11-29, then revised the same day with Tooling's C0 inputs and **awaiting Cameron's approval again**; not started | Cameron reviews the first **Nuclei and ZAP** accuracy reports (changed 2026-11-29; open point 2 below). Kanine's first scored run is a milestone in 2B | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
 | 5. Ranges and depth | Not started | Cameron approves | — |
@@ -173,128 +173,84 @@ retried as flakes.)
 Scope: benchmark runs end to end. That covers:
 
 - suites pinned to lab versions and image digests;
-- a run-private benchmark network with an out-of-band callback catcher;
-- scanners in containers (behind the policy proxy) or outside IAV;
-- adapters, and the matcher with three outcomes;
+- an out-of-band callback catcher per run;
+- scanners outside IAV (external mode) or in containers (behind the policy proxy);
+- adapters, with finding.v1 1.1 first, and the matcher with three outcomes;
 - reports, comparison and triage, and `iav bench`;
-- the first accuracy reports, for Nuclei and ZAP (the gate).
+- the first accuracy reports.
 
-The first Kanine and Sero runs are a separate milestone after the gate. It starts when Tooling's finding.v1
-export lands.
+**Plan status.** Written on 2026-11-29 after reading Tooling's contracts read-only, and approved by Cameron
+the same day. Then **revised the same day** with the inputs from Tooling's C0 design (Cameron; decision log),
+so it is **awaiting Cameron's approval again**. Nothing is built until then.
 
-Phase 2 is built in six slices, each stopping for Cameron's review. The plan was written on 2026-11-29 from
-Cameron's instructions, after reading Tooling's current contracts read-only (benchmark.md §6.3). Cameron
-approved it the same day, with the answers recorded below and in the decision log.
+**Order** (Tooling C0 inputs). `iav bench` with the finding.v1 adapter comes first, then web-core, so Kanine's
+first scored run can happen as soon as its finding.v1 1.1 export lands. In Tooling's roadmap that export is
+part of its slice 1C and gates IAV's first Kanine run. Sero gets no adapter: it is being ported into Kanine,
+and the Kanine platform's services-core runs wait for that port (Tooling's C3b).
 
 **First runs** (Cameron, 2026-11-29): `web-core` with labs 1, 15 and 16, plus `services-core` (renamed from
 `network-services`) with `joystash-redis` (12), the only one of its labs built by then. Joystash's
 compatibility-banner rule (D1-15) is what exercises the tolerated outcome.
 
-**Slice 2A — policy proxy** (D0-15, D1-1: first, and in and tested before any containerised scanner run).
+**Valkey re-pin** (D1-14), as its own commit in whichever slice is under way on or after 2026-12-02:
 
-- [ ] **Body-inspecting policy proxy** in front of the socket proxy (security-model T-2.4).
-      - The API's Docker endpoint becomes the policy proxy. It reads each request body and applies its rules
-        before forwarding to the socket proxy, whose grants still apply.
-      - Rules: deny a privileged create, host bind mounts (`docker.sock` included), host network/PID/IPC/UTS
-        namespaces, capabilities outside the allowlist, devices, published ports on any container but
-        `iav-edge`, and a privileged exec.
-      - Each rule gets a deny test that sends raw HTTP and asserts 403 (spike d-5).
-- [ ] **Positive controls.** Every Phase 1 path still works through the proxy: `iav lab test` 6/6, the
-      integration suite, the reaper and the reconciler.
-- [ ] **Design note for Cameron at the slice start** (network safety): where the proxy sits (`iav-ctl`), its
-      image and language, and what it does with what it can't judge. Proposed: deny on a parse error, an
-      oversized body, or an endpoint it doesn't know that carries a body.
-- [ ] **D0-15's hard rule** stays until Cameron has reviewed this slice: no lab definition from outside the
-      repo.
-- [ ] **Valkey re-pin**, as its own commit, **on or after 2026-12-02** (D1-14).
-      - `joystash-redis` 1.3.0 (a MINOR bump, because ground truth changes) on Valkey 9.1.4, after checking
-        the advisories again for anything newer.
-      - CVE-2026-130822's `allow` entry goes. Proposed: it becomes a decoy for a fixed release, like
-        lab-format §11's fixed Redis CVE; Cameron decides at the slice review.
-      - The scanner identification check (catalogue §1.2 #12) and `iav lab test` run again.
-      - If 2A is done before 2026-12-02, the re-pin moves to 2B.
+- [ ] `joystash-redis` 1.3.0 (a MINOR bump, because ground truth changes) on Valkey 9.1.4, after checking the
+      advisories again for anything newer.
+- [ ] CVE-2026-130822's `allow` entry goes. Proposed: it becomes a decoy for a fixed release, like
+      lab-format §11's fixed Redis CVE; Cameron decides at that slice's review.
+- [ ] The scanner identification check (catalogue §1.2 #12) and `iav lab test` run again.
 
-**Slice 2B — benchmark network and callback catcher.**
+**Slice 2A — `iav bench` and the finding.v1 adapter.**
 
-- [ ] **Run launch.** A run pins its suite to lab versions, variants and image digests, then launches the
-      instances.
-      - Each exposed service joins a run-private internal network, `iav-bench-<run>`, with a static address
-        from `192.0.2.0/24` and the name `<lab>-<svc>.lab.example.com` (benchmark §2, Tooling's scope
-        conventions). Back-tier services stay on their instance networks.
-      - The network follows every IAV network rule: an explicit subnet, `internal`, `gateway_mode_ipv4:
-        isolated` and IPv6 off. The address-range check and the capacity guard count it.
-      - One run at a time in Phase 2, because there is one `192.0.2.0/24`.
-- [ ] **Out-of-band callback catcher** on that network (D1-8). Without it, blind SSRF, blind XXE and
-      Log4Shell-style checks can't fire, and would score as false negatives caused by the lab.
-      - A self-hosted interactsh server (MIT per its README; re-check at pin time), pinned by digest, with no
-        egress and its own zone (proposed: `oast.lab.example.com`).
-      - The run's lab containers resolve names through it, so payload subdomains under the zone reach it.
-        Every other name still fails.
-      - Containerised scanners reach it on the run network. External scanners poll it through a loopback port
-        on `iav-edge`, which binds `127.0.0.1` only.
-- [ ] **Every scanner points at the catcher** (Cameron, 2026-11-29). Tooling's wire identity v1 sends
-      out-of-band payloads only to each tool's configured server, so every scanner must be pointable at the
-      catcher.
-      - Nuclei: its interactsh server option (`-iserver`, plus `-itoken` if the catcher requires a token),
-        never its default public servers.
-      - ZAP: its OAST add-on, with the Interactsh service selected for the active scanner and pointed at the
-        catcher (`oast/action/setActiveScanService` and `setInteractshOptions`).
-      - Kanine and Sero: their OAST settings (wire identity v1 §3–4, W-7), checked when their milestone
-        starts.
-      - Each run sets this per scanner and records it in the run metadata: which server, and how it was set.
-        The scanner definitions that carry it land in 2E, each with a test that an out-of-band check fires
-        at the catcher.
-- [ ] **Traffic attribution** (Cameron, 2026-11-29). Some tools send wire identity's per-run token: in the
-      announced User-Agent, and in quiet mode as markers and probe header names. For those, the run records
-      the token and uses it to attribute traffic to the run: callbacks at the catcher, and requests IAV sees
-      on its side. Traffic without the run's token shows as unattributed.
-- [ ] **Design note for Cameron at the slice start** (network safety):
-      - the run's DNS: the generated override points lab services' resolver at the catcher, and the linter
-        accepts that only from the override;
-      - the loopback port for external mode;
-      - reachability between labs on the run network. A scanner must reach every exposed service, so exposed
-        services of different labs can reach each other there, while back tiers stay private. Proposed:
-        accept that for runs, because only IAV's own labs and the scanner are on the network (security-model
-        §3.4);
-      - where IAV observes requests for attribution, and what those logs keep. They never keep flag values or
-        other secrets.
-- [ ] **Tests.**
-      - A lab-triggered callback is recorded against the run: Fogwick's link preview, pointed at a catcher
-        name.
-      - The catcher reaches nothing outside the run: the F4 canary and the egress tests also run from it.
-      - Runs are isolated from instances outside the run and from the host.
-      - Whether Fogwick gains an expected entry that only the catcher can prove is proposed at the slice
-        review.
-
-**Slice 2C — matcher, scoring and adapters.**
-
-- [ ] **Normalised finding, matcher and scoring**, exactly as benchmark §3–5.
-      - Keys: normalised CVE/CWE first, and the per-scanner rule-ID mapping only as a fallback (D1-16).
-      - Three outcomes per finding: matched, false positive, tolerated/incidental (D1-15).
+- [ ] **Runs, external mode** (benchmark §1–2, §6.2).
+      - A run pins its suite to lab versions, variants and image digests, and launches the instances.
+      - Every exposed service, HTTP included, is published on `127.0.0.1:<port>`.
+      - IAV writes `targets.json` and `targets.txt` with the run's id, and accepts findings by `iav bench
+        submit` or `POST /api/runs/{id}/findings`.
+      - A run has a timeout, and its instances are removed when it ends.
+- [ ] **Tooling's C0-12.** Tooling allows IAV's external-mode targets (`127.0.0.1:41200-41299`,
+      `*.iav.localhost`) as development targets only while an IAV run is active. IAV shows whether a run is
+      active, through `iav bench status` and the run id and expiry in the targets file, so Tooling can check.
+      The rule itself is Tooling's.
+- [ ] **finding.v1 1.1 adapter**, the only contract for Kanine and, later, the consolidated platform. There are
+      no native Kanine or Sero adapters.
+      - It routes on `schema: finding.v1`, reads `schemaVersion` (absent means 1.0) and validates against the
+        newest 1.x schema (open point 4).
+      - It maps `cwe`, `cves`, `ruleId`, `asset.host`/`port`/`url`, `asset.httpMethod`, `asset.parameter`, the
+        detection `method`, `confidence`, `evidence` and `tool.runToken`.
+      - 1.0 records still work: they match on CVE, then on rule ID, and their param-level matches are coarse.
+      - `method: imported` gets its own breakdown row. IAV's ground truth never lists it in `detectableBy`.
+      - Golden tests run on fixtures written for IAV.
+- [ ] **Normalised finding, matcher and scoring**, as benchmark §3–5.
+      - Keys: CVE/CWE first, rule IDs as a fallback (D1-16).
+      - Three outcomes per finding (D1-15).
       - A unit test for every classification: TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated,
         allowed/incidental, out-of-scope and FN.
-- [ ] **`iav.lab.v1`, additive** (Cameron, 2026-11-29; lab-format §14).
+- [ ] **HTTP method** (Tooling C0 input). When an expected entry's `location.method` is set, and isn't `ANY`, the
+      matcher matches on method + path + parameter, taking the finding's HTTP method from `asset.httpMethod`.
+      - finding.v1's top-level `method` is the **detection** method. It is never compared with the HTTP
+        method; IAV's normalised finding calls the HTTP one `httpMethod`.
+      - Proposed (open point 5): a finding with no HTTP method is a coarse match, like a finding with no
+        parameter, and a different method is no match.
+      - Tests: on `acme-shop-sqli`, CWE-89 for `POST /login` with `username` is a TP, and the same CWE for
+        `GET /login` with `username` is not.
+- [ ] **`/**` paths and broad CWEs** (Cameron, 2026-11-29; lab-format §14).
       - `location.path` may end in `/**`. The schema documents it and allows `**` only as the last segment and
         never with `param`.
-      - Tests: `/.git/**` matches `/.git`, `/.git/` (normalised), `/.git/config` and `/.git/refs/heads/main`.
-        It doesn't match `/.gitignore` or `/static/.git/config`.
-- [ ] **Broad CWEs count only under the expected path** (Cameron, 2026-11-29). A test on lab 16's ground
-      truth checks each case:
-      - CWE-200 at `/.git/config` is a TP for `vcs-exposed`.
-      - CWE-200 at `/about`, and a CWE-200 on the same service with no path, aren't TPs. They go to step 5
-        and end as FP (untriaged).
-      - CWE-527 at `/.gitignore` is allowed, not a TP.
-      - CWE-538 at `/.svn/entries` is an FP (decoy).
-      - With `--with-controls`, CWE-527 at `/.git/config` on the patched control is an FP (decoy).
-- [ ] **Adapters** for finding.v1, SARIF 2.1.0, Nuclei JSONL and ZAP JSON (benchmark §6.1), with golden
-      tests on fixtures written for IAV. Nothing is copied from Tooling's private repos.
-      - finding.v1 is the only contract for Kanine and Sero. IAV writes no native adapters for their current
-        exports (Cameron, 2026-11-29).
-      - finding.v1 as Tooling has it today has no `cwe` and no parameter field. So Kanine and Sero findings
-        match on CVE, then on rule IDs. Their param-level matches are coarse.
-      - `tool.runToken` is recorded with the run, and `method: imported` gets its own breakdown row.
+      - `/.git/**` matches `/.git`, `/.git/` (normalised), `/.git/config` and `/.git/refs/heads/main`. It
+        doesn't match `/.gitignore` or `/static/.git/config`.
+      - A test on lab 16's ground truth covers each case:
+        - CWE-200 at `/.git/config` is a TP for `vcs-exposed`.
+        - CWE-200 at `/about`, and a path-less CWE-200 on the same service, end as FP (untriaged).
+        - CWE-527 at `/.gitignore` is allowed.
+        - CWE-538 at `/.svn/entries` is an FP (decoy).
+        - With `--with-controls`, CWE-527 at `/.git/config` on the patched control is an FP (decoy).
+- [ ] **CLI and reports.** `iav bench run --external`, `submit`, `status` and `report`, with the documented exit
+      codes (benchmark §7), and `iav.bench-report.v1` JSON and Markdown.
+- This slice launches no scanner container, so it doesn't need the policy proxy (D1-1: in and tested before
+  any containerised scanner run; open point 1).
 
-**Slice 2D — lab 16, the first suites and incidental ground truth.**
+**Slice 2B — web-core and its callback catcher.**
 
 - [ ] **`kettlecrest-vcs` 1.0.0**, per catalogue §1.4.
       - The per-instance git history is built at start on a size-capped tmpfs (counted by the capacity guard,
@@ -303,68 +259,149 @@ compatibility-banner rule (D1-15) is what exercises the tolerated outcome.
       - Two variants: vulnerable, and the soft-404 patched control.
       - The dependency-free solver, ground truth using `/.git/**`, and `iav lab test` 8/8 in CI.
 - [ ] **Suites** in `benchmark.suites` (PATCH bumps): `web-core` gains 16, and `joystash-redis` moves from
-      `network-services` to `services-core` (renamed, Cameron 2026-11-29; catalogue §2).
+      `network-services` to `services-core`.
+- [ ] **Callback catcher, per run** (D1-8; Tooling C0 input). An out-of-band server for blind checks, started
+      for each benchmark run on IAV's internal network and removed with it. Without it, blind SSRF, blind XXE
+      and Log4Shell-style checks can't fire, and would score as false negatives caused by the lab.
+      - A self-hosted interactsh server (MIT per its README; re-check at pin time), pinned by digest, with no
+        egress and its own zone. Proposed: `oast.lab.example.com`, the name Tooling's engine-protocol example
+        already uses.
+      - The run's lab containers resolve names through it. Nothing goes to a public interactsh server.
+      - **Kanine picks its OAST server per run from an admin-managed list, so IAV's catcher registers there.**
+        Proposed: a stable address the admin registers once, the zone for containerised scanners and a fixed
+        loopback port on `iav-edge` for external ones, and each run's catcher answers at it. Tooling's run
+        records the server, never its token.
+      - **Every scanner points at it**, set per scanner and recorded in the run metadata. Nuclei uses
+        `-iserver` (never its default public servers), ZAP its OAST add-on (Interactsh service,
+        `setInteractshOptions`), and Kanine its per-run OAST setting.
+      - It sits here because Fogwick's SSRF (`POST /preview`) is often detected out of band, and without a
+        catcher that FN would be the lab's. If Kanine's export lands before the catcher, its first run still
+        goes ahead with out-of-band checks recorded as inactive, and the report says so.
+- [ ] **Traffic attribution** (Cameron, 2026-11-29). Where a tool sends wire identity's per-run token, the run
+      records it and attributes traffic to the run: callbacks at the catcher, and requests IAV sees. Kanine
+      sends it in its announced User-Agent, and in quiet mode as markers and probe header names. Traffic
+      without the token shows as unattributed.
+- [ ] **Design note for Cameron at the slice start** (network safety):
+      - the run's DNS: the generated override points lab services' resolver at the catcher, and the linter
+        accepts that only from the override;
+      - where the catcher sits: in external mode it joins the run's instance networks, and on 2D's run network
+        it is one more member;
+      - the loopback port, and whether the catcher needs a token and how Kanine gets it;
+      - where IAV observes requests for attribution, and what those logs keep. They never keep flag values or
+        other secrets.
+- [ ] **Tests.**
+      - A lab-triggered callback is recorded against the run: Fogwick's link preview, pointed at a catcher
+        name.
+      - The catcher reaches nothing outside the run: the F4 canary and the egress tests also run from it.
+      - Whether Fogwick gains an expected entry that only the catcher can prove is proposed at the slice
+        review.
+- [ ] **Milestone: Kanine's first scored web-core run**, in external mode, as soon as Tooling's 1C finding.v1
+      export lands. Cameron reviews the report, and Tooling's roadmap makes each suite's first report the
+      floor. It is not part of IAV's gate.
+
+**Slice 2C — policy proxy** (D0-15, D1-1: in and tested before any containerised scanner run; moved here from
+first place, open point 1).
+
+- [ ] **Body-inspecting policy proxy** in front of the socket proxy (security-model T-2.4).
+      - The API's Docker endpoint becomes the policy proxy. It reads each request body and applies its rules
+        before forwarding to the socket proxy, whose grants still apply.
+      - Rules: deny a privileged create, host bind mounts (`docker.sock` included), host network/PID/IPC/UTS
+        namespaces, capabilities outside the allowlist, devices, published ports on any container but
+        `iav-edge`, and a privileged exec.
+      - Each rule gets a deny test that sends raw HTTP and asserts 403 (spike d-5).
+- [ ] **Positive controls.** Every earlier path still works through the proxy: `iav lab test`, the integration
+      suite, the reaper, the reconciler and external-mode runs.
+- [ ] **Design note for Cameron at the slice start** (network safety): where the proxy sits (`iav-ctl`), its
+      image and language, and what it does with what it can't judge. Proposed: deny on a parse error, an
+      oversized body, or an endpoint it doesn't know that carries a body.
+- [ ] **D0-15's hard rule** stays until Cameron has reviewed this slice: no lab definition from outside the
+      repo.
+
+**Slice 2D — containerised mode.**
+
+- [ ] **Run network.** Each exposed service joins a run-private internal network, `iav-bench-<run>`.
+      - Each service gets a static address from `192.0.2.0/24` and the name `<lab>-<svc>.lab.example.com`
+        (benchmark §2). Back-tier services stay on their instance networks.
+      - The network follows every IAV network rule: an explicit subnet, `internal`, `gateway_mode_ipv4:
+        isolated` and IPv6 off. The address-range check and the capacity guard count it.
+      - One run at a time, because there is one `192.0.2.0/24`.
+      - Exposed services of different labs can reach each other there. Proposed: accept that for runs
+        (security-model §3.4); Cameron decides in this slice's design note.
+- [ ] **Scanner definitions** `scanners/<name>.yaml`, launched through 2C's proxy (benchmark §6.2).
+      - Each is linted like a lab but allowed `NET_RAW`, with the image pinned by digest.
+      - Per-container networks, read-only data volumes from pinned images, and a run-scoped token for pushing
+        results.
+      - No egress and no host mounts. Each definition carries its catcher setting, with a test that an
+        out-of-band check fires at the catcher.
+- [ ] **Adapters** for Nuclei JSONL, ZAP JSON and SARIF 2.1.0 (benchmark §6.1), with golden tests. They map
+      the HTTP method too.
+- [ ] **Run metadata** records each scanner's rule or template release next to its image digest. For Nuclei,
+      that's the nuclei-templates release (D1-17), and this slice decides how containerised scanners get
+      templates.
 - [ ] **Image CVE baseline** (1C review, D1-14).
       - Trivy or Grype runs on every lab image (both Apache-2.0; re-check at pin time; the choice is made at
         the slice start).
       - The results are recorded as incidental ground truth for the digest that actually runs. CI scans the
         images it builds, and a host command does the same locally.
       - The matcher reads the baseline, so a base-image CVE is never a false positive.
-      - The scanner DB's date is recorded with the run, like the nuclei-templates release.
+      - The scanner DB's date goes into the run metadata.
 
-**Slice 2E — runs end to end.**
+**Slice 2E — reports, comparison and triage.**
 
-- [ ] **Containerised mode**, behind 2A's proxy (benchmark §6.2).
-      - Scanner definitions `scanners/<name>.yaml`, linted like a lab but allowed `NET_RAW`, with the image
-        pinned by digest.
-      - Per-container networks: Sero's server stays off the run network, and only its agent joins it.
-      - Read-only data volumes from pinned images (Tooling's frozen feeds) and a run-scoped token for pushing
-        results.
-      - No egress and no host mounts.
-- [ ] **External mode:** the suite on `127.0.0.1` ports, `targets.json`/`targets.txt` and a run token. Results
-      arrive by upload or `POST /api/runs/{id}/findings`.
-- [ ] **CLI and reports.** `iav bench run|submit|compare|report` with the documented exit codes (benchmark §7),
-      `iav.bench-report.v1` JSON and Markdown, and a sample GitHub Actions workflow.
 - [ ] **UI.** The Run detail screen, comparison with the previous run, and triage that proposes a lab version
       bump.
-- [ ] **Run metadata** records each scanner's rule or template release next to its image digest. For Nuclei,
-      that's the nuclei-templates release (D1-17), and this slice decides how containerised scanners get
-      templates.
-- [ ] **Budget:** a suite stays under 4 GB of RAM and 15 minutes on `ubuntu-latest` (benchmark §7), at
-      Tooling's default rate limits (wire identity v1 §5).
+- [ ] **CI.** A sample GitHub Actions workflow, and the budget: a suite stays under 4 GB of RAM and 15 minutes on
+      `ubuntu-latest` (benchmark §7), at Tooling's default rate limits (wire identity v1 §5).
 
-**Slice 2F — first runs (the gate).**
+**Slice 2F — first Nuclei and ZAP runs (the gate).**
 
 - [ ] First runs of **Nuclei** and **ZAP** (MIT and Apache-2.0; both re-checked at pin time) on `web-core`
       (labs 1, 15 and 16) and `services-core` (12), on the vulnerable variants and with `--with-controls`.
-      - Both scanners run containerised, pinned by digest, and pointed at the catcher.
-      - ZAP covers the web services only.
+      - Both run containerised, pinned by digest, and pointed at the catcher.
+      - ZAP covers the web services only. Nuclei's `services-core` run is the one that exercises the tolerated
+        compatibility-banner outcome (D1-15): its four Redis CVE templates fire on Valkey's banner (catalogue
+        §1.2 #12).
       - The run records the nuclei-templates release (D1-17).
-- [ ] Cameron reviews the first Nuclei and ZAP accuracy reports. That is Phase 2's gate (changed
-      2026-11-29).
+- [ ] Cameron reviews the first Nuclei and ZAP accuracy reports. That is Phase 2's gate (changed 2026-11-29;
+      open point 2).
 
-**Milestone — first Kanine and Sero runs** (after the gate, not part of it; Cameron, 2026-11-29).
+**Later, in Tooling's order:** the Kanine platform's services-core runs, once Sero's port into Kanine lands
+(Tooling's C3b). Each later Tooling gate re-runs the affected suites.
 
-- [ ] Starts when Tooling's finding.v1 export lands (Tooling's Phase 2).
-- [ ] Kanine and Sero run on the same suites through the finding.v1 adapter. finding.v1 stays the only
-      contract: no native Kanine or Sero adapters in IAV.
-- [ ] Their OAST settings point at the catcher, and their per-run token attributes their traffic to the run
-      (2B).
-- [ ] Cameron reviews the reports.
+**Decided** (Cameron, 2026-11-29, approving the first version of the plan):
 
-**Decided** (Cameron, 2026-11-29, approving the plan):
-
-1. **Nuclei and ZAP first.** The pipeline is proved with Nuclei and ZAP, and the gate is Cameron's review of
-   their first accuracy reports. The first Kanine and Sero runs are a separate milestone that starts when
-   Tooling's finding.v1 export lands. IAV writes no native Kanine or Sero adapters: finding.v1 stays the only
-   contract.
-2. **Tooling's own `lab/` and `score.py`:** Cameron resolves that on the Tooling side. IAV stays the accuracy
-   lab (D0-9).
+1. **Nuclei and ZAP prove the pipeline,** and the gate is Cameron's review of their first accuracy reports. IAV
+   writes no native Kanine or Sero adapters: finding.v1 stays the only contract. *Revised by the C0 inputs:*
+   Kanine's first scored run now comes as soon as its export lands (the 2B milestone), not after the gate, and
+   Sero gets no adapter or run of its own.
+2. **Tooling's own `lab/` and `score.py`** are Cameron's to resolve on the Tooling side, and IAV stays the
+   accuracy lab (D0-9). Tooling has since dropped that plan.
 3. **`network-services` is renamed `services-core`** (catalogue §2).
 
-**Still open, Tooling side:** finding.v1 has no `cwe` and no parameter field (benchmark §6.3). The
-recommendation is unchanged: add both in Tooling's Phase 2. Until then, Kanine and Sero findings match
-through rule-ID aliases in ground truth (benchmark §9, question 4).
+finding.v1 1.1 (2026-11-29) adds `cwe`, `asset.parameter` and `asset.httpMethod`. That closes the gap the
+first version listed as still open on the Tooling side (benchmark §6.3).
+
+**Open points for Cameron** (from the C0 revision):
+
+1. **The order and D1-1.** D1-1 made the policy proxy "Phase 2's first item", and the first version of the
+   plan started with the proxy and the catcher. The new order keeps D1-1's purpose: 2A and 2B launch no scanner
+   container, and nothing containerised runs before 2C is in and tested. It doesn't keep D1-1's wording.
+   Recommended: amend D1-1 to "in and tested before any containerised scanner run". The alternative is to keep
+   the proxy first, which delays Kanine's first run by a slice.
+2. **The gate.** Recommended: keep "Cameron reviews the first Nuclei and ZAP accuracy reports", so the gate
+   doesn't depend on Tooling's timing, with Kanine's first scored run as the 2B milestone. The alternative is
+   to make Kanine's first web-core report the gate, or part of it.
+3. **services-core.** I read "services-core waits for that" as: the Kanine platform's services-core run waits
+   for Sero's port (Tooling's C3b). Nuclei's services-core run stays in 2F, because it is the run that
+   exercises the tolerated outcome (D1-15). Confirm that, or move services-core out of Phase 2 altogether.
+4. **The finding.v1 schema in IAV.** The adapter validates against the newest 1.x schema, which lives in
+   Tooling's private workspace. Recommended: vendor a copy of `finding.v1.schema.json` (1.1) into IAV, with its
+   version and source noted, updated by hand when a new minor version lands. It is Cameron's own work and
+   holds no secrets, but it would make a private file public, so it is Cameron's call. The alternative is for
+   IAV to check only the fields it reads, with no copy of the schema.
+5. **A finding with no HTTP method**, against an entry that sets one. Proposed: a coarse match, like a finding
+   with no parameter (counted, flagged, and a non-match under `--strict-location`). The alternative is a
+   non-match.
 
 ### 3. Catalogue and workspace
 
@@ -463,6 +500,19 @@ through rule-ID aliases in ground truth (benchmark §9, question 4).
 
 Newest first. Each entry is dated and says who decided.
 
+- 2026-11-29 (Cameron, inputs from Tooling's C0 design): fold these into the Phase 2 slice plan, and don't
+  build until the plan is approved. (1) The adapter is finding.v1 1.1, which adds `cwe`, `asset.parameter`,
+  `asset.httpMethod` and `schemaVersion` (schema and changelog in Tooling's `docs/contracts/`, read-only
+  from IAV). (2) Matching: when an expected finding's location sets an HTTP method, match on method + path +
+  parameter, using `asset.httpMethod`; finding.v1's own `method` field is the detection method, not the
+  HTTP method. (3) Callback catcher: an out-of-band server for blind checks, run per benchmark run on
+  IAV's internal network; Kanine picks its OAST server per run from an admin-managed list, so IAV's catcher
+  registers there; nothing goes to a public interactsh server. (4) Priority: `iav bench` with the
+  finding.v1 adapter first, then web-core, so Kanine's first scored run can happen as soon as its 1C export
+  lands; Sero gets no adapter, because it's being ported into Kanine, and services-core waits for that.
+  (5) Targets: Tooling allows IAV's external-mode targets (`127.0.0.1:41200-41299`, `*.iav.localhost`) as
+  development targets only while an IAV run is active (Tooling's C0-12). The revised plan and its open
+  points are in Phase 2 above.
 - 2026-11-29 (Cameron, after the PR #1 merge): freeze `docs/spec.md` as the historical Phase 0 spec, with one
   header note saying that `docs/roadmap.md` and this decision log supersede it where they differ (e.g. the
   Phase 2 gate and suite names); otherwise its content stays as is. The wireframe screenshots that still show
