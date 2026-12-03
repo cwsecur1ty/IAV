@@ -1,0 +1,140 @@
+/* Design tokens for iamvulnerable.dev.
+   Copied from the app's wireframe CSS, web/src/styles/wire.css (the `:root` blocks at the top of that file):
+   colours for both themes, the type scale, radii and easing. The values match that file; keep them in step
+   when it changes. Site-only additions (display sizes, spacing, layout widths) are marked "site".
+   Fonts differ on purpose: the app uses system fonts (Segoe UI, Bahnschrift); the public site self-hosts
+   OFL-licensed equivalents (see global.css and docs/site.md). */
+
+/* Dark is the default. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15161A;
+  --surface: #1C1D22;
+  --raised: #24262C;
+  --sunken: #0F1013;
+  --line: #2C2E35;
+  --line-ctl: #6B6F7A;
+  --text: #E8E8EC;
+  --text-muted: #A4A7B0;
+  --text-faint: #8A8D98;
+  /* the one accent: UV-lamp violet */
+  --accent: #A091FF;
+  --accent-hover: #B6AAFF;
+  --accent-ink: #15161A;
+  --accent-soft: #25233A;
+  /* semantic status, separate from the accent */
+  --ok: #4CC38A;      --ok-soft: #17291F;
+  --warn: #E5B64A;    --warn-soft: #2D2614;
+  --danger: #F2706B;  --danger-soft: #331B1B;
+  --info: #5AA9F0;    --info-soft: #16243A;
+  /* categories: always paired with an icon and a label */
+  --c-web: #62B6F0;
+  --c-api: #E68AC8;
+  --c-database: #DDB45E;
+  --c-service: #78C79A;
+  --c-infra: #F0937C;
+  --c-cloud: #5CCFD4;
+  --c-multi: #A7B2C6;
+  --term-bg: #0F1013;
+  --term-text: #D6D8DE;
+  --term-green: #7FD6A2;
+  --term-dim: #8A8D98;
+  --shadow-overlay: 0 18px 48px rgba(0, 0, 0, .55), 0 0 0 1px #2C2E35;
+  /* site: the glow behind framed screenshots */
+  --glow: rgba(160, 145, 255, .16);
+}
+
+/* Light, when the visitor's system asks for it and they haven't picked dark with the toggle. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #F4F4F6;
+    --surface: #FFFFFF;
+    --raised: #EDEDF0;
+    --sunken: #E6E7EB;
+    --line: #DCDDE2;
+    --line-ctl: #8A8D97;
+    --text: #1A1B1F;
+    --text-muted: #555863;
+    --text-faint: #666975;
+    --accent: #5B47D6;
+    --accent-hover: #4A37C4;
+    --accent-ink: #FFFFFF;
+    --accent-soft: #E9E6FB;
+    --ok: #1A7046;      --ok-soft: #E2F2E9;
+    --warn: #8A5D06;    --warn-soft: #FBF0D6;
+    --danger: #C2352D;  --danger-soft: #FBE5E3;
+    --info: #1F69B5;    --info-soft: #E2EDF9;
+    --c-web: #1D6AA2;
+    --c-api: #A1387F;
+    --c-database: #835F10;
+    --c-service: #2B744A;
+    --c-infra: #AD452C;
+    --c-cloud: #126F75;
+    --c-multi: #4F5B72;
+    --term-bg: #16171B;
+    --term-text: #D6D8DE;
+    --term-green: #7FD6A2;
+    --term-dim: #8A8D98;
+    --shadow-overlay: 0 18px 48px rgba(26, 27, 31, .18), 0 0 0 1px #DCDDE2;
+    --glow: rgba(91, 71, 214, .12);
+  }
+}
+
+/* Light, picked with the toggle (same values as the block above). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F4F6;
+  --surface: #FFFFFF;
+  --raised: #EDEDF0;
+  --sunken: #E6E7EB;
+  --line: #DCDDE2;
+  --line-ctl: #8A8D97;
+  --text: #1A1B1F;
+  --text-muted: #555863;
+  --text-faint: #666975;
+  --accent: #5B47D6;
+  --accent-hover: #4A37C4;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E9E6FB;
+  --ok: #1A7046;      --ok-soft: #E2F2E9;
+  --warn: #8A5D06;    --warn-soft: #FBF0D6;
+  --danger: #C2352D;  --danger-soft: #FBE5E3;
+  --info: #1F69B5;    --info-soft: #E2EDF9;
+  --c-web: #1D6AA2;
+  --c-api: #A1387F;
+  --c-database: #835F10;
+  --c-service: #2B744A;
+  --c-infra: #AD452C;
+  --c-cloud: #126F75;
+  --c-multi: #4F5B72;
+  --term-bg: #16171B;
+  --term-text: #D6D8DE;
+  --term-green: #7FD6A2;
+  --term-dim: #8A8D98;
+  --shadow-overlay: 0 18px 48px rgba(26, 27, 31, .18), 0 0 0 1px #DCDDE2;
+  --glow: rgba(91, 71, 214, .12);
+}
+
+:root {
+  /* site: self-hosted fonts (OFL-1.1), with the app's system fonts as fallbacks */
+  --font-ui: "IBM Plex Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Barlow", "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+  /* type scale (px), from wire.css: 12 13 14 16 20 26 34 */
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 26px; --fs-3xl: 34px;
+  /* site: body copy and display sizes above the app's scale */
+  --fs-body: 16px;
+  --fs-lead: clamp(17px, 1.6vw, 19px);
+  --fs-4xl: clamp(28px, 3.4vw, 40px);
+  --fs-hero: clamp(40px, 6.6vw, 72px);
+  /* radii follow hierarchy, from wire.css: chips < controls < panels */
+  --r-chip: 4px; --r-ctl: 6px; --r-panel: 10px;
+  /* site: frames around screenshots */
+  --r-frame: 14px;
+  /* site: spacing (4 px steps) and layout */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
+  --wrap: 1180px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}

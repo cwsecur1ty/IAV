@@ -1,0 +1,41 @@
+---
+// IAV's own badge vocabulary. Every badge pairs its colour with an icon and a text label, so colour is never
+// the only signal.
+import Icon, { type IconName } from './Icon.astro';
+
+export type BadgeKind =
+  | 'available' | 'dev' | 'planned'
+  | 'vulnerable' | 'patched' | 'flag'
+  | 'tp' | 'fp' | 'fn' | 'tolerated'
+  | 'sample' | 'preview' | 'real' | 'bench';
+
+interface Props {
+  kind: BadgeKind;
+  /** Overrides the default label, e.g. "In development · Phase 2". */
+  label?: string | undefined;
+}
+
+const DEFAULTS: Record<BadgeKind, { icon: IconName; tone: string; label: string; expand?: string }> = {
+  available: { icon: 'check-circle', tone: 'ok', label: 'Available' },
+  dev: { icon: 'hammer', tone: 'warn', label: 'In development' },
+  planned: { icon: 'dot-circle', tone: 'neutral', label: 'Planned' },
+  vulnerable: { icon: 'warning', tone: 'danger', label: 'Vulnerable' },
+  patched: { icon: 'shield', tone: 'ok', label: 'Patched' },
+  flag: { icon: 'flag', tone: 'accent', label: 'Flag captured' },
+  tp: { icon: 'check-circle', tone: 'ok', label: 'TP', expand: 'true positive' },
+  fp: { icon: 'x-circle', tone: 'danger', label: 'FP', expand: 'false positive' },
+  fn: { icon: 'minus-circle', tone: 'warn', label: 'FN', expand: 'false negative' },
+  tolerated: { icon: 'approx', tone: 'info', label: 'Tolerated' },
+  sample: { icon: 'list', tone: 'neutral', label: 'Sample data' },
+  preview: { icon: 'layers', tone: 'accent', label: 'Design preview' },
+  real: { icon: 'check', tone: 'neutral', label: 'Real screenshot' },
+  bench: { icon: 'target', tone: 'accent', label: 'Bench-ready' },
+};
+
+const { kind, label } = Astro.props;
+const d = DEFAULTS[kind];
+---
+<span class:list={['badge', `tone-${d.tone}`]}>
+  <Icon name={d.icon} class="sm" />
+  <span>{label ?? d.label}</span>{d.expand && <span class="sr-only"> ({d.expand})</span>}
+</span>

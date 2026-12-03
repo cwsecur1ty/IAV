@@ -1,0 +1,32 @@
+---
+import Icon from './Icon.astro';
+import Wordmark from './Wordmark.astro';
+import { REPO_URL, repoLink } from '../lib/repo';
+
+interface Props {
+  licence: string;
+}
+const { licence } = Astro.props;
+---
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-warning">
+      <Icon name="warning" />
+      <span><strong>Never expose IAV to the internet.</strong> Its labs are vulnerable on purpose. IAV listens
+      on 127.0.0.1 by default: keep it that way.</span>
+    </p>
+    <div class="footer-row">
+      <a class="brand" href="/"><Wordmark /><span class="sr-only">, home</span></a>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href={REPO_URL} rel="noopener">GitHub</a></li>
+          <li><a href={repoLink('LICENSE')} rel="noopener">{licence} licence</a></li>
+          <li><a href={`${REPO_URL}/security/policy`} rel="noopener">Security policy</a></li>
+          <li><a href={repoLink('docs/')} rel="noopener">Docs</a></li>
+          <li><a href={repoLink('docs/roadmap.md')} rel="noopener">Roadmap</a></li>
+        </ul>
+      </nav>
+    </div>
+    <p class="footer-legal">© 2026 Cameron. Every brand, person and dataset inside the labs is fictional.</p>
+  </div>
+</footer>

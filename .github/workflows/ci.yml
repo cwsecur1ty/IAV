@@ -71,6 +71,31 @@ jobs:
           path: artifacts/
           retention-days: 14
 
+  site:
+    name: site (astro check, build, link check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The public website (site/, docs/site.md). It reads labs/*/lab.yaml, README.md and docs/screenshots/
+      # at build time, so the whole checkout is mounted. check:dist fails on a broken internal link, a GitHub
+      # link to a path or heading that isn't in this checkout, or any lab spoiler in the built pages.
+      - name: Install (lockfile), astro check, build and link check
+        run: |
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e ASTRO_TELEMETRY_DISABLED=1 \
+            -v "$PWD:/repo" -w /repo/site "$NODE_IMAGE" sh -euc '
+            npm ci --no-audit --no-fund
+            npm run check
+            npm run build
+            npm run check:dist'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-dist
+          path: site/dist/
+          retention-days: 14
+
   integration:
     name: stack, lab tests, isolation and deny tests
     needs: [unit]
