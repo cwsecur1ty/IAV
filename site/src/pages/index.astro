@@ -182,7 +182,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
         title="Score scanners against ground truth."
         docs={{ href: repoLink('docs/benchmark.md'), label: 'Benchmark design' }}
         cards={[
-          { icon: 'list', title: 'Ground truth in every lab', text: 'Expected findings, decoys and tolerated labels already ship in each lab.yaml.', status: { kind: 'available' } },
+          { icon: 'list', title: 'Ground truth in every lab', text: 'Expected findings and decoys already ship in each lab.yaml, plus tolerated labels where a lab needs them.', status: { kind: 'available' } },
           { icon: 'scale', title: 'Three outcomes', text: 'Each finding is matched, a false positive, or tolerated, so an honest low-confidence guess isn’t punished.' },
           { icon: 'pin', title: 'Pinned runs', text: 'A run pins lab versions, variants and image digests, so two runs compare like for like.' },
           { icon: 'plug', title: 'One contract first', text: 'The finding.v1 adapter comes first; Nuclei, ZAP and SARIF adapters follow.' },
@@ -263,7 +263,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
       <ul class="hood-grid">
         <li>
           <h3><Icon name="target" />Ground truth and decoys</h3>
-          <p>Each lab lists what it contains, the decoys a scanner must not report, and what is tolerated.</p>
+          <p>Each lab lists what it contains and the decoys a scanner must not report; some also list what is tolerated.</p>
         </li>
         <li>
           <h3><Icon name="check-circle" />Solvers in CI</h3>
