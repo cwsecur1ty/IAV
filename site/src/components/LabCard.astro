@@ -1,0 +1,52 @@
+---
+// One built lab, from its lab.yaml at build time. Public catalogue fields only (see lib/repo.ts): no flags,
+// hints, writeups, ground truth or solver paths.
+import Badge from './Badge.astro';
+import Icon, { type IconName } from './Icon.astro';
+import type { Category, Difficulty, PublicLab } from '../lib/repo';
+import { repoLink } from '../lib/repo';
+
+interface Props {
+  lab: PublicLab;
+}
+const { lab } = Astro.props;
+
+const CATEGORY: Record<Category, { label: string; icon: IconName }> = {
+  web: { label: 'Web', icon: 'browser' },
+  api: { label: 'API', icon: 'plug' },
+  database: { label: 'Database', icon: 'database' },
+  service: { label: 'Service', icon: 'network' },
+  'infra-cve': { label: 'Infra CVE', icon: 'hammer' },
+  'cloud-mock': { label: 'Cloud mock', icon: 'cloud' },
+  'multi-host': { label: 'Multi-host', icon: 'layers' },
+};
+const LEVEL: Record<Difficulty, number> = { easy: 1, medium: 2, hard: 3, insane: 4 };
+const category = CATEGORY[lab.category];
+const level = LEVEL[lab.difficulty];
+const difficulty = lab.difficulty.charAt(0).toUpperCase() + lab.difficulty.slice(1);
+---
+<article class="lab-card" aria-labelledby={`lab-${lab.id}`}>
+  <div class="lab-meta">
+    <span class:list={['cat-chip', `cat-${lab.category}`]}><Icon name={category.icon} class="sm" />{category.label}</span>
+    <span class="difficulty">
+      <span class="meter" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i class:list={{ on: n <= level }}></i>)}</span>
+      <span><span class="sr-only">Difficulty: </span>{difficulty}</span>
+    </span>
+    <span class="lab-time"><Icon name="clock" class="sm" /><span class="sr-only">Estimated time: </span>~{lab.estMinutes} min</span>
+  </div>
+  <h3 id={`lab-${lab.id}`}>{lab.name}</h3>
+  <p class="lab-summary">{lab.summary}</p>
+  <ul class="tags" aria-label="Classification">
+    {lab.cwe.map((c) => <li class="tag">{c}</li>)}
+    {lab.owasp.map((o) => <li class="tag tag-owasp"><span class="sr-only">OWASP Top 10 </span>{o}</li>)}
+  </ul>
+  <div class="lab-variants">
+    <Badge kind="vulnerable" />
+    {lab.hasPatchedControl && <Badge kind="patched" label="Patched control" />}
+    {lab.benchReady && <Badge kind="bench" />}
+  </div>
+  <div class="lab-foot">
+    <a class="mono lab-id" href={repoLink(`labs/${lab.id}/`)} rel="noopener">{lab.id}<span class="sr-only"> on GitHub</span></a>
+    <span class="mono lab-version">v{lab.version}</span>
+  </div>
+</article>

@@ -5,6 +5,8 @@ Purposefully vulnerable web applications, hosted locally for testing self develo
 > scanning. Phase 2 (benchmark mode) is planned. Design docs: [docs/](docs/);
 > phases and decisions: [docs/roadmap.md](docs/roadmap.md).
 
+Website: [iamvulnerable.dev](https://iamvulnerable.dev), built from [site/](site/) (see [docs/site.md](docs/site.md)).
+
 ## Run it locally (Windows + Docker Desktop)
 
 Everything binds to `127.0.0.1`. Labs are vulnerable on purpose and run on internal Docker networks with no

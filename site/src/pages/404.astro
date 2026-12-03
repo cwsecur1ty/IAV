@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base title="Not found · IAV" description="This page doesn’t exist on iamvulnerable.dev." path="/404" noindex>
+  <section class="section notfound" aria-labelledby="nf-title">
+    <div class="wrap">
+      <p class="eyebrow">404</p>
+      <h1 id="nf-title" class="section-title">Nothing to exploit here.</h1>
+      <p class="section-lead">This page doesn’t exist. The labs are on the home page.</p>
+      <p><a class="btn btn-primary" href="/">Back to the home page<Icon name="arrow-right" class="sm" /></a></p>
+    </div>
+  </section>
+</Base>

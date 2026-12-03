@@ -1,0 +1,53 @@
+---
+// A design preview of the benchmark run report, which is in development (Phase 2). Every value is sample
+// data: "Examplescan" is a fictional scanner, and the findings are invented, not taken from any lab's
+// ground truth.
+import Badge from './Badge.astro';
+
+const rows = [
+  { outcome: 'tp', cwe: 'CWE-79', finding: 'Reflected cross-site scripting in a search page', flag: true },
+  { outcome: 'tp', cwe: 'CWE-22', finding: 'Path traversal in a file download', flag: true },
+  { outcome: 'tp', cwe: 'CWE-639', finding: 'Another customer’s invoice, read by changing its ID', flag: false },
+  { outcome: 'fp', cwe: 'CWE-22', finding: 'Download handler that resolves paths safely (a decoy)', flag: false },
+  { outcome: 'fn', cwe: 'CWE-611', finding: 'XML external entity in an import form (missed)', flag: false },
+  { outcome: 'tolerated', cwe: 'CVE', finding: 'Version-only match on a compatibility banner, reported as “possible”', flag: false },
+] as const;
+---
+<figure class="shot preview">
+  <div class="shot-bar">
+    <span class="shot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="shot-title">Benchmark run report</span>
+    <Badge kind="preview" />
+    <Badge kind="sample" />
+  </div>
+  <div class="preview-body">
+    <div class="run-head">
+      <p class="run-title">Examplescan 1.4.2 <span class="muted">on</span> <span class="mono">sample-suite</span></p>
+      <p class="run-sub">Lab versions, variants and image digests pinned for the run.</p>
+    </div>
+    <dl class="run-metrics">
+      <div><dt>Precision</dt><dd>0.75</dd></div>
+      <div><dt>Recall</dt><dd>0.75</dd></div>
+      <div><dt>Flags captured</dt><dd>2 <span class="muted">of 3</span></dd></div>
+    </dl>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Sample findings, scrollable">
+      <table class="run-table">
+        <caption class="sr-only">Sample data: findings from a fictional scanner and how IAV would score each one</caption>
+        <thead>
+          <tr><th scope="col">Outcome</th><th scope="col">Class</th><th scope="col">Finding</th><th scope="col">Proof</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <td><Badge kind={r.outcome} /></td>
+              <td class="mono">{r.cwe}</td>
+              <td>{r.finding}</td>
+              <td>{r.flag ? <Badge kind="flag" /> : <span class="faint">–</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <figcaption>Design preview, not the product: benchmark mode is in development (Phase 2). Sample data: Examplescan is a fictional scanner and every finding is invented.</figcaption>
+</figure>

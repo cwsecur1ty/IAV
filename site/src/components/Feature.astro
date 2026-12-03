@@ -1,0 +1,50 @@
+---
+// One numbered "how it works" section: copy and a visual side by side, then feature cards.
+import Badge, { type BadgeKind } from './Badge.astro';
+import Icon, { type IconName } from './Icon.astro';
+
+export interface FeatureCard {
+  icon: IconName;
+  title: string;
+  text: string;
+  /** A per-card status when it differs from the section's. */
+  status?: { kind: BadgeKind; label?: string };
+}
+
+interface Props {
+  id: string;
+  num: string;
+  label: string;
+  status: { kind: BadgeKind; label?: string };
+  title: string;
+  docs: { href: string; label: string };
+  cards: FeatureCard[];
+  flip?: boolean;
+}
+const { id, num, label, status, title, docs, cards, flip = false } = Astro.props;
+---
+<section class:list={['feature', { flip }]} id={id} aria-labelledby={`${id}-title`}>
+  <div class="feature-main">
+    <div class="feature-copy">
+      <p class="feature-kicker">
+        <span class="feature-num" aria-hidden="true">{num}</span>
+        <span class="feature-label">{label}</span>
+        <Badge kind={status.kind} label={status.label} />
+      </p>
+      <h3 class="feature-title" id={`${id}-title`}><span class="sr-only">{num} {label}: </span>{title}</h3>
+      <div class="feature-text"><slot /></div>
+      <a class="text-link" href={docs.href} rel="noopener">{docs.label}<Icon name="arrow-right" class="sm" /></a>
+    </div>
+    <div class="feature-visual"><slot name="visual" /></div>
+  </div>
+  <ul class="cards">
+    {cards.map((c) => (
+      <li class="card">
+        <span class="card-icon"><Icon name={c.icon} /></span>
+        <h4>{c.title}</h4>
+        <p>{c.text}</p>
+        {c.status && <Badge kind={c.status.kind} label={c.status.label} />}
+      </li>
+    ))}
+  </ul>
+</section>

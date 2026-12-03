@@ -1,0 +1,67 @@
+---
+// The quick start, verbatim from README.md (read at build time), with a copy button. Without JavaScript the
+// button stays hidden and the block is still selectable.
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  lines: string[];
+  label?: string;
+}
+const { id, lines, label = 'PowerShell' } = Astro.props;
+
+// Split a trailing "# comment" so it can be dimmed. The copied text is the whole line, comment included.
+const parts = lines.map((line) => {
+  const m = /^(.*?\S)(\s+#.*)$/.exec(line);
+  return m ? { code: m[1], comment: m[2] } : { code: line, comment: '' };
+});
+---
+<div class="cmd">
+  <div class="cmd-head">
+    <span class="cmd-label"><Icon name="terminal" class="sm" /> {label}</span>
+    <button type="button" class="cmd-copy" data-copy={id} hidden>
+      <span class="cmd-copy-idle"><Icon name="copy" class="sm" /> Copy</span>
+      <span class="cmd-copy-done"><Icon name="check" class="sm" /> Copied</span>
+    </button>
+  </div>
+  <pre class="cmd-body" id={id} tabindex="0"><code>{parts.map((p, i) => (
+    <>{p.code}{p.comment && <span class="cmd-comment">{p.comment}</span>}{i < parts.length - 1 ? '\n' : ''}</>
+  ))}</code></pre>
+  <span class="sr-only" role="status" data-copy-status={id}></span>
+</div>
+
+<script>
+  // Copy buttons: the one piece of page JavaScript besides the theme toggle.
+  const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-copy]');
+  for (const button of buttons) {
+    const id = button.dataset['copy'];
+    if (!id) continue;
+    const source = document.getElementById(id);
+    const status = document.querySelector<HTMLElement>(`[data-copy-status="${id}"]`);
+    if (!source) continue;
+    button.hidden = false;
+    let timer: number | undefined;
+    button.addEventListener('click', async () => {
+      const text = source.textContent ?? '';
+      let message = 'Copied to the clipboard.';
+      try {
+        await navigator.clipboard.writeText(text);
+        button.classList.add('is-done');
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => button.classList.remove('is-done'), 2000);
+      } catch {
+        // No clipboard access: select the text so Ctrl+C works.
+        const range = document.createRange();
+        range.selectNodeContents(source);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        message = 'Selected. Press Ctrl+C to copy.';
+      }
+      if (status) {
+        status.textContent = '';
+        window.setTimeout(() => (status.textContent = message), 50);
+      }
+    });
+  }
+</script>

@@ -1,0 +1,31 @@
+---
+import Icon from './Icon.astro';
+import Wordmark from './Wordmark.astro';
+import { REPO_URL, repoLink } from '../lib/repo';
+---
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="/">
+      <Wordmark /><span class="sr-only">, home</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="/#labs">Labs</a></li>
+        <li><a href="/#how-it-works">How it works</a></li>
+        <li>
+          <a href={repoLink('docs/roadmap.md')} rel="noopener">Roadmap<Icon name="external" class="xs" /><span class="sr-only"> (on GitHub)</span></a>
+        </li>
+        <li>
+          <a href={REPO_URL} rel="noopener">GitHub<Icon name="external" class="xs" /><span class="sr-only"> (cwsecur1ty/IAV)</span></a>
+        </li>
+      </ul>
+    </nav>
+    <div class="header-actions">
+      <button type="button" class="theme-toggle" data-theme-toggle hidden aria-label="Switch theme">
+        <Icon name="sun" class="theme-icon-sun" />
+        <Icon name="moon" class="theme-icon-moon" />
+      </button>
+      <a class="btn btn-primary btn-sm" href="/#get-started">Get started</a>
+    </div>
+  </div>
+</header>

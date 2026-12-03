@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Source of public/og.png (1200 × 630). Not deployed. Re-render with the command in docs/site.md. -->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Barlow; font-weight: 700; src: url(../node_modules/@fontsource/barlow/files/barlow-latin-700-normal.woff2) format('woff2'); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url(../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url(../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2) format('woff2'); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    position: relative; background: #15161A; color: #E8E8EC; font-family: "IBM Plex Sans", sans-serif;
+    padding: 64px 72px;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(#2C2E35 1px, transparent 1px), linear-gradient(90deg, #2C2E35 1px, transparent 1px);
+    background-size: 48px 48px; opacity: .55;
+    -webkit-mask-image: radial-gradient(ellipse 80% 80% at 85% 40%, #000 10%, transparent 70%);
+  }
+  .glow { position: absolute; right: -120px; top: 40px; width: 640px; height: 560px;
+    background: radial-gradient(closest-side, rgba(160,145,255,.28), transparent); }
+  .mark { position: absolute; right: 96px; top: 150px; width: 300px; height: 300px; }
+  .mark .box, .mark .crack { fill: none; stroke: #A091FF; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .mark .lab { fill: #E8E8EC; }
+  .brand { position: relative; display: flex; align-items: center; gap: 14px; }
+  .brand svg { width: 44px; height: 44px; }
+  .brand .box, .brand .crack { fill: none; stroke: #A091FF; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .brand .lab { fill: #E8E8EC; }
+  .brand b { font: 700 34px/1 Barlow; letter-spacing: .09em; }
+  .brand small { display: block; margin-top: 4px; font-size: 16px; color: #8A8D98; letter-spacing: .02em; }
+  .eyebrow { position: relative; margin-top: 64px; font: 400 20px/1 "IBM Plex Mono"; letter-spacing: .14em; text-transform: uppercase; color: #A091FF; }
+  h1 { position: relative; margin-top: 18px; font: 700 92px/1 Barlow; letter-spacing: -.01em; }
+  p { position: relative; margin-top: 26px; max-width: 700px; font-size: 27px; line-height: 1.4; color: #A4A7B0; }
+  .foot { position: absolute; left: 72px; bottom: 56px; font: 400 22px/1 "IBM Plex Mono"; color: #E8E8EC; }
+  .foot span { color: #A091FF; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="glow"></div>
+  <svg class="mark" viewBox="0 0 28 28"><path class="box" d="M15.5 4H8a4 4 0 00-4 4v12a4 4 0 004 4h12a4 4 0 004-4v-7.5"/><path class="crack" d="M19.5 4.5l1.6 3.1 3.1-.9"/><rect class="lab" x="9" y="13" width="6" height="6" rx="1.2"/></svg>
+  <div class="brand">
+    <svg viewBox="0 0 28 28"><path class="box" d="M15.5 4H8a4 4 0 00-4 4v12a4 4 0 004 4h12a4 4 0 004-4v-7.5"/><path class="crack" d="M19.5 4.5l1.6 3.1 3.1-.9"/><rect class="lab" x="9" y="13" width="6" height="6" rx="1.2"/></svg>
+    <div><b>IAV</b><small>IAmVulnerable</small></div>
+  </div>
+  <div class="eyebrow">Vulnerable by design</div>
+  <h1>Break the lab.<br>Not your host.</h1>
+  <p>Contained labs for training and for benchmarking security scanners, with every planted bug on record.</p>
+  <div class="foot"><span>&gt;</span> iamvulnerable.dev</div>
+</body>
+</html>
