@@ -11,7 +11,7 @@ workspace polish).
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
 | 1. Walking skeleton | **Done** — closed 2026-11-29: PR #1 merged into `main` with a merge commit (`cef8d6e`, Cameron), all three CI jobs green; `main` protected by a repository ruleset. Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)); push-review fixes on `phase-1` 2026-11-29; F4 (labs reached host services through the gateway, found by CI) closed on `phase-1` 2026-11-29 | CI green, solvers pass, screenshots, a connection from another host is refused | — |
-| 2. Benchmark mode | **Approved** 2026-11-29: the slice plan with Tooling's C0 inputs and Cameron's answers; 2A starts once PR #2 is merged | Cameron reviews the first **Nuclei and ZAP** accuracy reports (changed and confirmed 2026-11-29). Kanine's first scored run is a milestone in 2B | — |
+| 2. Benchmark mode | **Approved** 2026-11-29: the slice plan with Tooling's C0 inputs and Cameron's answers; 2A starts once PR #2 is merged. **Benchmark boxes** approved 2026-12-06 ([benchmark-boxes.md](benchmark-boxes.md)): slices B1, B2a and B2b slot in between the Phase 2 slices. 2A in progress | Cameron reviews the first **Nuclei and ZAP** accuracy reports (changed and confirmed 2026-11-29). Kanine's first scored run is a milestone in 2B | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
 | 5. Ranges and depth | Not started | Cameron approves | — |
@@ -188,9 +188,24 @@ first scored run can happen as soon as its finding.v1 1.1 export lands. In Tooli
 part of its slice 1C and gates IAV's first Kanine run. Sero gets no adapter: it is being ported into Kanine,
 and the Kanine platform's services-core runs wait for that port (Tooling's C3b).
 
-**First runs** (Cameron, 2026-11-29): `web-core` with labs 1, 15 and 16, plus `services-core` (renamed from
-`network-services`) with `joystash-redis` (12), the only one of its labs built by then. Joystash's
-compatibility-banner rule (D1-15) is what exercises the tolerated outcome.
+**Benchmark boxes** (Cameron, 2026-12-06; [benchmark-boxes.md](benchmark-boxes.md)). More benchmark labs, in
+three slices that slot in between the Phase 2 slices, one at a time and never in parallel with one:
+
+```
+2A ─► B1 ─► 2B ─► B2a ─► B2b ─► 2C ─► 2D ─► 2E ─► 2F (Phase 2 gate)
+```
+
+- B1 (secrets-core): lab 16 (moved here from 2B), plus labs 20 `quillmere-repo`, 21 `pennyloft-spa` and 22
+  `hushmoor-decoy`.
+- B2a: labs 3 `parcelpost-xss`, 6 `greetcard-ssti` and 5 `folderwell-portal`.
+- B2b: labs 4 `pinghub-cmdi`, 7 `tallycrate-xxe` and 9 `tasktide-api`.
+- Each slice stops at its own gate.
+- Lab specs, framework changes (benchmark-boxes §5, F1–F10) and gates are in the plan.
+
+**First runs** (Cameron, 2026-11-29; lab 22 added 2026-12-06): `web-core` with labs 1, 15, 16 and 22, plus
+`services-core` (renamed from `network-services`) with `joystash-redis` (12), the only one of its labs built by
+then, and lab 22. Joystash's compatibility-banner rule (D1-15) is what exercises the tolerated outcome. Lab 22,
+the decoy lab with no true vulnerabilities, is the precision anchor in every suite.
 
 **Slice 2A — `iav bench` and the finding.v1 adapter.**
 
@@ -223,6 +238,10 @@ compatibility-banner rule (D1-15) is what exercises the tolerated outcome.
       - Three outcomes per finding (D1-15).
       - A unit test for every classification: TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated,
         allowed/incidental, out-of-scope and FN.
+- [ ] **Duplicates** (Cameron, 2026-12-06; benchmark-boxes F6). Findings in the same FP group count as one FP:
+      the decoy entry they matched, or for untriaged FPs (service, HTTP method, normalised path, param, primary
+      key). Any extra finding in a TP or FP group is a duplicate, and reports show TP and FP duplicates as their
+      own metric. Precision and recall use the deduplicated counts. Benchmark §4–5 updated, with tests.
 - [ ] **HTTP method** (Tooling C0 input). When an expected entry's `location.method` is set, and isn't `ANY`, the
       matcher matches on method + path + parameter, taking the finding's HTTP method from `asset.httpMethod`.
       - finding.v1's top-level `method` is the **detection** method. It is never compared with the HTTP
@@ -250,16 +269,35 @@ compatibility-banner rule (D1-15) is what exercises the tolerated outcome.
 - This slice launches no scanner container, so it doesn't need the policy proxy (D1-1 as amended 2026-11-29:
   in and tested before any containerised scanner run).
 
-**Slice 2B — web-core and its callback catcher.**
+**Slice B1 — secrets-core** (benchmark boxes; after 2A's gate; benchmark-boxes §8).
 
-- [ ] **`kettlecrest-vcs` 1.0.0**, per catalogue §1.4.
+- [ ] **Framework:** repo locations with commit labels and each instance's label-to-hash map (F1), secret
+      kinds (F2), safe twins (F5), the gitleaks and trufflehog adapters (F7), decoy checks and the precision
+      anchor (F8), `services[].repos` (F9) and the environment-artefacts list (F10). Each has schema, linter and
+      matcher tests.
+- [ ] **Design note for Cameron at the slice start** (network safety): how IAV reads each instance's
+      label-to-hash map.
+- [ ] **`kettlecrest-vcs` 1.0.0**, per catalogue §1.4 (moved here from 2B, 2026-12-06).
       - The per-instance git history is built at start on a size-capped tmpfs (counted by the capacity guard,
         D1-10), with fixed fictional authors and dates.
       - Only placeholders go into IAV's repo, so the gitleaks hook stays clean with no allowlist entry.
       - Two variants: vulnerable, and the soft-404 patched control.
       - The dependency-free solver, ground truth using `/.git/**`, and `iav lab test` 8/8 in CI.
-- [ ] **Suites:** lab 16 joins `web-core`, beside labs 1 and 15. (`joystash-redis` moves to `services-core`
-      in 2C, with its re-pin.)
+- [ ] **Labs 20 `quillmere-repo`, 22 `hushmoor-decoy` and 21 `pennyloft-spa`**, per benchmark-boxes §4.
+- [ ] **Suites:** lab 16 joins `web-core`, beside labs 1 and 15; new `secrets-core` (16, 20, 21, 22); lab 21
+      joins `web-core`; lab 22 joins every suite. (`joystash-redis` moves to `services-core` in 2C, with its
+      re-pin.)
+- [ ] **CI:** lab tests in parallel in the same job, and a nightly full run on `main` with the same read-only
+      permissions (benchmark-boxes §7).
+- [ ] **Sanity checks**, gitleaks and trufflehog (verification off) on labs 20 and 21, and Nuclei or ZAP on
+      labs 21 and 22 in external mode, as benchmark-boxes §3.4. Disagreements are reported as findings, and
+      ground truth is never edited to fit a scanner.
+- [ ] **Gate:** `iav lab test` results for both variants, ground-truth tables, sanity-check results, CI time,
+      and the PR (pushed and opened, never merged). Cameron scans the batch with Kanine.
+
+**Slice 2B — web-core and its callback catcher.**
+
+- [ ] **`kettlecrest-vcs`** moved to B1 (2026-12-06), so `web-core`'s first three labs are ready before 2B.
 - [ ] **Callback catcher, per run** (D1-8; Tooling C0 input). An out-of-band server for blind checks, started
       for each benchmark run on IAV's internal network and removed with it. Without it, blind SSRF, blind XXE
       and Log4Shell-style checks can't fire, and would score as false negatives caused by the lab.
@@ -318,6 +356,22 @@ compatibility-banner rule (D1-15) is what exercises the tolerated outcome.
       export lands. Cameron reviews the report, and Tooling's roadmap makes each suite's first report the
       floor. It is not part of IAV's gate.
 
+**Slice B2a — parcelpost, greetcard, folderwell** (benchmark boxes; after 2B's gate; benchmark-boxes §8).
+
+- [ ] Labs 3 `parcelpost-xss`, 6 `greetcard-ssti` and 5 `folderwell-portal`, with a safe twin per expected entry
+      and `discoverableVia` on every entry. A design note at the slice start (the XSS bot and its Chromium
+      sandbox; how a host-side Nuclei or ZAP runs here).
+- [ ] **Gate:** as B1. Sharding the lab tests, with an aggregator job that keeps the required check's name, if
+      CI passes about 12 minutes.
+
+**Slice B2b — pinghub, tallycrate, tasktide** (benchmark boxes; after B2a's gate; benchmark-boxes §8).
+
+- [ ] Labs 4 `pinghub-cmdi`, 7 `tallycrate-xxe` and 9 `tasktide-api`; `requiresAuth` and `requiresOob` with
+      separate recall (F3); the discovery split from 2B's request observation (F4); `services[].openapi` and
+      per-instance `scanAccounts` (F9), published like the catcher settings and never in logs, reports or
+      screenshots. A design note at the slice start.
+- [ ] **Gate:** as B1, plus the run-config check.
+
 **Slice 2C — policy proxy and the Valkey re-pin** (D0-15; D1-1 as amended 2026-11-29: in and tested before any
 containerised scanner run).
 
@@ -339,6 +393,8 @@ containerised scanner run).
       - `joystash-redis` 1.3.0 (a MINOR bump, because ground truth changes) on Valkey 9.1.4, after checking
         the advisories again for anything newer.
       - It moves from `network-services` to `services-core` in the same bump.
+      - Its committed decoy password moves to per-instance generation at start (Cameron, 2026-12-06), so
+        "nothing secret-shaped committed" holds for every lab.
       - CVE-2026-130822's `allow` entry goes. Proposed: it becomes a decoy for a fixed release, like
         lab-format §11's fixed Redis CVE; Cameron decides at 2C's review.
       - The scanner identification check (catalogue §1.2 #12) and `iav lab test` run again.
@@ -382,12 +438,15 @@ containerised scanner run).
 **Slice 2F — first Nuclei and ZAP runs (the gate).**
 
 - [ ] First runs of **Nuclei** and **ZAP** (MIT and Apache-2.0; both re-checked at pin time) on `web-core`
-      (labs 1, 15 and 16) and `services-core` (12), on the vulnerable variants and with `--with-controls`.
+      (labs 1, 15, 16 and 22) and `services-core` (12 and 22), on the vulnerable variants and with
+      `--with-controls`.
       - Both run containerised, pinned by digest, and pointed at the catcher.
       - ZAP covers the web services only. Nuclei's `services-core` run is the one that exercises the tolerated
         compatibility-banner outcome (D1-15): its four Redis CVE templates fire on Valkey's banner (catalogue
         §1.2 #12).
       - The run records the nuclei-templates release (D1-17).
+- [ ] A containerised Nuclei and ZAP re-check of the benchmark-box labs, outside the gate's scored scope, with
+      disagreements reported as findings (2026-12-06).
 - [ ] Cameron reviews the first Nuclei and ZAP accuracy reports. That is Phase 2's gate (changed 2026-11-29;
       open point 2).
 
@@ -525,6 +584,27 @@ containerised scanner run).
 ## Decision log
 
 Newest first. Each entry is dated and says who decided.
+
+- 2026-12-06 (Cameron, benchmark boxes B0 review): plan approved ([benchmark-boxes.md](benchmark-boxes.md));
+  everything in its §9 as recommended, except as follows. B0 is fine as a document, with no B build work before
+  2A's gate. (B0-1) Order approved: 2A → B1 → 2B → B2a → B2b → 2C → 2D → 2E → 2F, with lab 16 moving into B1.
+  (B0-3) Framework changes approved, including the agent's additions: the decoy checks and the
+  precision-anchor lab test, the run-config fields, `requiresOob` and the `wordlist` value. (B0-4) Don't match
+  repo commits on dates: give each seeded commit a stable label in `lab.yaml`, record each instance's
+  label-to-hash map at start with the instance and its runs, and match on the resolved hash; dates can collide,
+  and scanners report hashes. (B0-6) The duplicate rule goes into 2A's matcher now. (B0-7) Lab 22 approved, but
+  "no TLS" and "cookie without Secure" become a global environment-artefacts list in `docs/benchmark.md`,
+  applied to every lab as tolerated and reported as their own count, not a lab 22 exception. (B0-8) For
+  sanity checks only: secret scanners run by hand from pinned digests with `--network none`, read-only mounts,
+  no extra privileges and `--rm`; that's outside the platform, so D1-1 isn't affected. DAST sanity checks run
+  in external mode against the published loopback ports, with Nuclei's interactsh off (`-ni`) until the 2B
+  catcher exists; never public OAST servers. (B0-14) trufflehog is fine as a benchmark subject: pull the
+  official image by digest; never vendor it, modify it or bundle it into an IAV image; the adapter only parses
+  its JSON output; the same rule as the other AGPL packs, recorded in the catalogue's licence table.
+  Joystash's committed decoy password moves to per-instance generation at start in its next version bump (the
+  2C Valkey re-pin). CI approved: parallel lab tests from B1; if CI passes about 12 minutes, shards plus an
+  aggregator job that keeps the required check's name; a nightly full run on `main` with the same read-only
+  permissions. Open a docs-only PR with `benchmark-boxes.md` and these decisions, then carry on with 2A.
 
 - 2026-11-29 (Cameron, Phase 2 plan approved with the C0 inputs): (1) D1-1 reworded to "in and tested before
   any containerised scanner run", on condition that the callback catcher's definition lives in the repo, its
