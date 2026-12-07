@@ -11,7 +11,7 @@ workspace polish).
 | --- | --- | --- | --- |
 | 0. Design and decisions | **Done** — gate approved 2026-11-27 (decision log) | Cameron picks the stack, access model, catalogue and wireframe direction | `docs/*.md`, `schemas/lab.v1.json`, `docs/wireframes/`, `spikes/networking/` + `results/` |
 | 1. Walking skeleton | **Done** — closed 2026-11-29: PR #1 merged into `main` with a merge commit (`cef8d6e`, Cameron), all three CI jobs green; `main` protected by a repository ruleset. Slice 1A **approved** 2026-11-27 and committed ([phase-1a-review.md](phase-1a-review.md)); slice 1B **approved** 2026-11-27 and committed ([phase-1b-review.md](phase-1b-review.md)); slice 1C **approved** 2026-11-27 and committed ([phase-1c-review.md](phase-1c-review.md)); **first push** 2026-11-28 to branch `phase-1` with a PR into `main` (first CI run: [phase-1c-review.md](phase-1c-review.md)); push-review fixes on `phase-1` 2026-11-29; F4 (labs reached host services through the gateway, found by CI) closed on `phase-1` 2026-11-29 | CI green, solvers pass, screenshots, a connection from another host is refused | — |
-| 2. Benchmark mode | **Approved** 2026-11-29: the slice plan with Tooling's C0 inputs and Cameron's answers; 2A starts once PR #2 is merged. **Benchmark boxes** approved 2026-12-06 ([benchmark-boxes.md](benchmark-boxes.md)): slices B1, B2a and B2b slot in between the Phase 2 slices. 2A in progress | Cameron reviews the first **Nuclei and ZAP** accuracy reports (changed and confirmed 2026-11-29). Kanine's first scored run is a milestone in 2B | — |
+| 2. Benchmark mode | **Approved** 2026-11-29: the slice plan with Tooling's C0 inputs and Cameron's answers; 2A starts once PR #2 is merged. **Benchmark boxes** approved 2026-12-06 ([benchmark-boxes.md](benchmark-boxes.md)): slices B1, B2a and B2b slot in between the Phase 2 slices. **2A at its gate** ([phase-2a-review.md](phase-2a-review.md)) | Cameron reviews the first **Nuclei and ZAP** accuracy reports (changed and confirmed 2026-11-29). Kanine's first scored run is a milestone in 2B | — |
 | 3. Catalogue and workspace | Not started | Screenshots in both themes (desktop and narrow), plus a Playwright walkthrough | — |
 | 4. Training | Not started | Demo of a session with 3 trainees | — |
 | 5. Ranges and depth | Not started | Cameron approves | — |
@@ -207,19 +207,19 @@ three slices that slot in between the Phase 2 slices, one at a time and never in
 then, and lab 22. Joystash's compatibility-banner rule (D1-15) is what exercises the tolerated outcome. Lab 22,
 the decoy lab with no true vulnerabilities, is the precision anchor in every suite.
 
-**Slice 2A — `iav bench` and the finding.v1 adapter.**
+**Slice 2A — `iav bench` and the finding.v1 adapter.** Built 2026-12-07, at its gate: [phase-2a-review.md](phase-2a-review.md).
 
-- [ ] **Runs, external mode** (benchmark §1–2, §6.2).
+- [x] **Runs, external mode** (benchmark §1–2, §6.2).
       - A run pins its suite to lab versions, variants and image digests, and launches the instances.
       - Every exposed service, HTTP included, is published on `127.0.0.1:<port>`.
       - IAV writes `targets.json` and `targets.txt` with the run's id, and accepts findings by `iav bench
         submit` or `POST /api/runs/{id}/findings`.
       - A run has a timeout, and its instances are removed when it ends.
-- [ ] **Tooling's C0-12.** Tooling allows IAV's external-mode targets (`127.0.0.1:41200-41299`,
+- [x] **Tooling's C0-12.** Tooling allows IAV's external-mode targets (`127.0.0.1:41200-41299`,
       `*.iav.localhost`) as development targets only while an IAV run is active. IAV shows whether a run is
       active, through `iav bench status` and the run id and expiry in the targets file, so Tooling can check.
       The rule itself is Tooling's.
-- [ ] **finding.v1 1.1 adapter**, the only contract for Kanine and, later, the consolidated platform. There are
+- [x] **finding.v1 1.1 adapter**, the only contract for Kanine and, later, the consolidated platform. There are
       no native Kanine or Sero adapters.
       - It routes on `schema: finding.v1`, reads `schemaVersion` (absent means 1.0) and validates against the
         newest 1.x schema, IAV's copy below.
@@ -228,21 +228,21 @@ the decoy lab with no true vulnerabilities, is the precision anchor in every sui
       - 1.0 records still work: they match on CVE, then on rule ID, and their param-level matches are coarse.
       - `method: imported` gets its own breakdown row. IAV's ground truth never lists it in `detectableBy`.
       - Golden tests run on fixtures written for IAV.
-- [ ] **The finding.v1 1.1 schema, copied into IAV** (Cameron, 2026-11-29).
+- [x] **The finding.v1 1.1 schema, copied into IAV** (Cameron, 2026-11-29).
       - Reviewed first for real examples, hostnames or internal names.
       - A header records the source repo, commit and version, and states that Tooling owns the schema.
         `docs/benchmark.md` records the same.
       - A test fails if the copy and its declared version disagree.
-- [ ] **Normalised finding, matcher and scoring**, as benchmark §3–5.
+- [x] **Normalised finding, matcher and scoring**, as benchmark §3–5.
       - Keys: CVE/CWE first, rule IDs as a fallback (D1-16).
       - Three outcomes per finding (D1-15).
       - A unit test for every classification: TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated,
         allowed/incidental, out-of-scope and FN.
-- [ ] **Duplicates** (Cameron, 2026-12-06; benchmark-boxes F6). Findings in the same FP group count as one FP:
+- [x] **Duplicates** (Cameron, 2026-12-06; benchmark-boxes F6). Findings in the same FP group count as one FP:
       the decoy entry they matched, or for untriaged FPs (service, HTTP method, normalised path, param, primary
       key). Any extra finding in a TP or FP group is a duplicate, and reports show TP and FP duplicates as their
       own metric. Precision and recall use the deduplicated counts. Benchmark §4–5 updated, with tests.
-- [ ] **HTTP method** (Tooling C0 input). When an expected entry's `location.method` is set, and isn't `ANY`, the
+- [x] **HTTP method** (Tooling C0 input). When an expected entry's `location.method` is set, and isn't `ANY`, the
       matcher matches on method + path + parameter, taking the finding's HTTP method from `asset.httpMethod`.
       - finding.v1's top-level `method` is the **detection** method. It is never compared with the HTTP
         method; IAV's normalised finding calls the HTTP one `httpMethod`.
@@ -253,7 +253,7 @@ the decoy lab with no true vulnerabilities, is the precision anchor in every sui
         - `POST /login` is a TP;
         - with no HTTP method, it's a TP counted as a weaker match;
         - `GET /login` doesn't match.
-- [ ] **`/**` paths and broad CWEs** (Cameron, 2026-11-29; lab-format §14).
+- [x] **`/**` paths and broad CWEs** (Cameron, 2026-11-29; lab-format §14).
       - `location.path` may end in `/**`. The schema documents it and allows `**` only as the last segment and
         never with `param`.
       - `/.git/**` matches `/.git`, `/.git/` (normalised), `/.git/config` and `/.git/refs/heads/main`. It
@@ -264,7 +264,7 @@ the decoy lab with no true vulnerabilities, is the precision anchor in every sui
         - CWE-527 at `/.gitignore` is allowed.
         - CWE-538 at `/.svn/entries` is an FP (decoy).
         - With `--with-controls`, CWE-527 at `/.git/config` on the patched control is an FP (decoy).
-- [ ] **CLI and reports.** `iav bench run --external`, `submit`, `status` and `report`, with the documented exit
+- [x] **CLI and reports.** `iav bench run --external`, `submit`, `status` and `report`, with the documented exit
       codes (benchmark §7), and `iav.bench-report.v1` JSON and Markdown.
 - This slice launches no scanner container, so it doesn't need the policy proxy (D1-1 as amended 2026-11-29:
   in and tested before any containerised scanner run).

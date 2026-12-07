@@ -1,0 +1,208 @@
+[
+ {
+  "schema": "finding.v1",
+  "limitations": [],
+  "state": "new",
+  "firstSeen": "2026-12-06T10:00:00Z",
+  "lastSeen": "2026-12-06T10:00:00Z",
+  "schemaVersion": "1.1",
+  "id": "kanine:1",
+  "fingerprint": "fp2:1111111111111111111111111111111111111111",
+  "ruleId": "kanine:sqli-error",
+  "severity": "high",
+  "cves": [],
+  "cwe": [
+   "CWE-89"
+  ],
+  "asset": {
+   "id": null,
+   "host": "127.0.0.1",
+   "port": 41200,
+   "url": "http://127.0.0.1:41200/login",
+   "httpMethod": "POST",
+   "parameter": "username"
+  },
+  "method": "remote-check",
+  "confidence": "confirmed",
+  "evidence": [
+   {
+    "kind": "http-exchange",
+    "summary": "A single quote in username returns a database error",
+    "content": null
+   }
+  ],
+  "tool": {
+   "name": "kanine",
+   "version": "0.9.0-test",
+   "scanId": "scan-1",
+   "signatureMode": "announced",
+   "runToken": "k1a2b3c4d"
+  }
+ },
+ {
+  "schema": "finding.v1",
+  "limitations": [],
+  "state": "new",
+  "firstSeen": "2026-12-06T10:00:00Z",
+  "lastSeen": "2026-12-06T10:00:00Z",
+  "schemaVersion": "1.2",
+  "id": "kanine:1",
+  "fingerprint": "fp2:1111111111111111111111111111111111111111",
+  "ruleId": "kanine:sqli-error",
+  "title": "SQL injection (error-based) in login form",
+  "severity": "high",
+  "cves": [],
+  "cwe": [
+   "CWE-89"
+  ],
+  "asset": {
+   "id": null,
+   "host": "127.0.0.1",
+   "port": 41200,
+   "url": "http://127.0.0.1:41200/login",
+   "httpMethod": "POST",
+   "parameter": "username"
+  },
+  "method": "remote-check",
+  "confidence": "confirmed",
+  "evidence": [
+   {
+    "kind": "http-exchange",
+    "summary": "A single quote in username returns a database error",
+    "content": null
+   }
+  ],
+  "tool": {
+   "name": "kanine",
+   "version": "0.9.0-test",
+   "scanId": "scan-1",
+   "signatureMode": "announced",
+   "runToken": "k1a2b3c4d"
+  }
+ },
+ {
+  "schema": "finding.v2",
+  "limitations": [],
+  "state": "new",
+  "firstSeen": "2026-12-06T10:00:00Z",
+  "lastSeen": "2026-12-06T10:00:00Z",
+  "schemaVersion": "1.1",
+  "id": "kanine:1",
+  "fingerprint": "fp2:1111111111111111111111111111111111111111",
+  "ruleId": "kanine:sqli-error",
+  "title": "SQL injection (error-based) in login form",
+  "severity": "high",
+  "cves": [],
+  "cwe": [
+   "CWE-89"
+  ],
+  "asset": {
+   "id": null,
+   "host": "127.0.0.1",
+   "port": 41200,
+   "url": "http://127.0.0.1:41200/login",
+   "httpMethod": "POST",
+   "parameter": "username"
+  },
+  "method": "remote-check",
+  "confidence": "confirmed",
+  "evidence": [
+   {
+    "kind": "http-exchange",
+    "summary": "A single quote in username returns a database error",
+    "content": null
+   }
+  ],
+  "tool": {
+   "name": "kanine",
+   "version": "0.9.0-test",
+   "scanId": "scan-1",
+   "signatureMode": "announced",
+   "runToken": "k1a2b3c4d"
+  }
+ },
+ {
+  "schema": "finding.v1",
+  "limitations": [],
+  "state": "new",
+  "firstSeen": "2026-12-06T10:00:00Z",
+  "lastSeen": "2026-12-06T10:00:00Z",
+  "schemaVersion": "1.1",
+  "id": "kanine:1",
+  "fingerprint": "fp2:1111111111111111111111111111111111111111",
+  "ruleId": "kanine:sqli-error",
+  "title": "SQL injection (error-based) in login form",
+  "severity": "high",
+  "cves": [],
+  "cwe": [
+   "CWE-89"
+  ],
+  "asset": {
+   "id": null,
+   "host": "127.0.0.1",
+   "port": 41200,
+   "url": "http://127.0.0.1:41200/login",
+   "httpMethod": "POST",
+   "parameter": "username"
+  },
+  "method": "remote-check",
+  "confidence": "confirmed",
+  "evidence": [
+   {
+    "kind": "http-exchange",
+    "summary": "A single quote in username returns a database error",
+    "content": null
+   }
+  ],
+  "tool": {
+   "name": "kanine",
+   "version": "0.9.0-test",
+   "scanId": "scan-1",
+   "signatureMode": "announced",
+   "runToken": "k1a2b3c4d"
+  },
+  "colour": "blue"
+ },
+ {
+  "schema": "finding.v1",
+  "limitations": [],
+  "state": "new",
+  "firstSeen": "2026-12-06T10:00:00Z",
+  "lastSeen": "2026-12-06T10:00:00Z",
+  "schemaVersion": "1.1",
+  "id": "kanine:1",
+  "fingerprint": "fp2:1111111111111111111111111111111111111111",
+  "ruleId": "kanine:sqli-error",
+  "title": "SQL injection (error-based) in login form",
+  "severity": "high",
+  "cves": [],
+  "cwe": [
+   "CWE-89"
+  ],
+  "asset": {
+   "id": null,
+   "host": "127.0.0.1",
+   "port": 41200,
+   "url": "http://127.0.0.1:41200/login",
+   "httpMethod": "p0st",
+   "parameter": "username"
+  },
+  "method": "remote-check",
+  "confidence": "confirmed",
+  "evidence": [
+   {
+    "kind": "http-exchange",
+    "summary": "A single quote in username returns a database error",
+    "content": null
+   }
+  ],
+  "tool": {
+   "name": "kanine",
+   "version": "0.9.0-test",
+   "scanId": "scan-1",
+   "signatureMode": "announced",
+   "runToken": "k1a2b3c4d"
+  }
+ },
+ "not an object"
+]

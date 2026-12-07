@@ -256,6 +256,7 @@ class InstanceManager:
             "access": data.get("access", []) if row["status"] == "running" else [],
             "images": data.get("images", []),
             "lint": data.get("lint", []),
+            "run": data.get("run"),
         }
 
     def list(self) -> list[dict[str, Any]]:
@@ -344,7 +345,8 @@ class InstanceManager:
             if iid[0].isalpha() and self.db.one("SELECT 1 FROM instances WHERE id = ?", (iid,)) is None:
                 return iid
 
-    def create(self, lab_id: str, variant: str | None, owner: str, ttl_minutes: int | None = None) -> dict[str, Any]:
+    def create(self, lab_id: str, variant: str | None, owner: str, ttl_minutes: int | None = None,
+               run: str | None = None) -> dict[str, Any]:
         lab = self.catalog.get(lab_id)
         if lab is None:
             raise KeyError(lab_id)
@@ -375,6 +377,7 @@ class InstanceManager:
             "health": {},
             "resets": 0,
             "ttl": {"default": ttl_default, "max": ttl_max, "requested": ttl, "latest": None},
+            "run": run,
         }
         self.db.execute(
             "INSERT INTO instances (id, lab, lab_version, variant, owner, status, created_at, updated_at, data) "

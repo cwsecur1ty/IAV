@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir --root-user-action=ignore --require-hashes -r /tm
  && chmod 0700 /var/lib/iav
 COPY api/iav_api /opt/iav/api/iav_api
 COPY schemas/lab.v1.json /opt/iav/schemas/lab.v1.json
+COPY schemas/vendor/finding.v1.schema.json /opt/iav/schemas/vendor/finding.v1.schema.json
 # Lab definitions come only from the repo (D0-15 rule).
 COPY labs /opt/iav/labs
 COPY --from=web /web/dist /opt/iav/web

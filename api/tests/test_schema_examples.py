@@ -102,3 +102,26 @@ def test_every_yaml_block_in_the_docs_parses():
             yaml.safe_load(block.replace("<pinned>", "0" * 64))
             checked += 1
     assert checked >= 7  # lab-format.md's six blocks + the spec's draft lab.yaml
+
+
+# --- `/**` prefix paths (lab-format §7.1, §14; slice 2A) ------------------------------------------------
+@pytest.mark.parametrize("path, param, ok", [
+    ("/.git/**", None, True),
+    ("/api/v1/projects/{id}", "id", True),
+    ("/static/**", None, True),
+    ("/**", None, True),              # ** is the last (and only) segment
+    ("/files/*.txt", None, True),     # a single * is a literal character, as before the prefix form
+    ("/a/**/b", None, False),         # ** only as the last segment
+    ("/a**", None, False),            # ... and only as a whole segment
+    ("/a/***", None, False),
+    ("/.git/**", "file", False),      # never together with param
+    ("/**", "file", False),
+])
+def test_prefix_paths(path, param, ok):
+    doc = example("10")
+    loc = {"path": path, **({"param": param} if param else {})}
+    doc["expected"][0]["location"] = loc
+    doc["mustNotReport"][0] = {"service": "web", "path": path, "cwe": ["CWE-89"], "note": "decoy"}
+    if param:
+        doc["mustNotReport"][0] = {"service": "web", "location": loc, "cwe": ["CWE-89"], "note": "decoy"}
+    assert (errors(doc) == []) is ok, errors(doc)

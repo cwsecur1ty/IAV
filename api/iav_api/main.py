@@ -1,4 +1,4 @@
-"""IAV API (slices 1A–1B). Contract: docs/api.md. Served behind iav-edge on http://127.0.0.1:<IAV_UI_PORT>."""
+"""IAV API (slices 1A–1B, 2A). Contract: docs/api.md. Served behind iav-edge on http://127.0.0.1:<IAV_UI_PORT>."""
 
 from __future__ import annotations
 
@@ -12,13 +12,17 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import labs as labs_mod
 from . import flags as flags_mod
 from .auth import AuthError, AuthService
+from .bench import report as report_mod
+from .bench.finding_v1 import AdapterError
+from .bench.matcher import Options
+from .bench.runs import RUN_RE, RunManager, RunRefused
 from .config import Settings, load_settings
 from .db import DB
 from .dockercli import Docker
@@ -60,6 +64,8 @@ class Services:
         self.instances = InstanceManager(settings, self.db, self.docker, self.catalog, self.routes, self.bus,
                                          flag_secret=secret)
         self.instances.system_view = self.system_view
+        self.runs = RunManager(self.db, self.catalog, self.instances, settings.finding_schema_path,
+                               version=settings.version)
 
     def start(self, workers: bool = True) -> None:
         self.auth.ensure_setup_code()
@@ -71,6 +77,7 @@ class Services:
         self.instances.startup_reconcile()
         if workers:
             self.instances.start_workers()
+            self.runs.start_worker()
         if self.settings.dev_origins:
             log.warning("IAV_DEV_ORIGINS is set: the API also accepts state changes from %s. Development only.",
                         ", ".join(self.settings.dev_origins))
@@ -79,6 +86,7 @@ class Services:
 
     def stop(self) -> None:
         self.instances.stop_workers()
+        self.runs.stop_worker()
 
     def system_view(self) -> dict:
         st = self.settings
@@ -159,6 +167,17 @@ class EmptyBody(BaseModel):
 
 class TicketBody(BaseModel):
     purpose: Literal["events"]
+
+
+class RunBody(BaseModel):
+    suite: str = Field(pattern=ID_RE)
+    mode: Literal["external"] = "external"     # containerised mode comes with slice 2D
+    withControls: bool = False
+    timeoutMinutes: int | None = Field(default=None, ge=1, le=10080)
+    labs: list[Annotated[str, Field(pattern=ID_RE)]] | None = Field(default=None, max_length=50)
+
+
+MAX_SUBMISSION_BYTES = 32 * 1024 * 1024
 
 
 def sse(event: str, data) -> str:
@@ -333,6 +352,90 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
 
         return StreamingResponse(stream(), media_type="text/event-stream",
                                  headers={"X-Accel-Buffering": "no"})
+
+    # --- benchmark runs (slice 2A; benchmark.md) -------------------------------------------------------
+    def check_run_id(run_id: str) -> None:
+        if not RUN_RE.fullmatch(run_id):
+            raise HTTPException(404, "No such run.")
+
+    @app.get("/api/runs")
+    def list_runs(s: Svc, _user: User, active: bool = False):
+        return s.runs.active() if active else s.runs.list()
+
+    @app.post("/api/runs", status_code=202)
+    def create_run(body: RunBody, s: Svc, user: User):
+        try:
+            return s.runs.create(body.suite, user, body.withControls, body.timeoutMinutes, body.labs)
+        except LaunchRefused as exc:
+            raise HTTPException(409, str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.get("/api/runs/{run_id}")
+    def get_run(run_id: str, s: Svc, _user: User):
+        check_run_id(run_id)
+        run = s.runs.get(run_id)
+        if run is None:
+            raise HTTPException(404, "No such run.")
+        return run
+
+    @app.get("/api/runs/{run_id}/targets")
+    def run_targets(run_id: str, s: Svc, _user: User):
+        check_run_id(run_id)
+        try:
+            return s.runs.targets_document(run_id)
+        except KeyError:
+            raise HTTPException(404, "No such run.") from None
+        except RunRefused as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @app.post("/api/runs/{run_id}/findings")
+    async def submit_findings(run_id: str, request: Request, s: Svc, user: User,
+                              adapter: Annotated[str, Query(max_length=40)] = "finding.v1"):
+        check_run_id(run_id)
+        chunks, size = [], 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_SUBMISSION_BYTES:
+                raise HTTPException(413, f"A submission is at most {MAX_SUBMISSION_BYTES // (1024 * 1024)} MiB.")
+            chunks.append(chunk)
+        try:
+            text = b"".join(chunks).decode("utf-8")
+        except UnicodeDecodeError:
+            raise HTTPException(422, "The submission isn't UTF-8.") from None
+        try:
+            return await asyncio.to_thread(s.runs.submit, run_id, text, adapter, user)
+        except KeyError:
+            raise HTTPException(404, "No such run.") from None
+        except RunRefused as exc:
+            raise HTTPException(409, str(exc)) from None
+        except (AdapterError, ValueError) as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.get("/api/runs/{run_id}/report")
+    def run_report(run_id: str, s: Svc, _user: User, format: Literal["json", "md"] = "json",
+                   strictCwe: bool = False, strictLocation: bool = False, includeInfo: bool = False):
+        check_run_id(run_id)
+        try:
+            rep = s.runs.report(run_id, Options(strict_cwe=strictCwe, strict_location=strictLocation,
+                                                include_info=includeInfo))
+        except KeyError:
+            raise HTTPException(404, "No such run.") from None
+        except RunRefused as exc:
+            raise HTTPException(409, str(exc)) from None
+        if format == "md":
+            return PlainTextResponse(report_mod.markdown(rep), media_type="text/markdown; charset=utf-8")
+        return rep
+
+    @app.post("/api/runs/{run_id}/end")
+    def end_run(run_id: str, s: Svc, user: User, _body: EmptyBody | None = None):
+        check_run_id(run_id)
+        try:
+            return s.runs.end(run_id, user)
+        except KeyError:
+            raise HTTPException(404, "No such run.") from None
+        except RunRefused as exc:
+            raise HTTPException(409, str(exc)) from None
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "DELETE", "PUT", "PATCH"])
     def api_not_found(rest: str):

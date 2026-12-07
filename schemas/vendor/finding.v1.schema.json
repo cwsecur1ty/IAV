@@ -1,0 +1,185 @@
+{
+  "$comment": "Vendored copy, owned by Tooling, not IAV. finding.v1 version 1.1, from Tooling's private repo, docs/contracts/finding.v1.schema.json at commit 91b8a510b18708907beb442fdc2736929cbeadd1. Do not edit it here: replace it with a newer copy from Tooling and update this line (api/tests/test_finding_schema_copy.py checks both). Paths in the descriptions (docs/contracts/...) are in Tooling's repo. SHA-256 of the copied file without this line: 21df04c562980f64b8892f67ae7dc4b2af300847c72867dbb0bf5f427f4f3d3e",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.com/scanning/finding.v1.schema.json",
+  "title": "finding.v1",
+  "description": "One finding about one asset, as exported by Kanine or Sero (later, the consolidated platform). Minor version 1.1 (2026-11-29): adds the optional fields `schemaVersion`, `cwe`, `asset.httpMethod` and `asset.parameter`; see docs/contracts/CHANGELOG.md. Producers must emit only these fields; anything tool-specific goes under `extensions.<tool>`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "id", "fingerprint", "title", "severity", "cves",
+    "asset", "method", "confidence", "evidence", "limitations",
+    "state", "firstSeen", "lastSeen", "tool"
+  ],
+  "properties": {
+    "schema": {
+      "const": "finding.v1",
+      "description": "Self-identifies the contract version so mixed exports can be routed."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$",
+      "description": "Added in 1.1. The minor version of finding.v1 the producer wrote, e.g. `1.1`. A record without it is 1.0. `schema` stays `finding.v1` for every 1.x, so consumers route on `schema` and check `schemaVersion` for the fields they need."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Producer-unique ID for this finding record, prefixed by tool, e.g. `kanine:6f1c…` or `sero:42`. Not stable across tools."
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^fp[0-9]+:([0-9a-f]{40}|[0-9a-f]{64})$",
+      "description": "Identity that stays stable across scans of the same issue on the same asset: `fp<version>:<hex digest>`. fp2 = Kanine's current SHA-1 identity (40 hex); fp3 = proposed shared SHA-256 identity (64 hex). The inputs per version are defined in docs/contracts/finding.v1.md §4. A new scan that finds the same issue produces the same fingerprint."
+    },
+    "ruleId": {
+      "type": ["string", "null"],
+      "maxLength": 200,
+      "description": "PROPOSED ADDITION. Stable ID of the check or rule that produced the finding (e.g. `kanine:xss-reflected`, `sero:ssh-weak-mac`, `nessus:12345`). Needed for lab matching and grouping when there is no CVE."
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "severity": {
+      "enum": ["critical", "high", "medium", "low", "info"],
+      "description": "Canonical scale. Producers map their own scales; see docs/contracts/finding.v1.md §4."
+    },
+    "cvss": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["version", "vector", "score", "source"],
+      "properties": {
+        "version": { "enum": ["2.0", "3.0", "3.1", "4.0"] },
+        "vector": { "type": "string", "maxLength": 200 },
+        "score": { "type": "number", "minimum": 0, "maximum": 10 },
+        "source": {
+          "type": "string",
+          "description": "Where the score came from: `nvd`, `vendor:<name>`, `tool` (computed by the producer), or `imported:<scanner>`."
+        }
+      }
+    },
+    "cves": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^CVE-[0-9]{4}-[0-9]{4,}$" }
+    },
+    "cwe": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^CWE-[1-9][0-9]*$" },
+      "description": "Added in 1.1. CWE ids for the weakness, as `CWE-<n>`, most specific first: the first entry is the primary CWE. Empty array when the producer has no mapping. Producers take it from their rule catalogue unless the check reports a more specific one."
+    },
+    "kev": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["listed"],
+      "description": "CISA KEV status of any CVE in `cves`. null means not looked up.",
+      "properties": {
+        "listed": { "type": "boolean" },
+        "dateAdded": { "type": ["string", "null"], "format": "date" },
+        "dueDate": { "type": ["string", "null"], "format": "date" },
+        "knownRansomwareUse": { "type": ["boolean", "null"] }
+      }
+    },
+    "epss": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["score", "percentile", "date"],
+      "description": "Highest EPSS among `cves`, with the scoring date. null means not looked up or no CVE.",
+      "properties": {
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "percentile": { "type": "number", "minimum": 0, "maximum": 1 },
+        "date": { "type": "string", "format": "date" }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "host"],
+      "properties": {
+        "id": { "type": ["string", "null"], "description": "Producer's asset ID, if it has an asset model." },
+        "host": { "type": "string", "minLength": 1, "description": "Hostname or IP literal as scanned." },
+        "port": { "type": ["integer", "null"], "minimum": 0, "maximum": 65535, "description": "Set it whenever it is known, including for web findings (the port in `url`): consumers such as IAV resolve the target by host and port." },
+        "url": { "type": ["string", "null"], "description": "For web findings: the URL with the issue. Credentials and session tokens are stripped." },
+        "httpMethod": { "type": ["string", "null"], "pattern": "^[A-Z]{3,10}$", "description": "Added in 1.1. For web findings, the HTTP method of the request that showed the issue, upper case (`GET`, `POST`, …). null when not applicable. Not the top-level `method`, which says how the finding was detected." },
+        "parameter": { "type": ["string", "null"], "maxLength": 500, "description": "Added in 1.1. For web findings, the name of the parameter the issue is in (a query, body, header or cookie name, or a named path segment), as the application uses it. null when the issue isn't tied to one parameter. With `httpMethod` and the path of `url`, it locates the issue: method + path + parameter." }
+      }
+    },
+    "method": {
+      "enum": ["authenticated", "remote-check", "banner", "imported"],
+      "description": "How it was detected. authenticated: from data collected with credentials (packages, KBs, config). remote-check: a protocol- or behaviour-level test against the service. banner: inferred from a self-reported version only. imported: taken from another scanner's report and not yet re-verified."
+    },
+    "confidence": {
+      "enum": ["confirmed", "probable", "possible"],
+      "description": "confirmed: directly demonstrated or proven by authoritative data. probable: strong indirect evidence. possible: weak or unverified evidence. `banner` findings are never `confirmed`; `imported` findings are `possible` until verified."
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "summary"],
+        "properties": {
+          "kind": { "enum": ["http-exchange", "banner", "package", "command-output", "tls-handshake", "screenshot", "poc-run", "import-record", "text"] },
+          "summary": { "type": "string", "maxLength": 2000 },
+          "content": { "type": ["string", "null"], "description": "Raw evidence with secrets, cookies and auth headers redacted before export." },
+          "contentType": { "type": ["string", "null"] },
+          "capturedAt": { "type": ["string", "null"], "format": "date-time" },
+          "redacted": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 1000 },
+      "description": "What this finding does NOT establish, e.g. 'Version inferred from banner; distro backports not checked'. Empty array means none stated."
+    },
+    "state": {
+      "enum": ["new", "open", "fixed", "reopened"],
+      "description": "new: first seen in this scan. open: seen before and still present. fixed: absent from a scan that covered it (a verification rescan or a full scan with the same coverage). reopened: was fixed and has been seen again."
+    },
+    "exception": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["type", "owner", "reason", "expires"],
+      "description": "PROPOSED ADDITION. Active accepted-risk or false-positive decision. The finding keeps its state; an expired exception is ignored.",
+      "properties": {
+        "type": { "enum": ["accepted-risk", "false-positive"] },
+        "owner": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 },
+        "expires": { "type": "string", "format": "date" },
+        "createdAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "import": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["scanner"],
+      "description": "PROPOSED ADDITION. Present when the finding came from a third-party report (method `imported`, or a verified import).",
+      "properties": {
+        "scanner": { "enum": ["qualys", "nessus", "burp", "other"] },
+        "pluginId": { "type": ["string", "null"] },
+        "originalSeverity": { "type": ["string", "null"] },
+        "reportName": { "type": ["string", "null"] },
+        "verification": { "enum": ["unverified", "confirmed", "not-reproduced", "inconclusive"] }
+      }
+    },
+    "firstSeen": { "type": "string", "format": "date-time" },
+    "lastSeen": { "type": "string", "format": "date-time" },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "enum": ["kanine", "sero"] },
+        "version": { "type": "string", "minLength": 1 },
+        "scanId": { "type": ["string", "null"] },
+        "signatureMode": { "enum": ["announced", "quiet", null] },
+        "runToken": { "type": ["string", "null"], "pattern": "^[a-z][0-9a-f]{8}$" }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Tool-specific data the contract doesn't cover, namespaced by tool name (`extensions.kanine`, `extensions.sero`). Consumers must not depend on it.",
+      "propertyNames": { "enum": ["kanine", "sero"] }
+    }
+  }
+}

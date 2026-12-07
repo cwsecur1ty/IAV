@@ -65,6 +65,11 @@ DEFAULTS = {
 }
 LAB_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")
 INSTANCE_RE = re.compile(r"^[a-z2-7]{6}$")
+RUN_RE = re.compile(r"^r_[a-z2-7]{6}$")
+RUNS_DIR = Path.home() / ".iav" / "runs"
+# Exit code for API and connection errors. Benchmark commands use 2 (an infrastructure error, benchmark.md §7)
+# so a CI job can tell a broken run from a threshold that failed (1).
+API_FAIL_CODE = 1
 
 
 def fail(msg: str, code: int = 1) -> None:
@@ -717,38 +722,43 @@ def write_token(token: str) -> None:
         fh.write(token + "\n")
 
 
-def api(method: str, path: str, body: dict | None = None, token: str | None = None) -> dict | list | None:
+def api(method: str, path: str, body: dict | None = None, token: str | None = None, raw: bytes | None = None,
+        text: bool = False, timeout: int = 30) -> dict | list | str | None:
+    """Call IAV's API. `raw` sends bytes as the JSON body unchanged (finding submissions: a JSON document or
+    JSON Lines); `text` returns the response body as text (Markdown reports)."""
     url = base_url()
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "text/markdown" if text else "application/json"}
     data = None
     if method != "GET":
         headers["Content-Type"] = "application/json"
         headers["Origin"] = url  # the API checks Origin on every state change
-        data = json.dumps(body or {}).encode()
+        data = raw if raw is not None else json.dumps(body or {}).encode()
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url + path, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 — our own loopback URL
-            raw = resp.read()
-            return json.loads(raw) if raw else None
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 — our own loopback URL
+            payload = resp.read()
+            if text:
+                return payload.decode("utf-8")
+            return json.loads(payload) if payload else None
     except urllib.error.HTTPError as exc:
         try:
             detail = json.loads(exc.read()).get("detail", exc.reason)
         except ValueError:
             detail = exc.reason
         if exc.code == 401 and token:
-            fail(f"{detail} Your token is missing or expired: run `iav login`.")
-        fail(f"{method} {path}: HTTP {exc.code}: {detail}")
+            fail(f"{detail} Your token is missing or expired: run `iav login`.", API_FAIL_CODE)
+        fail(f"{method} {path.split('?')[0]}: HTTP {exc.code}: {detail}", API_FAIL_CODE)
     except urllib.error.URLError as exc:
-        fail(f"can't reach IAV at {url} ({exc.reason}) — is it up? (`iav up`)")
+        fail(f"can't reach IAV at {url} ({exc.reason}) — is it up? (`iav up`)", API_FAIL_CODE)
     raise AssertionError
 
 
 def need_token() -> str:
     token = read_token()
     if not token:
-        fail("not signed in — run `iav login` first")
+        fail("not signed in — run `iav login` first", API_FAIL_CODE)
     return token
 
 
@@ -861,6 +871,181 @@ def instance_cmd(action: str):
         print(f"{inst['id']}: {inst['status']}{expiry}")
     return handler
 
+
+
+# --- benchmark runs (slice 2A; benchmark.md §6.2, §7) --------------------------------------------------
+# Exit codes: 0 done (thresholds met), 1 a threshold failed or records were rejected, 2 infrastructure error.
+THRESHOLD_RE = re.compile(r"^(precision|recall|f1|precisionDecoysOnly)(?:\[method=([a-z-]+)\])?=([0-9.]+)$")
+
+
+def bench_mode() -> None:
+    global API_FAIL_CODE
+    API_FAIL_CODE = 2
+
+
+def check_run(run_id: str) -> None:
+    if not RUN_RE.fullmatch(run_id):
+        fail(f"bad run id: {run_id} (expected r_ and 6 letters or digits)", 2)
+
+
+def write_targets(doc: dict, out: Path) -> tuple[Path, Path]:
+    """targets.json (the run's targets document) and targets.txt (one URL, or host:port, per line)."""
+    out.mkdir(parents=True, exist_ok=True)
+    js, txt = out / "targets.json", out / "targets.txt"
+    js.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    txt.write_text("".join((t["url"] or f"{t['host']}:{t['port']}") + "\n" for t in doc["targets"]),
+                   encoding="utf-8")
+    return js, txt
+
+
+def show_runs(runs: list) -> None:
+    if not runs:
+        print("no runs")
+        return
+    print(f"{'RUN':<9} {'STATUS':<8} {'SUITE':<14} {'LEFT':<8} {'FINDINGS':<9} INSTANCES")
+    for r in runs:
+        left = fmt_left(r.get("expiresAt")) if r["status"] in ("starting", "ready") else "-"
+        insts = ", ".join(f"{i['instance']} {i['lab']}" + (" (control)" if i["control"] else "")
+                          for i in r["instances"])
+        print(f"{r['id']:<9} {r['status']:<8} {r['suite']:<14} {left:<8} {r['findings']:<9} {insts}")
+
+
+def cmd_bench_run(args: argparse.Namespace) -> None:
+    bench_mode()
+    if not args.external:
+        fail("containerised runs come with slice 2D; use --external", 2)
+    if not LAB_ID_RE.fullmatch(args.suite):
+        fail(f"bad suite name: {args.suite}", 2)
+    token = need_token()
+    body = {"suite": args.suite, "mode": "external", "withControls": args.with_controls,
+            **({"timeoutMinutes": args.timeout} if args.timeout else {}),
+            **({"labs": args.labs.split(",")} if args.labs else {})}
+    run = api("POST", "/api/runs", body, token=token, timeout=120)
+    print(f"run {run['id']}: {run['suite']}, external, {len(run['instances'])} instance(s), "
+          f"expires {run['expiresAt']}")
+    for i in run["instances"]:
+        print(f"  {i['instance']}  {i['lab']} {i['labVersion']} ({i['variant']})")
+    if args.no_wait:
+        return
+    deadline = time.monotonic() + args.wait_timeout
+    while run["status"] == "starting" and time.monotonic() < deadline:
+        time.sleep(2)
+        run = api("GET", f"/api/runs/{run['id']}", token=token)
+    if run["status"] != "ready":
+        fail(f"run {run['id']} is {run['status']}: {run.get('error') or 'not ready in time'}", 2)
+    doc = api("GET", f"/api/runs/{run['id']}/targets", token=token)
+    js, txt = write_targets(doc, Path(args.out) if args.out else RUNS_DIR / run["id"])
+    print(f"ready: {len(doc['targets'])} target(s), active until {doc['expiresAt']}")
+    for t in doc["targets"]:
+        print(f"  {t['url'] or t['host'] + ':' + str(t['port'])}  {t['lab']}/{t['service']}"
+              + (" (control)" if t["control"] else ""))
+    print(f"targets: {js}\n         {txt}")
+    print(f"next: scan the targets, then `iav bench submit --run {run['id']} <findings file>`, "
+          f"`iav bench report {run['id']}` and `iav bench end {run['id']}`")
+
+
+def cmd_bench_submit(args: argparse.Namespace) -> None:
+    bench_mode()
+    check_run(args.run)
+    token = need_token()
+    rejected_any = False
+    for name in args.files:
+        try:
+            data = Path(name).read_bytes()
+        except OSError as exc:
+            fail(f"can't read {name}: {exc.strerror}", 2)
+        res = api("POST", f"/api/runs/{args.run}/findings?adapter={args.adapter}", token=token, raw=data,
+                  timeout=300)
+        print(f"{name}: submission {res['n']}: {res['accepted']} accepted, {res['rejected']} rejected")
+        for err in res.get("errors", [])[:10]:
+            print(f"  record {err['record']}: {'; '.join(err['errors'])}")
+        rejected_any = rejected_any or res["rejected"] > 0
+    if rejected_any:
+        sys.exit(1)
+
+
+def cmd_bench_status(args: argparse.Namespace) -> None:
+    """Starting and ready runs (--all: every run), or one run with --run. With --json, `active` is true while a
+    run is ready: Tooling's C0-12 counts a run's targets as development targets only then."""
+    bench_mode()
+    token = need_token()
+    if args.run:
+        check_run(args.run)
+        run = api("GET", f"/api/runs/{args.run}", token=token)
+        if args.json:
+            print(json.dumps(run, indent=2))
+        else:
+            show_runs([run])
+        return
+    runs = api("GET", "/api/runs", token=token)
+    if not args.all:
+        runs = [r for r in runs if r["status"] in ("starting", "ready")]
+    if args.json:
+        print(json.dumps({"active": any(r["active"] for r in runs), "runs": runs}, indent=2))
+    else:
+        show_runs(runs)
+
+
+def parse_thresholds(spec: str) -> list[tuple[str, str | None, float]]:
+    out = []
+    for part in filter(None, (p.strip() for p in spec.split(","))):
+        m = THRESHOLD_RE.fullmatch(part)
+        if not m:
+            fail(f"bad threshold {part!r}: use e.g. recall=0.8 or recall[method=authenticated]=0.9", 2)
+        out.append((m[1], m[2], float(m[3])))
+    return out
+
+
+def check_thresholds(report: dict, thresholds: list[tuple[str, str | None, float]],
+                     max_fp_decoy: int | None) -> list[str]:
+    """The thresholds the report misses (an empty list means all met). A metric with no data misses."""
+    failed = []
+    for metric, method, minimum in thresholds:
+        if method:
+            value = (report["breakdowns"]["byMethod"].get(method) or {}).get(metric)
+            label = f"{metric}[method={method}]"
+        else:
+            value, label = report["metrics"].get(metric), metric
+        if value is None or value < minimum:
+            failed.append(f"{label} {'(no data)' if value is None else value} < {minimum}")
+    if max_fp_decoy is not None and report["metrics"]["fpDecoy"] > max_fp_decoy:
+        failed.append(f"fpDecoy {report['metrics']['fpDecoy']} > {max_fp_decoy}")
+    return failed
+
+
+def cmd_bench_report(args: argparse.Namespace) -> None:
+    bench_mode()
+    check_run(args.run)
+    thresholds = parse_thresholds(args.fail_under or "")
+    token = need_token()
+    flags = "&".join(f"{k}=true" for k, v in (("strictCwe", args.strict_cwe), ("strictLocation", args.strict_location),
+                                              ("includeInfo", args.include_info)) if v)
+    query = f"?{flags}" if flags else ""
+    report = api("GET", f"/api/runs/{args.run}/report{query}", token=token, timeout=120)
+    if args.format == "md":
+        sep = "&" if query else "?"
+        text = api("GET", f"/api/runs/{args.run}/report{query}{sep}format=md", token=token, text=True, timeout=120)
+    else:
+        text = json.dumps(report, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        m = report["metrics"]
+        print(f"{args.out}: precision {m['precision']}, recall {m['recall']}, F1 {m['f1']} "
+              f"(TP {m['tp']}, FP {m['fp']}, FN {m['fn']})")
+    else:
+        sys.stdout.write(text)
+    failed = check_thresholds(report, thresholds, args.max_fp_decoy)
+    for line in failed:
+        print(f"iav: threshold failed: {line}", file=sys.stderr)
+    if failed:
+        sys.exit(1)
+
+
+def cmd_bench_end(args: argparse.Namespace) -> None:
+    bench_mode()
+    check_run(args.run)
+    run = api("POST", f"/api/runs/{args.run}/end", {}, token=need_token())
+    print(f"run {run['id']}: {run['status']} ({run['endReason']}); its instances are being removed")
 
 
 # --- first run and lab tests (slice 1C) ----------------------------------------------------------------
@@ -1083,6 +1268,42 @@ def main() -> None:
         if action == "extend":
             p.add_argument("--minutes", type=int)
         p.set_defaults(fn=instance_cmd(action))
+    p = sub.add_parser("bench", help="benchmark runs (external mode): run, submit, status, report, end")
+    bench_sub = p.add_subparsers(dest="bench_cmd", required=True)
+    b = bench_sub.add_parser("run", help="launch a suite and write its targets file")
+    b.add_argument("--suite", required=True)
+    b.add_argument("--external", action="store_true", help="scan from outside IAV (the only mode until 2D)")
+    b.add_argument("--with-controls", action="store_true", help="also launch every patched control")
+    b.add_argument("--timeout", type=int, help="minutes until the run ends and its instances go (default 60)")
+    b.add_argument("--labs", help="only these labs of the suite, comma-separated")
+    b.add_argument("--out", help="directory for targets.json and targets.txt (default: ~/.iav/runs/<run>)")
+    b.add_argument("--wait", action="store_true", help="wait until the run is ready (the default)")
+    b.add_argument("--no-wait", action="store_true", help="return once the run is created")
+    b.add_argument("--wait-timeout", type=int, default=600, help="seconds to wait for the run to be ready")
+    b.set_defaults(fn=cmd_bench_run)
+    b = bench_sub.add_parser("submit", help="submit a scanner's findings to a run")
+    b.add_argument("--run", required=True)
+    b.add_argument("--adapter", default="finding.v1", choices=["finding.v1"])
+    b.add_argument("files", nargs="+")
+    b.set_defaults(fn=cmd_bench_submit)
+    b = bench_sub.add_parser("status", help="show starting and ready runs (or one with --run)")
+    b.add_argument("--run")
+    b.add_argument("--all", action="store_true", help="include ended and failed runs")
+    b.add_argument("--json", action="store_true")
+    b.set_defaults(fn=cmd_bench_status)
+    b = bench_sub.add_parser("report", help="score a run: iav.bench-report.v1 JSON or Markdown")
+    b.add_argument("run")
+    b.add_argument("--format", choices=["json", "md"], default="json")
+    b.add_argument("--out", help="write the report to this file instead of stdout")
+    b.add_argument("--fail-under", help="e.g. precision=0.95,recall=0.8,recall[method=authenticated]=0.9")
+    b.add_argument("--max-fp-decoy", type=int)
+    b.add_argument("--strict-cwe", action="store_true", help="match on CWE only (no CVE keys, no rule IDs)")
+    b.add_argument("--strict-location", action="store_true", help="a weaker match is no match")
+    b.add_argument("--include-info", action="store_true", help="score severity-info findings too")
+    b.set_defaults(fn=cmd_bench_report)
+    b = bench_sub.add_parser("end", help="end a run and remove its instances")
+    b.add_argument("run")
+    b.set_defaults(fn=cmd_bench_end)
     args = parser.parse_args()
     args.fn(args)
 
