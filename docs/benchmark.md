@@ -1,7 +1,9 @@
 # Benchmark mode
 
-Status: **Phase 0 design.** Phase 2 builds it (D0-8 swapped Phases 2 and 3; slices in the
-[roadmap](roadmap.md)). Ground-truth fields are defined in
+Status: **Phase 2.** Slice 2A has been built and is waiting for its gate review (2026-12-07). It covers
+external-mode runs, the finding.v1 1.1 adapter, matching (§4), scoring (§5), reports and the `iav bench` CLI
+(§7). Containerised runs, the callback catcher, comparison and triage come in later slices. The slices are in
+the [roadmap](roadmap.md); D0-8 swapped Phases 2 and 3. Ground-truth fields are defined in
 [lab-format.md](lab-format.md) §7; this doc defines how findings are matched and scored, the scanner
 adapters, the CLI/CI interface, and how IAV could become the accuracy lab for Kanine and Sero.
 
@@ -26,12 +28,50 @@ New run ─► pin (suite → labs@version, image digests, variants) ─► laun
   `patched` control, which turns its `expected[]` into decoys (lab-format §5). Controls are where
   banner-only detection gets caught out.
 
+**Run statuses** (2A). A run moves `starting` → `ready` → `ended`, or ends as `failed`.
+
+- **starting:** its instances are launching.
+- **ready:** every instance is running. The run has targets and accepts findings.
+- **ended:** the run ended, with one of these end reasons:
+  - `user`: someone ran `iav bench end` or `POST /api/runs/{id}/end`;
+  - `expired`: its timeout passed;
+  - `instance-stopped`: one of its instances stopped or was removed.
+- **failed:** an instance failed to launch, or the launch was refused (for example, for capacity). Any
+  instance already started is removed.
+
+Each run has a timeout: `--timeout` minutes, 60 by default. It must lie between the minimum instance TTL and
+the lowest maximum TTL among the run's labs. When a run ends, its instances are removed.
+
+When a run starts, it snapshots each instance's effective ground truth: the lab version and variant, the
+`expected`, `mustNotReport`, `tolerate` and `allow` entries, with a control's `expected` already turned into
+decoys, and the flag ids. Reports are scored against that snapshot, so they can be recomputed after the
+instances are gone.
+
+Findings are accepted while a run is `ready`, and also after it has `ended`. They are never accepted while it
+is `starting`, or once it has `failed`. A run holds at most 100,000 findings.
+
 ## 2. Targets and networks
 
 | Mode | What the scanner sees | Target → service mapping |
 |---|---|---|
 | **Containerised** | IAV runs the scanner image on an internal **benchmark network** `iav-bench-<run>`. Every *exposed* lab service joins it with a static IP from `192.0.2.0/24` (RFC 5737) and the name `<lab>-<svc>.lab.example.com` (RFC 2606). Back-tier services (e.g. a database reachable only from the app) stay on their private instance networks | IP / name → (instance, service) from the run's address table |
 | **External** | Every exposed service — **HTTP included** — is published on `127.0.0.1:<port>`, because host tools on Windows can't resolve `*.localhost` (spike e). IAV writes `targets.json` / `targets.txt` and waits for an upload or an API push | `127.0.0.1:<port>` → (instance, service); `<inst>-<svc>.iav.localhost` also accepted |
+
+**The targets document** (2A, external mode) is `GET /api/runs/{id}/targets`, schema `iav.bench-targets.v1`.
+It exists only while the run is `ready`. It carries:
+
+- `run`, `suite`, `mode`, `active` and `expiresAt`;
+- `catcher`: `null` until 2B's callback catcher exists;
+- one target per exposed service, with `lab`, `labVersion`, `variant`, `control`, `instance`, `service`,
+  `protocol`, `host`, `port` and `url`. `url` is `null` for TCP services;
+- `name`, the `<inst>-<svc>.iav.localhost` browser name, for HTTP services.
+
+`iav bench run` writes the targets document as `targets.json`, plus a `targets.txt` with one line per target:
+the URL, or `host:port`. Both go to `~/.iav/runs/<run>/`, or to `--out`.
+
+A run's id and expiry in the targets file, together with `iav bench status`, are how Tooling checks that a run
+is active (its C0-12). The rule itself is Tooling's. `iav bench status --json` prints
+`{"active": true|false, "runs": [...]}`: the starting and ready runs, with `active` true while one is `ready`. `GET /api/runs?active=true` lists only `ready` runs.
 
 The address and name conventions are chosen to match **Tooling's existing scope rules** (Kanine's proposed
 CLAUDE.md allows `*.lab.example.com` and `192.0.2.0/24`), so containerised Kanine runs need no Tooling change.
@@ -86,8 +126,22 @@ default):
      but flagged, and reports show the count of weaker matches separately. A finding with a **different**
      method doesn't match (Cameron, 2026-11-29). Example: on `acme-shop-sqli`, CWE-89 on `GET /login` with
      `username` doesn't match the `POST /login` entry.
-4. **Assignment.** If `f` matches several entries, it is assigned to the most specific one (param > path >
-   service). Further findings matching an already-matched `E` are **duplicates** (neither TP nor FP).
+4. **Assignment**, in two passes. **Exact matches win** (Cameron, 2A review, 2026-12-08):
+   1. **Exact matches first.** Every finding that matches at least one entry exactly is assigned to the most
+      specific of those entries (param > path > service), then the earliest in `expected[]`. Its weaker
+      matches are ignored.
+   2. **Then weaker matches, only for entries still unmatched.** A finding with only weaker matches is
+      assigned to the most specific, then earliest, of its entries that no finding matched exactly in pass 1.
+      If pass 1 matched all of them, it's a duplicate of the most specific one (below).
+
+   So a weaker match never takes an entry from a finding that matches another entry exactly. For example, a
+   finding on `/p` with no parameter is a weaker match for a param-level entry on `/p` but an exact one for a
+   path-level entry on `/p`: it goes to the path-level entry, and the param-level entry is an FN unless
+   another finding matches it. Pass 2 looks only at what pass 1 matched, so the entry a weaker finding goes to
+   doesn't depend on the other weaker findings or on the order they were submitted in.
+
+   One finding stands for each matched `E`: an exact match if there is one, otherwise the earliest one
+   submitted. Every other finding assigned to `E` is a **TP duplicate**, neither a TP nor an FP.
 5. **Unmatched findings** are checked in order, with the same key order as step 2:
    `mustNotReport` (incl. control-variant decoys) → **FP (decoy)**, confirmed, can't be triaged as valid ·
    `tolerate` with method listed and confidence ≤ `maxConfidence` → **tolerated** (not scored); above it →
@@ -101,6 +155,15 @@ default):
    Phase 2 also a Trivy or Grype scan of every lab image at its pinned digest, run in CI and recorded as
    incidental ground truth, because authenticated checks (Sero) report real package CVEs that hand-written
    ground truth can't keep up with.
+
+   **FP groups** (F6; Cameron, 2026-12-06; [benchmark-boxes.md](benchmark-boxes.md)). Each FP group counts as
+   one FP:
+   - findings that hit the same `mustNotReport` entry form one group;
+   - so do findings that hit the same `tolerate` entry above its `maxConfidence`;
+   - untriaged FPs group by (instance, service, HTTP method, normalised path, param, primary key). The
+     primary key is the finding's first CVE, or else its first CWE, or else its rule ID.
+
+   The first finding in a group is the FP. The rest are **FP duplicates**.
 6. **FN** = every `E` with no assigned finding.
 
 ## 5. Scoring
@@ -109,13 +172,14 @@ default):
 |---|---|
 | TP / FN | Matched / unmatched `expected[]` entries (unique) |
 | Weaker matches | TPs whose finding lacked the parameter or the HTTP method the entry sets (step 3). They count as TPs, and every report also shows how many there are, separately (Cameron, 2026-11-29) |
-| FP | FP (decoy) + FP (untriaged). Reports also show precision on decoys only, so untriaged noise is visible separately |
+| FP | FP (decoy) + FP (untriaged), one per FP group (§4 step 5). Reports also show precision on decoys only, so untriaged noise is visible separately |
+| Duplicates | Every finding after the first in a TP or FP group (§4 steps 4–5; F6). Duplicates count as neither TP nor FP, so precision and recall use the deduplicated counts. Reports show the total, split into TP and FP duplicates |
 | Precision, recall, F1 | Usual definitions over TP/FP/FN |
 | Breakdowns | By **lab category**, by **CWE** (TP/FN by the entry's first CWE, FP by the reported CWE), by **detection method** (TP/FP by the finding's `method`; FN counted under every method in `E.detectableBy`), by lab, by severity, and a **(tool × method)** table matching Tooling's lab report |
-| Confidence calibration | Precision per reported confidence (`confirmed` should be ~1.0). This is how the lab rewards honest labels |
+| Confidence calibration | Precision per reported confidence (`confirmed` should be ~1.0). Every matched or FP finding counts here, duplicates included, because calibration is about each label the scanner gave. This is how the lab rewards honest labels |
 | Flags captured | Every `IAV{[0-9a-f]{32}}` in `evidenceText`, checked against the HMAC-derived flags of the run's instances. Proof of confirmed exploitation, needing no contract change |
-| Time to first finding | First TP's `firstSeen` minus scanner start; plus duration and findings/minute |
-| Comparison | vs the previous run of the same suite + scanner: newly found (FN→TP), newly missed (TP→FN), new FPs, resolved FPs. Labs whose version changed are marked "ground truth changed" and excluded from the deltas unless re-scored |
+| Time to first finding | First TP's `firstSeen` minus scanner start; plus duration and findings/minute. 2A reports `readyAt` and the first finding's and the first TP's `firstSeen`. The scanner's start time comes with containerised runs (2D) |
+| Comparison (2E) | vs the previous run of the same suite + scanner: newly found (FN→TP), newly missed (TP→FN), new FPs, resolved FPs. Labs whose version changed are marked "ground truth changed" and excluded from the deltas unless re-scored |
 
 **Triage.** An FP (untriaged) can be marked *false positive* (stays FP; optionally proposed as a new decoy with
 `regression:`), or *valid*, which proposes an `expected[]` entry and a **MINOR** version bump of the lab
@@ -136,6 +200,31 @@ default):
 
 Each adapter ships with recorded fixtures and golden tests; adapters never execute anything from the report.
 
+**The finding.v1 adapter** (2A). It is the only adapter in 2A.
+
+- A submission is a JSON array of records, `{"findings": [...]}`, a single record, or JSON Lines. It may be
+  up to 32 MiB and 50,000 records.
+- Each record is validated against IAV's copy of the schema (below). A record that fails is rejected and
+  reported by its index, with at most 10 errors. Errors name the failing field and rule but never quote the
+  record's values, because those can include evidence. The other records are accepted.
+- A record whose `schemaVersion` is newer than 1.1 is rejected.
+- Golden tests run on fixtures written for IAV, in `api/tests/fixtures/bench/`.
+
+**IAV's copy of the schema** (Cameron, 2026-11-29) is `schemas/vendor/finding.v1.schema.json`. The API image
+carries it at `/opt/iav/schemas/vendor/finding.v1.schema.json`, or at `IAV_FINDING_SCHEMA_PATH` if set.
+
+- Source: Tooling's private repo, `docs/contracts/finding.v1.schema.json` at commit
+  `91b8a510b18708907beb442fdc2736929cbeadd1`, finding.v1 version 1.1.
+- **Tooling owns it.** IAV never edits the copy. A newer 1.x replaces it whole.
+- Its only added line is a `$comment` header with the source, commit, version and the SHA-256 of the
+  copied file.
+- `api/tests/test_finding_schema_copy.py` fails in any of these cases:
+  - the copy was edited;
+  - the header's version disagrees with the schema's own;
+  - a version's fields are missing;
+  - the version is one the test doesn't know yet.
+- The copy was reviewed for real examples, hostnames and internal names before it was committed.
+
 **Nuclei CVE ids (checked for D1-16, nuclei-templates v10.5.3):** 4,877 of the 4,879 templates under
 `*/cves/` use the CVE as their template ID; 4,658 carry `info.classification.cve-id` and 4,483 `cwe-id`. The
 rest have no `classification` block — among them the four Redis Lua templates (CVE-2025-49844/46817/46818/
@@ -150,8 +239,10 @@ rest have no `classification` block — among them the four Redis Lua templates 
   fixtures**, so no scanner needs the internet), limits, and a run-scoped token for pushing results to the
   API. No egress, no host mounts. Each run's metadata records the scanner's rule or template release
   alongside its image digest — for Nuclei, the nuclei-templates release tag (D1-17).
-- **External.** `iav bench run --external` launches the suite on `127.0.0.1` ports, prints the targets file
-  path and a run token, and waits (with a timeout) for `iav bench submit` or `POST /api/runs/{id}/findings`.
+- **External** (2A). `iav bench run --external` launches the suite on `127.0.0.1` ports and waits until the run
+  is ready. It then writes `targets.json` and `targets.txt` (§2) and prints their paths. Findings come in by
+  `iav bench submit` or `POST /api/runs/{id}/findings`, until the run's timeout. In 2A they are sent with the
+  user's own session token. Run-scoped tokens come with containerised runs (2D).
 
 ### 6.3 Contract gaps in `finding.v1`
 
@@ -181,6 +272,24 @@ catcher; and Kanine's finding.v1 1.1 export is part of Tooling's slice 1C.
 
 ## 7. CLI and CI
 
+**Built in 2A** (external mode):
+
+```powershell
+iav bench run --suite web-core --external --with-controls --timeout 60   # writes ~/.iav/runs/<run>/targets.*
+iav bench status                      # active runs; --run R for one run; --all; --json for scripts
+iav bench submit --run r_k2q7ma .\kanine-findings.jsonl                  # --adapter finding.v1 (the default)
+iav bench report r_k2q7ma --format md --out report.md --fail-under "precision=0.95,recall=0.8" --max-fp-decoy 0
+iav bench end r_k2q7ma                # ends the run and removes its instances
+```
+
+- `--fail-under` takes `precision`, `recall`, `f1` and `precisionDecoysOnly`, each optionally per detection
+  method, for example `recall[method=authenticated]=0.9`.
+- A metric with no data, such as precision with no findings, fails its threshold.
+- `--strict-cwe`, `--strict-location` and `--include-info` set the §4 options for that report.
+- `iav bench submit` exits `1` if any record was rejected.
+
+**Planned** (containerised runs in 2D; other adapters, `compare` and `--baseline` in later slices):
+
 ```powershell
 # containerised, fail the build under thresholds (spec example)
 iav bench run --suite web-core --scanner kanine --fail-under recall=0.8 --out report.json
@@ -190,15 +299,14 @@ iav bench run --suite services-core --scanner sero --with-controls `
   --fail-under "precision=0.95,recall[method=authenticated]=0.9" --max-fp-decoy 0
 
 # external mode: launch, then submit from any tool
-iav bench run --suite web-core --external --wait
-iav bench submit --run r_8k2q --adapter sarif .\scan.sarif
+iav bench submit --run r_k2q7ma --adapter sarif .\scan.sarif
 
-iav bench compare r_8k2p r_8k2q
-iav bench report r_8k2q --format md > report.md
+iav bench compare r_k2q7m4 r_k2q7ma
 ```
 
 Exit codes: `0` thresholds met · `1` a threshold failed · `2` infrastructure error (launch, scanner crash,
-timeout) · `3` ground truth changed against the baseline run (only when `--baseline` is given).
+timeout) · `3` ground truth changed against the baseline run (only when `--baseline` is given). In 2A, `2` also
+covers a bad argument, an API or connection error and a run that failed or wasn't ready in time.
 
 **GitHub Actions** (Linux): the workflow starts IAV from a pinned release compose file, `iav login
 --token $IAV_TOKEN`, runs `iav bench run …` with the scanner image built in the same job, and uploads
@@ -208,6 +316,19 @@ timeout) · `3` ground truth changed against the baseline run (only when `--base
 **Report formats:** `iav.bench-report.v1` JSON (run metadata, pins — image digests and rule/template
 releases such as the nuclei-templates tag (D1-17) — metrics, breakdowns, every finding with its outcome) and Markdown (score header, tables, FP/FN lists) — the same content as the Run detail
 screen ([wireframe](wireframes/benchmark-run.html)).
+
+The 2A report (`GET /api/runs/{id}/report`, `?format=md` for Markdown) has these parts:
+
+- `run`, `pins` and `options`;
+- `scanners`: each tool with its versions, run tokens and adapters;
+- `submissions`;
+- `metrics`, `breakdowns`, `calibration`, `flagsCaptured` and `timing`;
+- `findings`: one row per finding, with its outcome, matched entry, weaker-match reasons and duplicate links;
+- `falseNegatives`.
+
+Reports never carry evidence or flag values. `flagsCaptured` names the flag, never its value. Scanner text in
+the Markdown report is escaped: `|`, `<`, `>`, backticks and newlines, with each cell capped at 200
+characters.
 
 ## 8. IAV as the accuracy lab for Kanine and Sero
 

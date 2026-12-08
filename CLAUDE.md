@@ -87,6 +87,10 @@ decision log.
 - **Scripted doc edits:** after any scripted edit to docs (a regex, a script, a bulk rename), run
   `git diff --stat` and check for unexpected deletions before committing — a deletion count far above the
   insertions means the script dropped text (push review, after a script truncated `phase-1c-review.md`).
+- **Mutation tests:** never mutate a real file in place, not even with a backup. Copy what the test needs into a
+  fresh temp directory **outside the repo** (Claude's scratchpad), mutate the copies there, and delete the
+  directory afterwards. The repo's files are only read, so a crash can't leave the repo dirty (2026-11-29, after
+  a crash during the finding.v1 schema-copy mutation test).
 - **Git outside IAV** (e.g. `%USERPROFILE%\Tooling`, which we may read but never modify): every git command
   uses `git --no-optional-locks …` (also `status`, `log`, `diff`), so it never writes `.git/index` (1C review).
 - **UI:** the wireframe CSS (`web/src/styles/wire.css`) instead of Tailwind; **no hand-rolled interactive
@@ -118,19 +122,20 @@ decision log.
 | `docs/spec.md` | The original spec, verbatim |
 | `docs/architecture.md` | Stack and orchestration decisions |
 | `docs/lab-format.md`, `schemas/lab.v1.json` | Lab manifest, compose conventions, linter, solver contract, ground truth |
+| `schemas/vendor/` | Copies of schemas others own, never edited here: finding.v1 (Tooling's; benchmark §6.1) |
 | `docs/security-model.md` | Threat model with phase per mitigation |
 | `docs/catalogue.md` | Built-in labs and external packs (with licences) |
 | `docs/benchmark.md` | Matching, scoring, adapters, CLI/CI |
 | `docs/ux.md`, `docs/wireframes/` | UX rationale and static wireframes |
 | `docs/environment.md` | Recorded environment and spike results |
 | `docs/api.md` | HTTP API contract (SPA and CLI) |
-| `api/` | FastAPI control plane (`iav_api/`), its Dockerfile and pytest suite |
+| `api/` | FastAPI control plane (`iav_api/`; benchmark runs, the finding.v1 adapter, matcher and scoring in `iav_api/bench/`), its Dockerfile and pytest suite |
 | `web/` | React + TypeScript SPA (built into the API image) |
 | `deploy/` | The Compose stack (`compose.yaml`), the edge (Traefik) and sidecar (HAProxy) images |
 | `labs/<id>/` | Built-in labs: `lab.yaml`, `compose.yaml`, `src/<service>/`, solver, writeup |
-| `tools/iav/`, `iav.ps1` | Host CLI: `up`, `down`, `status`, `doctor`, `setup`, `setup-code`, `login`, `labs build`, `lab test`, instance commands, `logs` |
+| `tools/iav/`, `iav.ps1` | Host CLI: `up`, `down`, `status`, `doctor`, `setup`, `setup-code`, `login`, `labs build`, `lab test`, instance commands, `logs`, `bench` (run, submit, status, report, end) |
 | `deploy/solver/` | The `iav-solver` image lab solvers run in (lab-format §6) |
 | `tests/integration/` | Integration tests against a live stack: isolation, socket-proxy deny, browser isolation, exposure, gate screenshots |
-| `.github/workflows/ci.yml`, `tools/ci/` | CI: gitleaks, ruff + pytest + tsc, image builds, `iav lab test`, integration tests |
+| `.github/workflows/ci.yml`, `tools/ci/` | CI: gitleaks, ruff + pytest + tsc, image builds, `iav lab test`, integration tests; `tools/ci/integration_local.py` runs them locally on a throwaway data volume and account |
 | `.gitleaks.toml`, `tools/git-hooks/` | Secret and machine-detail scanning (pre-commit hook and CI) |
 | `spikes/` | Throwaway experiments — never imported by product code |

@@ -1,7 +1,8 @@
-# HTTP API (Phase 1, slices 1A–1B)
+# HTTP API (Phase 1, slices 1A–1B; Phase 2, slice 2A)
 
 The SPA and the `iav` CLI talk to the API under `/api`. Everything is JSON except the event stream. This page
-is the contract; later slices add endpoints and list them here. 1B additions are marked **(1B)**.
+is the contract; later slices add endpoints and list them here. 1B additions are marked **(1B)**, and
+2A's benchmark runs **(2A)**.
 
 ## Conventions
 
@@ -40,6 +41,13 @@ is the contract; later slices add endpoints and list them here. 1B additions are
 | `GET /api/reconcile` **(1B)** | ✓ | — | Reconcile report (below). Read-only: **nothing is ever deleted** |
 | `POST /api/tickets` **(1B)** | ✓ | `{"purpose": "events"}` | `201 {"ticket": "…", "expiresIn": 30}` |
 | `GET /api/events?ticket=…` **(1B)** | ticket | — | `text/event-stream` (below) · `401` bad, used or expired ticket |
+| `GET /api/runs` **(2A)** | ✓ | — | `[Run]` summaries, newest first (last 100). `?active=true`: only runs whose `active` is true (`ready`). Listing refreshes unfinished runs first |
+| `POST /api/runs` **(2A)** | ✓ | `{"suite": "web-core", "mode": "external", "withControls": false, "timeoutMinutes": 60, "labs": ["acme-shop-sqli"]}` (all but `suite` optional) | `202 Run` (status `starting`) · `409` capacity guard · `422` unknown suite, a lab not in it, no benchmark-ready lab, or `timeoutMinutes` outside the run's range |
+| `GET /api/runs/{id}` **(2A)** | ✓ | — | `Run` · `404` |
+| `GET /api/runs/{id}/targets` **(2A)** | ✓ | — | Targets document (`iav.bench-targets.v1`, [benchmark §2](benchmark.md#2-targets-and-networks)) · `409` the run isn't `ready` |
+| `POST /api/runs/{id}/findings?adapter=finding.v1` **(2A)** | ✓ | The scanner's output as the body (`Content-Type: application/json`): a JSON array, `{"findings": [...]}`, one record or JSON Lines; UTF-8, at most 32 MiB and 50,000 records | `200 {"n", "adapter", "at", "accepted", "rejected", "errors": [{"record", "errors": [...]}]}` (first 50 rejected records; messages never quote values) · `409` the run is `starting` or `failed` · `413` too large · `422` not UTF-8, unparsable, unknown adapter, or over a run's 100,000 findings |
+| `GET /api/runs/{id}/report` **(2A)** | ✓ | `?format=json\|md`, `strictCwe`, `strictLocation`, `includeInfo` (booleans) | `iav.bench-report.v1` JSON, or `text/markdown` ([benchmark §7](benchmark.md#7-cli-and-ci)) · `409` the run is still `starting` |
+| `POST /api/runs/{id}/end` **(2A)** | ✓ | `{}` | `200 Run` (status `ended`, `endReason` `user`); its instances are being stopped · `409` already ended or failed |
 
 ### System
 
@@ -131,7 +139,8 @@ expected}` for every `proof: solver:<check>`), `solver` (path in the lab directo
       "inNetwork": "http://web:8080/"
     }
   ],
-  "images": [{"service": "web", "ref": "localhost/iav-lab-acme-shop-sqli-web@sha256:…"}]
+  "images": [{"service": "web", "ref": "localhost/iav-lab-acme-shop-sqli-web@sha256:…"}],
+  "run": null
 }
 ```
 
@@ -161,6 +170,41 @@ expected}` for every `proof: solver:<check>`), `solver` (path in the lab directo
   reset, stopped or expires.
 - **(1B)** `flags[]` lists the lab's flags (`id`, `points`, `location`) — **never values**. Values are derived
   per instance (lab-format §5) and checked by `iav lab test` (1C) and flag submission (Phase 4).
+- **(2A)** `run` is the id of the benchmark run that launched the instance, or null.
+
+### Run (2A)
+
+```json
+{
+  "id": "r_k2q7ma", "suite": "web-core", "mode": "external",
+  "status": "ready", "active": true, "error": null,
+  "createdAt": "2026-12-07T10:00:00Z", "readyAt": "2026-12-07T10:00:21Z", "endedAt": null,
+  "expiresAt": "2026-12-07T11:00:00Z", "endReason": null,
+  "withControls": true, "timeoutMinutes": 60,
+  "instances": [
+    {"instance": "k3f9q2", "lab": "acme-shop-sqli", "labVersion": "1.0.0", "variant": "vulnerable", "control": false},
+    {"instance": "m7d2xa", "lab": "acme-shop-sqli", "labVersion": "1.0.0", "variant": "patched", "control": true}
+  ],
+  "findings": 0,
+  "pins": [{"lab": "acme-shop-sqli", "labVersion": "1.0.0", "variant": "vulnerable", "control": false,
+            "instance": "k3f9q2", "images": [{"service": "web", "ref": "localhost/iav-lab-acme-shop-sqli-web@sha256:…"}]}],
+  "targets": [{"lab": "acme-shop-sqli", "labVersion": "1.0.0", "variant": "vulnerable", "control": false,
+               "instance": "k3f9q2", "service": "web", "protocol": "http", "host": "127.0.0.1", "port": 41200,
+               "url": "http://127.0.0.1:41200/", "name": "k3f9q2-web.iav.localhost"}],
+  "submissions": [],
+  "catcher": null
+}
+```
+
+- `status`: `starting` → `ready` → `ended`, or `failed`. `active` is true while the run is `ready`
+  ([benchmark §1](benchmark.md#1-run-lifecycle)).
+- `endReason`: `user`, `expired` or `instance-stopped`, and `failed` for a failed run (then `error` says why).
+- The list (`GET /api/runs`) leaves out `pins`, `targets`, `submissions` and `catcher`.
+- `targets` is empty unless the run is `ready`.
+- `submissions[]`: `{"n", "adapter", "at", "accepted", "rejected"}`.
+- `catcher` stays null until 2B's callback catcher.
+- Runs aren't per user yet: like instances, every signed-in user sees them. Run-scoped tokens come with
+  containerised runs (2D).
 
 ### Reconcile report (1B)
 

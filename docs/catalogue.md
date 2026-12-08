@@ -285,14 +285,15 @@ with no directory listing. The attacker has to fetch the known files (`HEAD`, `c
 
 | Suite | Labs | Purpose |
 |---|---|---|
-| `web-core` | 1–8, 15, 16 (Phase 2's first runs: 1, 15, 16) | Kanine web checks: injection, XSS, traversal, misconfig, SSRF, exposed version control |
-| `api-core` | 9–11 | Kanine API engine: BOLA, mass assignment, JWT, GraphQL |
-| `services-core` (was `network-services`; renamed 2026-11-29) | 12–14 (Phase 2's first runs: 12) | Sero: unauthenticated services, default/weak credentials, banner-vs-fix traps. Joystash's compatibility-banner trap exercises the tolerated outcome (D1-15) |
+| `web-core` | 1–8, 15, 16, 21, 22 (Phase 2's first runs: 1, 15, 16, 22) | Kanine web checks: injection, XSS, traversal, misconfig, SSRF, exposed version control, client-side secrets |
+| `api-core` | 9–11, 22 | Kanine API engine: BOLA, mass assignment, JWT, GraphQL |
+| `secrets-core` (2026-12-06) | 16, 20, 21, 22 | Secrets in git history and in HTTP responses: gitleaks- and trufflehog-style detection, with decoys that look like secrets ([benchmark-boxes.md](benchmark-boxes.md)) |
+| `services-core` (was `network-services`; renamed 2026-11-29) | 12–14, 22 (Phase 2's first runs: 12, 22) | Sero: unauthenticated services, default/weak credentials, banner-vs-fix traps. Joystash's compatibility-banner trap exercises the tolerated outcome (D1-15) |
 | `tooling-accuracy` (proposed) | Tooling's approved host list (`deb10-legacy`, `deb10-backported`, `ubu1804-legacy`, `alpine312-legacy`, `rocky84-legacy`, `tls-weak`, `ssh-legacy` + patched controls, Juice Shop, VAmPI) ported to `infra-cve` labs | IAV is the accuracy lab (D0-9, decided); `infra-core` below is the first concrete part of it |
 | `infra-core` (proposed, §2.1) | 17–19 + their patched controls | Sero: authenticated package checks, banner-vs-fix traps, weak TLS |
 
-**Phase 2's first runs** (Cameron, 2026-11-29): `web-core` with the labs built by then (1, 15 and 16), and
-`services-core` with Joystash (12). `services-core` is `network-services` renamed (Cameron, 2026-11-29): one
+**Phase 2's first runs** (Cameron, 2026-11-29; lab 22 added 2026-12-06): `web-core` with the labs built by
+then (1, 15, 16 and 22), and `services-core` with Joystash (12) and lab 22. `services-core` is `network-services` renamed (Cameron, 2026-11-29): one
 suite that grows to 12–14 as Phase 3 builds labs 13 and 14, named like `web-core`, `api-core` and
 `infra-core`. (`docs/spec.md` keeps the old name in its example, verbatim.)
 
@@ -352,6 +353,16 @@ image are our own MIT code. (Assessment, not legal advice.)
 | Damn Vulnerable RESTaurant | GPL-3.0 | [LICENSE](https://github.com/theowni/Damn-Vulnerable-RESTaurant-API-Game/blob/main/LICENSE) | none | **Neither** | Compose needs `privileged: true` + `SYS_ADMIN` → fails L-N01/L-N05 by design. | No. |
 | vAPI | GPL-3.0 | [LICENSE](https://github.com/roottusk/vapi/blob/master/LICENSE) | `roottusk/vapi` (2021, amd64) | **Neither** | Abandoned image; exposes MySQL on all interfaces. | No. |
 
+**Scanners used as benchmark subjects** (2026-12-06). These aren't packs: IAV runs them against its labs and
+scores what they report. Same rule as the AGPL packs: pull the official image by digest; never vendor it,
+modify it or bundle it into an IAV image. IAV's adapters only parse their output. Nuclei, ZAP, Trivy and Grype
+are re-checked at pin time (roadmap, Phase 2).
+
+| Scanner | Licence (SPDX, GitHub licence API) | Link | Official image | Use in IAV |
+|---|---|---|---|---|
+| **gitleaks** | MIT | [LICENSE](https://github.com/gitleaks/gitleaks/blob/master/LICENSE) | `zricethezav/gitleaks` (v8.30.1 already pinned by digest for IAV's own secret scan) | Benchmark subject for `secrets-core` (JSON and SARIF adapters); also IAV's pre-commit and CI secret scan |
+| **trufflehog** | **AGPL-3.0** | [LICENSE](https://github.com/trufflesecurity/trufflehog/blob/main/LICENSE) | `trufflesecurity/trufflehog` (pinned by digest at first use, B1) | Benchmark subject for `secrets-core`, always with `--no-verification`. **Never vendored, modified or bundled into an IAV image**; the adapter only parses its JSON output (Cameron, 2026-12-06) |
+
 **OWASP marks.** Juice Shop, WebGoat, crAPI, Mutillidae, WrongSecrets and NodeGoat are OWASP projects. Per
 OWASP's [mark usage guidelines](https://github.com/OWASP/www-policy/blob/master/operational/mark-usage-guidelines.md):
 name them only to identify them, ship no OWASP logos, and add "IAV is not affiliated with or endorsed by the
@@ -373,6 +384,11 @@ Decided by Cameron on 2026-11-27 (roadmap decision log):
 
 Decided by Cameron on 2026-11-29: lab 16 `kettlecrest-vcs`, built in Phase 2, with Folderwell's `.git` moved
 into it and the proposed `infra-core` labs renumbered 17–19 (§1.4).
+
+Decided by Cameron on 2026-12-06 (roadmap decision log): the benchmark boxes. New labs 20 `quillmere-repo`,
+21 `pennyloft-spa` and 22 `hushmoor-decoy`; the `secrets-core` suite; lab 22 in every suite; lab 16 built in
+slice B1; trufflehog as a benchmark subject under the AGPL rule above (§3). Specs are in
+[benchmark-boxes.md](benchmark-boxes.md) §4. Labs 3–7 and 9 gain safe twins when they're built (B2a, B2b).
 
 Still open: the `infra-core` suite (§2.1), including the `SYS_CHROOT` question it shares with
 `fileferry-legacy`.

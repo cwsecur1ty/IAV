@@ -60,6 +60,7 @@ class Settings:
     home_dir: str = "/run/iav/home"
     labs_dir: str = "/opt/iav/labs"
     schema_path: str = "/opt/iav/schemas/lab.v1.json"
+    finding_schema_path: str = "/opt/iav/schemas/vendor/finding.v1.schema.json"
     static_dir: str = "/opt/iav/web"
     bind: str = "127.0.0.1"
     ui_port: int = 8470
@@ -114,6 +115,7 @@ def load_settings() -> Settings:
         home_dir=_env("IAV_HOME_DIR", Settings.home_dir),
         labs_dir=_env("IAV_LABS_DIR", Settings.labs_dir),
         schema_path=_env("IAV_SCHEMA_PATH", Settings.schema_path),
+        finding_schema_path=_env("IAV_FINDING_SCHEMA_PATH", Settings.finding_schema_path),
         static_dir=_env("IAV_STATIC_DIR", Settings.static_dir),
         bind=_env("IAV_BIND", Settings.bind),
         ui_port=int(_env("IAV_UI_PORT", str(Settings.ui_port))),
