@@ -47,6 +47,25 @@ class Finding:
         return {"rule": self.rule, "severity": self.severity, "service": self.service, "message": self.message}
 
 
+WHOLE_SERVICE_PATH_RE = re.compile(r"^/+\*\*$")
+
+
+def schema_messages(validator: Any, manifest: Any) -> list[str]:
+    """L-M01's messages: every schema error, with where it is in lab.yaml. A path that is only `/**` gets its
+    own explanation: it would match every path on the service, so it's a service-level entry in disguise and
+    the schema forbids it (Cameron, 2A review, 2026-12-08; lab-format §7.1)."""
+    out = []
+    for e in sorted(validator.iter_errors(manifest), key=lambda e: [str(p) for p in e.path]):
+        where = "/".join(str(p) for p in e.path) or "(root)"
+        if e.validator == "pattern" and isinstance(e.instance, str) and WHOLE_SERVICE_PATH_RE.fullmatch(e.instance):
+            message = ("a path of only /** would match every path on the service: for anywhere on this service, "
+                       "use a service-level entry, with no path (lab-format §7.1)")
+        else:
+            message = e.message
+        out.append(f"lab.yaml fails schema iav.lab.v1 at {where}: {message}")
+    return out
+
+
 def errors(findings: list[Finding]) -> list[Finding]:
     return [f for f in findings if f.severity == "error"]
 

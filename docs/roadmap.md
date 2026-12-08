@@ -236,6 +236,8 @@ the decoy lab with no true vulnerabilities, is the precision anchor in every sui
 - [x] **Normalised finding, matcher and scoring**, as benchmark §3–5.
       - Keys: CVE/CWE first, rule IDs as a fallback (D1-16).
       - Three outcomes per finding (D1-15).
+      - Assignment in two passes: exact matches first, then weaker matches only for entries still unmatched
+        (Cameron, 2A review, 2026-12-08; benchmark §4 step 4).
       - A unit test for every classification: TP, coarse TP, duplicate, FP decoy, FP untriaged, tolerated,
         allowed/incidental, out-of-scope and FN.
 - [x] **Duplicates** (Cameron, 2026-12-06; benchmark-boxes F6). Findings in the same FP group count as one FP:
@@ -255,7 +257,8 @@ the decoy lab with no true vulnerabilities, is the precision anchor in every sui
         - `GET /login` doesn't match.
 - [x] **`/**` paths and broad CWEs** (Cameron, 2026-11-29; lab-format §14).
       - `location.path` may end in `/**`. The schema documents it and allows `**` only as the last segment and
-        never with `param`.
+        never with `param`. A path of only `/**` is rejected: L-M01 says to use a service-level entry, with no
+        path (Cameron, 2A review, 2026-12-08).
       - `/.git/**` matches `/.git`, `/.git/` (normalised), `/.git/config` and `/.git/refs/heads/main`. It
         doesn't match `/.gitignore` or `/static/.git/config`.
       - A test on lab 16's ground truth covers each case:
@@ -585,6 +588,17 @@ containerised scanner run).
 
 Newest first. Each entry is dated and says who decided.
 
+- 2026-12-08 (Cameron, 2A review): (1) **Exact matches win.** The matcher assigns in two passes: exact matches
+  across all findings first, then weaker matches only for expected entries still unmatched, deterministically.
+  A weak match must never take an entry away from a finding that matches another entry exactly. Benchmark §4
+  and its tests updated. (2) The environment-artefacts list lands in B1 with lab 22, as planned. (3) The
+  finding.v1 schema copy's header keeps the private repo's name out: "Tooling's private repo" plus the path and
+  commit is enough. (4) **`/**` on its own is forbidden**: it's a service-level entry in disguise. The linter
+  rejects it with a message pointing to a service-level entry (no path), the explicit way to say "anywhere on
+  this service". (5) The end-to-end benchmark test must run locally on a throwaway data volume and a throwaway
+  account, as CI does, so it never depends on Cameron's account; run it locally before pushing. Order from
+  here: CI green on PR #5 → Cameron merges #4 → #5's branch is updated from `main` if the ruleset asks →
+  Cameron merges #5 → B1 starts.
 - 2026-12-06 (Cameron, benchmark boxes B0 review): plan approved ([benchmark-boxes.md](benchmark-boxes.md));
   everything in its §9 as recommended, except as follows. B0 is fine as a document, with no B build work before
   2A's gate. (B0-1) Order approved: 2A → B1 → 2B → B2a → B2b → 2C → 2D → 2E → 2F, with lab 16 moving into B1.

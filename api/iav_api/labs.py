@@ -110,10 +110,7 @@ class LabCatalog:
         except yaml.YAMLError as exc:
             return Lab(name, lab_dir, {}, compose_path, error=f"lab.yaml isn't valid YAML: {exc}")
         lab = Lab(name, lab_dir, manifest if isinstance(manifest, dict) else {}, compose_path)
-        schema_errors = [
-            f"lab.yaml fails schema iav.lab.v1 at {'/'.join(str(p) for p in e.path) or '(root)'}: {e.message}"
-            for e in sorted(self.validator.iter_errors(manifest), key=lambda e: list(e.path))
-        ]
+        schema_errors = linter.schema_messages(self.validator, manifest)
         if not schema_errors and (not LAB_ID_RE.fullmatch(name) or manifest.get("id") != name):
             schema_errors.append("lab id must match its directory name")
         if not os.path.isfile(compose_path):

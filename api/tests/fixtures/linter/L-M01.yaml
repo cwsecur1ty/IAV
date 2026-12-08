@@ -4,8 +4,19 @@ title: lab.yaml validates against schemas/lab.v1.json
 severity: error
 pass:
 - {}
+- manifest:
+    mustNotReport:
+    - {service: web, path: /.git/**, cwe: [CWE-527], note: Prefix decoy}
 fail:
 - manifest:
     difficulty: trivial
 - manifest:
     id: Bad_ID
+# A path of only /** is a service-level entry in disguise (Cameron, 2A review, 2026-12-08)
+- manifest:
+    expected:
+    - {id: sqli, cwe: [CWE-89], service: web, location: {path: /**}, severity: high,
+       detectableBy: [remote-check], proof: "flag:fixture"}
+- manifest:
+    mustNotReport:
+    - {service: web, path: //**, cwe: [CWE-89], note: Decoy}

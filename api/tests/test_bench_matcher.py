@@ -189,27 +189,63 @@ def test_patched_control_turns_expected_entries_into_decoys():
     assert not [e for e in result.entries if e["instance"] == "dddddd"]   # a control has no expected entries
 
 
-def test_most_specific_entry_wins():
-    gt = {"lab": "x", "control": False, "mustNotReport": [], "tolerate": [], "allow": [], "expected": [
-        {"id": "svc", "cwe": ["CWE-79"], "service": "web", "location": {}},
-        {"id": "page", "cwe": ["CWE-79"], "service": "web", "location": {"path": "/p"}},
-        {"id": "param", "cwe": ["CWE-79"], "service": "web", "location": {"path": "/p", "param": "q"}},
-    ]}
-    t = [Target("ffffff", "web", 41206)]
-    fs = [F(path="/p", param="q", cwe=("CWE-79",), port=41206), F(path="/p", cwe=("CWE-79",), port=41206),
-          F(path="/other", cwe=("CWE-79",), port=41206)]
+def gt_of(*expected):
+    return {"lab": "x", "control": False, "mustNotReport": [], "tolerate": [], "allow": [],
+            "expected": [{"cwe": ["CWE-79"], "service": "web", **e} for e in expected]}
+
+
+def match_x(gt, *findings):
+    """Findings on lab "x" (instance ffffff, port 41206), indexed in the order given."""
+    fs = [F(cwe=("CWE-79",), port=41206, **f) for f in findings]
     for i, f in enumerate(fs):
         f.index = i
-    result = match(fs, t, {"ffffff": gt})
-    assert [r.get("entry") for r in result.findings] == ["param", "param", "svc"]
-    # benchmark.md §4 step 4 as written: param > path > service, even when the parameter-level match is only
-    # a weaker one. So the path-only finding goes to `param` (a duplicate of the exact one), and `page` is an
-    # FN. Raised at the 2A gate.
-    assert [r["outcome"] for r in result.findings] == ["tp", "duplicate", "tp"]
-    assert [e["outcome"] for e in result.entries] == ["tp", "fn", "tp"]
-    # Without the exact finding, the weaker one stands for `param`.
-    result = match(fs[1:], t, {"ffffff": gt})
-    assert [(r["outcome"], r.get("entry")) for r in result.findings] == [("tp-weaker", "param"), ("tp", "svc")]
+    result = match(fs, [Target("ffffff", "web", 41206)], {"ffffff": gt})
+    return ([(r["outcome"], r.get("entry")) for r in result.findings],
+            {e["entry"]: e["outcome"] for e in result.entries}, result)
+
+
+def test_most_specific_exact_entry_wins():
+    gt = gt_of({"id": "svc", "location": {}}, {"id": "page", "location": {"path": "/p"}},
+               {"id": "param", "location": {"path": "/p", "param": "q"}})
+    found, entries, _ = match_x(gt, dict(path="/p", param="q"), dict(path="/p"), dict(path="/other"))
+    # /p?q meets all three entries exactly and goes to the most specific; /p meets `page` and `svc` exactly.
+    assert found == [("tp", "param"), ("tp", "page"), ("tp", "svc")]
+    assert entries == {"svc": "tp", "page": "tp", "param": "tp"}
+
+
+def test_exact_matches_win_over_weaker_ones():
+    """Cameron, 2A review (2026-12-08): a finding with no parameter is only a weaker match for `param` but an
+    exact one for `page`, so it goes to `page`; a weaker match never takes an entry from an exact one."""
+    gt = gt_of({"id": "page", "location": {"path": "/p"}},
+               {"id": "param", "location": {"path": "/p", "param": "q"}})
+    found, entries, _ = match_x(gt, dict(path="/p"))
+    assert found == [("tp", "page")] and entries == {"page": "tp", "param": "fn"}
+
+
+def test_weaker_matches_only_take_entries_left_unmatched():
+    gt = gt_of({"id": "q", "location": {"path": "/p", "param": "q"}},
+               {"id": "r", "location": {"path": "/p", "param": "r"}})
+    # Pass 1 gives `q` to the exact finding; pass 2 gives the weaker one the entry still unmatched, `r`.
+    found, entries, result = match_x(gt, dict(path="/p", param="q"), dict(path="/p"))
+    assert found == [("tp", "q"), ("tp-weaker", "r")] and entries == {"q": "tp", "r": "tp-weaker"}
+    assert result.findings[1]["weaker"] == ["parameter"]
+    # The same whichever finding comes first: the weaker one never takes `q`.
+    found, entries, _ = match_x(gt, dict(path="/p"), dict(path="/p", param="q"))
+    assert found == [("tp-weaker", "r"), ("tp", "q")] and entries == {"q": "tp", "r": "tp-weaker"}
+    # Two weaker findings for the same free entry: the earliest stands for it, the other is its duplicate.
+    found, _, result = match_x(gt, dict(path="/p", param="q"), dict(path="/p"), dict(path="/p", http="GET"))
+    assert found == [("tp", "q"), ("tp-weaker", "r"), ("duplicate", "r")]
+    assert result.findings[2]["duplicateOf"] == 1
+
+
+def test_a_weaker_match_to_an_entry_already_matched_is_a_duplicate():
+    gt = gt_of({"id": "q", "location": {"path": "/p", "param": "q"}})
+    found, entries, result = match_x(gt, dict(path="/p"), dict(path="/p", param="q"))
+    assert found == [("duplicate", "q"), ("tp", "q")] and entries == {"q": "tp"}
+    assert result.findings[0]["duplicateOf"] == 1 and result.findings[0]["duplicateKind"] == "tp"
+    # Without the exact finding, the weaker one stands for `q`.
+    found, entries, _ = match_x(gt, dict(path="/p"))
+    assert found == [("tp-weaker", "q")] and entries == {"q": "tp-weaker"}
 
 
 def test_header_parameters_ignore_case():

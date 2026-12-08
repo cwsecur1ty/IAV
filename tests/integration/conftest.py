@@ -2,7 +2,8 @@
 Desktop, or the Linux CI runner — and reach labs only through `docker exec` and their 127.0.0.1 ports.
 
 Credentials: IAV_TEST_USERNAME / IAV_TEST_PASSWORD (CI creates the account with `iav setup`), or the token that
-`iav login` saved. Without either, every test here is skipped. Values are never printed.
+`iav login` saved (in IAV_TOKEN_FILE if set). Without either, every test here is skipped. Values are never
+printed. To run them locally on a throwaway stack and account, as CI does: tools/ci/integration_local.py.
 """
 
 from __future__ import annotations
@@ -81,7 +82,7 @@ def token() -> str:
         status, body = api("POST", "/api/login", {"username": user, "password": password})
         assert status == 200, f"login failed: HTTP {status}"
         return body["token"]
-    saved = Path.home() / ".iav" / "token"
+    saved = Path(os.environ.get("IAV_TOKEN_FILE") or Path.home() / ".iav" / "token")
     if saved.exists():
         tok = saved.read_text(encoding="utf-8").strip()
         if api("GET", "/api/me", token=tok)[0] == 200:

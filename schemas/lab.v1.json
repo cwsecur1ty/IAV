@@ -288,7 +288,7 @@
       "description": "Granularity is set by the most specific field present: none = service, path = path, param = path plus parameter.",
       "properties": {
         "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ANY"] },
-        "path": { "type": "string", "pattern": "^/(?:[^*]|\\*(?!\\*))*$|^(?:/(?:[^*]|\\*(?!\\*))*)?/\\*\\*$", "maxLength": 300, "description": "Exact path, a template with {param} segments (e.g. /api/v1/projects/{id}), or a prefix ending in /** that matches the path before it and everything below it, whole segments only (e.g. /.git/**; lab-format §7.1). `**` only as the whole last segment, and never with param; a single * is a literal character." },
+        "path": { "type": "string", "pattern": "^/(?:[^*]|\\*(?!\\*))*$|^(?!/+\\*\\*$)/(?:[^*]|\\*(?!\\*))*/\\*\\*$", "maxLength": 300, "description": "Exact path, a template with {param} segments (e.g. /api/v1/projects/{id}), or a prefix ending in /** that matches the path before it and everything below it, whole segments only (e.g. /.git/**; lab-format §7.1). `**` only as the whole last segment, never with param, and never as the whole path (/** alone: use a service-level entry, with no path); a single * is a literal character." },
         "param": {
           "description": "Parameter name, or several names when one flaw is reachable through any of them.",
           "oneOf": [
@@ -368,7 +368,7 @@
       "properties": {
         "service": { "$ref": "#/$defs/slug" },
         "location": { "$ref": "#/$defs/location" },
-        "path": { "type": "string", "pattern": "^/(?:[^*]|\\*(?!\\*))*$|^(?:/(?:[^*]|\\*(?!\\*))*)?/\\*\\*$", "maxLength": 300, "description": "Shorthand for location.path (the spec's draft form); a trailing /** works the same." },
+        "path": { "type": "string", "pattern": "^/(?:[^*]|\\*(?!\\*))*$|^(?!/+\\*\\*$)/(?:[^*]|\\*(?!\\*))*/\\*\\*$", "maxLength": 300, "description": "Shorthand for location.path (the spec's draft form); a trailing /** works the same." },
         "cwe": { "$ref": "#/$defs/cweList" },
         "cves": { "$ref": "#/$defs/cveList" },
         "ruleIds": { "$ref": "#/$defs/ruleIds" },

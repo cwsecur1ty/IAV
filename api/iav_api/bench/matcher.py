@@ -4,7 +4,8 @@ false positive, or tolerated/incidental — and every expected entry is a TP or 
 Outcomes per finding:
 
 - `tp`, `tp-weaker`: the finding that stands for an expected entry. Weaker means it lacked the parameter or
-  the HTTP method the entry sets (counted, flagged, shown separately).
+  the HTTP method the entry sets (counted, flagged, shown separately). Exact matches are assigned first; a
+  weaker match only takes an entry no finding matches exactly (Cameron, 2A review).
 - `duplicate`: a further finding in a group that already has one, TP or FP (benchmark-boxes F6, decided for
   2A on 2026-12-06). `duplicateOf` names the finding that counts and `duplicateKind` the group's outcome.
 - `fp-decoy`: matched a `mustNotReport` entry (control decoys included), or a `tolerate` entry above its
@@ -179,8 +180,10 @@ def match(findings: list[Finding], targets: list[Target], truth: dict[str, dict[
     """`truth` maps an instance id to its effective ground truth (groundtruth.effective) plus `lab`."""
     opts = opts or Options()
     out: dict[int, dict[str, Any]] = {}
-    tp_groups: dict[tuple[str, int], list[tuple[Finding, list[str]]]] = {}
     unmatched: list[tuple[Finding, Target]] = []
+    # Per finding that meets an entry: its exact candidates and its weaker ones, each as
+    # (-specificity, entry index, weaker reasons), so min() picks the most specific entry, then the earliest.
+    candidates: list[tuple[Finding, Target, list[tuple], list[tuple]]] = []
 
     for f in findings:
         rec: dict[str, Any] = {"index": f.index}
@@ -199,21 +202,42 @@ def match(findings: list[Finding], targets: list[Target], truth: dict[str, dict[
         cands = [i for i, e in enumerate(expected) if e["service"] == t.service and keys_meet(e, f, opts)]
         if not cands:
             cands = [i for i, e in enumerate(expected) if e["service"] == t.service and rule_meets(e, f, opts)]
-        # Step 3 and 4: location, then the most specific entry; an exact match beats a weaker one.
-        best: tuple[int, int, int, list[str]] | None = None   # (-specificity, len(weaker), index, weaker)
+        # Step 3: location. A weaker match lacks the parameter or HTTP method the entry sets.
+        exact: list[tuple] = []
+        weak: list[tuple] = []
         for i in cands:
             ok, spec, weaker = location_match(expected[i].get("location"), f)
-            if not ok or (weaker and opts.strict_location):
+            if not ok:
                 continue
-            key = (-spec, len(weaker), i, weaker)
-            if best is None or key[:3] < best[:3]:
-                best = key
-        if best is None:
+            if not weaker:
+                exact.append((-spec, i, []))
+            elif not opts.strict_location:
+                weak.append((-spec, i, weaker))
+        if not exact and not weak:
             unmatched.append((f, t))
             continue
-        tp_groups.setdefault((t.instance, best[2]), []).append((f, best[3]))
+        candidates.append((f, t, exact, weak))
 
-    # Assignment: one finding counts per entry, preferring an exact match, then the earliest.
+    # Step 4, assignment in two passes (Cameron, 2A review 2026-12-08: exact matches win).
+    # Pass 1: every finding with an exact match goes to its most specific exact entry, then the earliest.
+    tp_groups: dict[tuple[str, int], list[tuple[Finding, list[str]]]] = {}
+    for f, t, exact, _weak in candidates:
+        if exact:
+            _, ei, _ = min(exact, key=lambda c: c[:2])
+            tp_groups.setdefault((t.instance, ei), []).append((f, []))
+    # Pass 2: findings with only weaker matches, and only for entries pass 1 left unmatched (most specific,
+    # then earliest), so a weaker match never takes an entry from an exact one. A finding whose weaker entries
+    # were all matched exactly is a duplicate of the most specific of them. Pass 2 looks only at what pass 1
+    # matched, so the entry a weaker finding goes to doesn't depend on the other weaker findings or their order.
+    exactly_matched = set(tp_groups)
+    for f, t, exact, weak in candidates:
+        if exact:
+            continue
+        free = [c for c in weak if (t.instance, c[1]) not in exactly_matched]
+        _, ei, weaker = min(free or weak, key=lambda c: c[:2])
+        tp_groups.setdefault((t.instance, ei), []).append((f, weaker))
+
+    # One finding counts per entry: an exact one if there is one, then the earliest. The rest are duplicates.
     matched_entries: dict[tuple[str, int], dict[str, Any]] = {}
     for (iid, ei), hits in tp_groups.items():
         rep_f, rep_weaker = min(hits, key=lambda h: (bool(h[1]), h[0].index))

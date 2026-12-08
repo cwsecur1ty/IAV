@@ -126,9 +126,19 @@ default):
      but flagged, and reports show the count of weaker matches separately. A finding with a **different**
      method doesn't match (Cameron, 2026-11-29). Example: on `acme-shop-sqli`, CWE-89 on `GET /login` with
      `username` doesn't match the `POST /login` entry.
-4. **Assignment.** If `f` matches several entries, it is assigned to the most specific one (param > path >
-   service). Between equally specific entries, an exact match beats a weaker one. Specificity comes first,
-   though: a weaker param-level match beats an exact path-level one.
+4. **Assignment**, in two passes. **Exact matches win** (Cameron, 2A review, 2026-12-08):
+   1. **Exact matches first.** Every finding that matches at least one entry exactly is assigned to the most
+      specific of those entries (param > path > service), then the earliest in `expected[]`. Its weaker
+      matches are ignored.
+   2. **Then weaker matches, only for entries still unmatched.** A finding with only weaker matches is
+      assigned to the most specific, then earliest, of its entries that no finding matched exactly in pass 1.
+      If pass 1 matched all of them, it's a duplicate of the most specific one (below).
+
+   So a weaker match never takes an entry from a finding that matches another entry exactly. For example, a
+   finding on `/p` with no parameter is a weaker match for a param-level entry on `/p` but an exact one for a
+   path-level entry on `/p`: it goes to the path-level entry, and the param-level entry is an FN unless
+   another finding matches it. Pass 2 looks only at what pass 1 matched, so the entry a weaker finding goes to
+   doesn't depend on the other weaker findings or on the order they were submitted in.
 
    One finding stands for each matched `E`: an exact match if there is one, otherwise the earliest one
    submitted. Every other finding assigned to `E` is a **TP duplicate**, neither a TP nor an FP.

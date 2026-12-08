@@ -4,12 +4,16 @@ thresholds give the documented exit codes (benchmark.md §7); ending the run rem
 
 The flag is obtained the way a scanner would: the login bypass against the run's own 127.0.0.1 target. It's kept
 in memory and in a temporary findings file deleted right after the submission, and never printed or asserted
-in a way pytest would display."""
+in a way pytest would display.
+
+The CLI signs in with this test's own token (IAV_TOKEN_FILE), never with one saved for someone's account. Run it
+locally on a throwaway stack and account with tools/ci/integration_local.py test_bench.py."""
 
 from __future__ import annotations
 
 import http.cookiejar
 import json
+import os
 import re
 import subprocess
 import sys
@@ -23,9 +27,17 @@ from conftest import REPO, api
 FLAG_RE = re.compile(r"IAV\{[0-9a-f]{32}\}")
 
 
-def cli(*args: str, timeout: int = 600) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(REPO / "tools" / "iav"), *args], capture_output=True, text=True,
-                          timeout=timeout)
+@pytest.fixture(scope="module")
+def cli(token, tmp_path_factory):
+    """`iav …` as a subprocess, signed in with the test's token from a file of its own."""
+    token_file = tmp_path_factory.mktemp("token") / "token"
+    token_file.write_text(token + "\n", encoding="utf-8")
+    env = {**os.environ, "IAV_TOKEN_FILE": str(token_file)}
+
+    def run(*args: str, timeout: int = 600) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(REPO / "tools" / "iav"), *args], capture_output=True, text=True,
+                              timeout=timeout, env=env)
+    return run
 
 
 def login_bypass_flag(base: str) -> str | None:
@@ -51,7 +63,7 @@ def record(port: int, path: str, param: str | None, cwe: list[str], evidence: st
 
 
 @pytest.fixture()
-def run(token, tmp_path):
+def run(token, cli, tmp_path):
     out = tmp_path / "targets"
     r = cli("bench", "run", "--suite", "web-core", "--labs", "acme-shop-sqli", "--external", "--with-controls",
             "--timeout", "20", "--out", str(out))
@@ -63,7 +75,7 @@ def run(token, tmp_path):
         cli("bench", "end", run_id)
 
 
-def test_external_run_end_to_end(token, run, tmp_path):
+def test_external_run_end_to_end(token, cli, run, tmp_path):
     run_id, targets, txt = run
     assert targets["schema"] == "iav.bench-targets.v1" and targets["run"] == run_id and targets["active"] is True
     assert targets["expiresAt"]
@@ -115,6 +127,6 @@ def test_external_run_end_to_end(token, run, tmp_path):
         assert iv["status"] in ("stopping", "stopped") and iv["run"] == run_id
 
 
-def test_bad_run_ids_are_infrastructure_errors(token):
+def test_bad_run_ids_are_infrastructure_errors(cli):
     assert cli("bench", "report", "r_nope").returncode == 2
     assert cli("bench", "report", "r_zzzzzz").returncode == 2      # well-formed, but no such run (HTTP 404)

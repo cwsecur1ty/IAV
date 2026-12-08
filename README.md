@@ -40,3 +40,16 @@ git config core.hooksPath tools/git-hooks
 CI (`.github/workflows/ci.yml`) runs the same scan on the full history, then ruff, pytest and `tsc`, then
 builds every image, runs `iav lab test` and the integration tests in `tests/integration/`.
 
+To run the integration tests locally the same way, on a throwaway data volume and a throwaway account (your
+stack is stopped for the run and started again afterwards; your data and saved token aren't touched), install
+`tests/integration/requirements.txt` into a virtual environment and run, with its Python:
+
+```powershell
+python tools/ci/integration_local.py                  # every integration test
+python tools/ci/integration_local.py test_bench.py    # only the benchmark end-to-end test
+python tools/ci/integration_local.py --lab-test       # iav lab test first, as CI does
+```
+
+On Windows the lock file lacks pytest's `colorama` (it was compiled on Linux): `pip install colorama==0.4.6`
+first. The browser tests need `IAV_BROWSER_CHANNEL=chrome` unless Playwright's own Chromium is installed.
+

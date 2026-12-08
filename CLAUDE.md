@@ -136,6 +136,6 @@ decision log.
 | `tools/iav/`, `iav.ps1` | Host CLI: `up`, `down`, `status`, `doctor`, `setup`, `setup-code`, `login`, `labs build`, `lab test`, instance commands, `logs`, `bench` (run, submit, status, report, end) |
 | `deploy/solver/` | The `iav-solver` image lab solvers run in (lab-format §6) |
 | `tests/integration/` | Integration tests against a live stack: isolation, socket-proxy deny, browser isolation, exposure, gate screenshots |
-| `.github/workflows/ci.yml`, `tools/ci/` | CI: gitleaks, ruff + pytest + tsc, image builds, `iav lab test`, integration tests |
+| `.github/workflows/ci.yml`, `tools/ci/` | CI: gitleaks, ruff + pytest + tsc, image builds, `iav lab test`, integration tests; `tools/ci/integration_local.py` runs them locally on a throwaway data volume and account |
 | `.gitleaks.toml`, `tools/git-hooks/` | Secret and machine-detail scanning (pre-commit hook and CI) |
 | `spikes/` | Throwaway experiments — never imported by product code |

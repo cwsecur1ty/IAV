@@ -63,7 +63,7 @@ def findings_for(fx, case, tmp_path):
     if stage == "M":
         manifest = merge_patch(BASE["manifest"], case.get("manifest") or {})
         compose = merge_patch(BASE["compose"], case.get("compose") or {})
-        schema_errors = [e.message for e in SCHEMA.iter_errors(manifest)]
+        schema_errors = linter.schema_messages(SCHEMA, manifest)
         return linter.lint_manifest(manifest, compose, lab_dir(tmp_path), schema_errors=schema_errors)
     raise AssertionError(f"unknown stage {stage}")
 
@@ -95,6 +95,19 @@ def test_fixture(rule, kind, index, tmp_path):
     else:
         assert found, f"{rule} fail case {index} raised nothing"
         assert all(f.severity == fx["severity"] for f in found)
+
+
+def test_a_path_of_only_double_star_points_to_a_service_level_entry(tmp_path):
+    """Cameron, 2A review (2026-12-08): `/**` alone is a service-level entry in disguise. L-M01 rejects it and
+    says what to write instead. The last two L-M01 fail cases are `/**` and `//**`."""
+    fx = next(f for f in ALL if f["rule"] == "L-M01")
+    cases = fx["fail"][2:]
+    assert len(cases) == 2
+    for case in cases:
+        found = [f for f in findings_for(fx, case, tmp_path) if f.rule == "L-M01"]
+        assert len(found) == 1, [f.message for f in found]
+        assert found[0].message.endswith("would match every path on the service: for anywhere on this service, "
+                                         "use a service-level entry, with no path (lab-format §7.1)")
 
 
 def test_builtin_labs_lint_clean():

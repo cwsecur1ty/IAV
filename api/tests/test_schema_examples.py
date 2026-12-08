@@ -109,8 +109,10 @@ def test_every_yaml_block_in_the_docs_parses():
     ("/.git/**", None, True),
     ("/api/v1/projects/{id}", "id", True),
     ("/static/**", None, True),
-    ("/**", None, True),              # ** is the last (and only) segment
+    ("/{id}/**", None, True),
     ("/files/*.txt", None, True),     # a single * is a literal character, as before the prefix form
+    ("/**", None, False),             # the whole service: a service-level entry instead (2A review)
+    ("//**", None, False),
     ("/a/**/b", None, False),         # ** only as the last segment
     ("/a**", None, False),            # ... and only as a whole segment
     ("/a/***", None, False),

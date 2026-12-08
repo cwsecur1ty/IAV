@@ -16,7 +16,8 @@ Instances (through the API with a token, like the UI):
     python tools/iav stop|reset|extend ID [--minutes N]
 
 On Windows use the wrapper: .\\iav.ps1 <command>. Settings come from the defaults below, overridden by
-KEY=VALUE lines in `iav.local.env` at the repo root (git-ignored) or by the environment.
+KEY=VALUE lines in `iav.local.env` at the repo root (git-ignored) or by the environment. The token is saved in
+~/.iav/token, or in the file IAV_TOKEN_FILE names.
 """
 
 from __future__ import annotations
@@ -42,7 +43,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = REPO / "deploy" / "compose.yaml"
 LABS_DIR = REPO / "labs"
-TOKEN_FILE = Path.home() / ".iav" / "token"
+# IAV_TOKEN_FILE keeps a token somewhere else: tools/ci/integration_local.py's throwaway stack uses it, so a test
+# run never reads or replaces the token saved for your own account.
+TOKEN_FILE = Path(os.environ.get("IAV_TOKEN_FILE") or Path.home() / ".iav" / "token")
 
 DEFAULTS = {
     "IAV_BIND": "127.0.0.1",

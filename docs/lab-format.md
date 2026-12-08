@@ -220,9 +220,10 @@ solver fails is **broken** (Principle 3): it's hidden from the catalogue's defau
   flaw is reachable through any of them; several reports of the same entry count as **one** TP.
 - **Prefix paths** (added 2026-11-29, §14): a `path` may end in `/**`, which matches that path and every path
   below it, whole segments only. `/.git/**` matches `/.git`, `/.git/config` and `/.git/refs/heads/main`, but
-  not `/.gitignore`. `**` is allowed only as the whole last segment and never together with `param`; `/**`
-  alone matches every path on the service. A single `*` is a literal character. The form works the same in
-  `mustNotReport[]`, `tolerate[]` and `allow[]`.
+  not `/.gitignore`. `**` is allowed only as the whole last segment and never together with `param`. A path
+  of only `/**` is rejected (L-M01): it would match every path on the service, so it's a service-level entry
+  in disguise. To say "anywhere on this service", leave out the path (Cameron, 2A review, 2026-12-08). A
+  single `*` is a literal character. The form works the same in `mustNotReport[]`, `tolerate[]` and `allow[]`.
 - **`location.method` is the HTTP method** (`GET`, `POST`, …, or `ANY`), not finding.v1's detection `method`.
   From Phase 2, when it is set and isn't `ANY`, the matcher compares it with the finding's HTTP method
   (finding.v1 1.1 `asset.httpMethod`), so the location is method + path + parameter (benchmark.md §4, step 3;
@@ -566,5 +567,5 @@ versions go in its `CHANGELOG.md`, §9.)
 | Date | Change | Decided | Lands |
 |---|---|---|---|
 | 2026-11-29 | **HTTP method is matched:** an existing `location.method` (other than `ANY`) now binds the match, with the finding's HTTP method from finding.v1 1.1's `asset.httpMethod`. No schema change. The field always meant this; the Phase 0 matcher design just didn't compare it | Cameron (Tooling C0 inputs) | Phase 2, slice 2A, with the matcher (plan approved 2026-11-29). A finding with no HTTP method is a weaker match, counted and flagged; a different method doesn't match. No run has been scored yet, so no result changes. `acme-shop-sqli` and `fogwick-ssrf` set it (`POST`) |
-| 2026-11-29 | **Prefix paths:** `location.path` (and the decoy shorthand `path`) may end in `/**`, matching that path and everything below it, segment by segment (§7.1). The schema documents the form and allows `**` only as the last segment and never with `param`. Matching rule made explicit at the same time: a path-level entry needs the path, so a broad CWE counts only under it | Cameron, approving lab 16 (catalogue §1.4) | Phase 2, slice 2A, with the matcher and its tests. Built 2026-12-07: the schema's `path` pattern rejects `**` anywhere but as the whole last segment, and an `if`/`then` rejects a `/**` path with `param`. A single `*` stays a literal character, so the only paths that stop validating are ones with `**` elsewhere. No lab uses `*` today, so none changes |
+| 2026-11-29 | **Prefix paths:** `location.path` (and the decoy shorthand `path`) may end in `/**`, matching that path and everything below it, segment by segment (§7.1). The schema documents the form and allows `**` only as the last segment and never with `param`. Matching rule made explicit at the same time: a path-level entry needs the path, so a broad CWE counts only under it | Cameron, approving lab 16 (catalogue §1.4) | Phase 2, slice 2A, with the matcher and its tests. Built 2026-12-07: the schema's `path` pattern rejects `**` anywhere but as the whole last segment, and an `if`/`then` rejects a `/**` path with `param`. At the 2A review (Cameron, 2026-12-08) it also rejects a path of only `/**`, and L-M01 says to use a service-level entry instead. A single `*` stays a literal character, so the only paths that stop validating are ones with `**` elsewhere or `/**` alone. No lab uses `*` today, so none changes |
 | 2026-11-27 | `iav.lab.v1` as approved at the Phase 0 gate: `schemas/lab.v1.json` and this document | Cameron (Phase 0 gate) | Phase 1 |
